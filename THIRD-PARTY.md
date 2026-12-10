@@ -1,17 +1,17 @@
-# Сторонние компоненты
+# Third-party components
 
 ## LarpCity
 
-- Проект: **LarpCity** (GTA VI recomp), лицензия GPL-3.0.
-- Лаунчер LarpX **не содержит** файлов LarpCity: он вызывает уже установленный `bin\larp.exe` и читает `cache`, `data`, `logs`.
-- Папки `Larp`, `CNF-Larp`, `Game`, `Launcher` принадлежат репаку и не изменяются лаунчером.
+- Project: **LarpCity** (GTA VI recomp), GPL-3.0.
+- LarpX **does not contain** LarpCity files: it calls the already installed `bin\larp.exe` and reads `cache`, `data`, `logs`.
+- The `Larp`, `CNF-Larp`, `Game` and `Launcher` folders belong to the repack and are never modified by the launcher.
 
-## Игра
+## The game
 
-Grand Theft Auto VI и все её ресурсы — собственность Rockstar Games / Take-Two Interactive. Репозиторий не распространяет игру, её файлы, шрифты или музыку.
+Grand Theft Auto VI and all of its assets are the property of Rockstar Games / Take-Two Interactive. This repository does not distribute the game, its files, fonts or music.
 
-## Использованные технологии
+## Technology used
 
-- Windows PowerShell 5.1, WPF/XAML, WinForms (иконка в трее), Win32 (`Beep`).
-- `robocopy.exe` (входит в Windows) — копирование кэша шейдеров.
-- Иконка и логотип нарисованы в этом репозитории (WPF-вектор), исходник — `build/render-icon.ps1`.
+- Windows PowerShell 5.1, WPF/XAML, WinForms (tray icon), Win32 (`Beep`).
+- `robocopy.exe` (part of Windows) — shader-cache copying.
+- The icon and logo are drawn in this repository as WPF vectors; the source is `build/render-icon.ps1`.
