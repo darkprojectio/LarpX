@@ -1,4 +1,4 @@
-# LarpX
+﻿# LarpX
 
 A desktop launcher for **GTA VI Recomp / LarpCity**: VRAM-based profiles, shader-cache preload, live FPS graph and safe Windows tuning — all in one window, no console.
 
@@ -24,6 +24,17 @@ A desktop launcher for **GTA VI Recomp / LarpCity**: VRAM-based profiles, shader
 
 1. Unpack the archive into your `LarpX` folder (where `LarpX.ps1`, `bin\`, `data\` already live).
 2. Check the game path in `game-dir.txt` or run `configure.cmd`.
+### Choosing the game folder
+
+The path in `game-dir.txt` points to the folder that holds `game_scarlett_master.exe`. In a normal repack that is `...\GTA.6.Recomp-InsaneRamZes\Game`, next to `Larp` and `CNF-Larp`.
+
+Use **Service → Game folder…** and pick:
+
+- `Game` — the game itself;
+- the repack root (`GTA.6.Recomp-InsaneRamZes`) — LarpX finds `Game` inside it;
+- `Larp` or `CNF-Larp` — LarpX looks for the game in the neighbouring `Game` folder.
+
+The choice is saved to `game-dir.txt`, and dragging any of those folders onto the launcher window does the same. Note that `Larp` and `CNF-Larp` contain the launcher builds themselves: the game exe lives only in `Game`.
 3. Start `LarpX.exe` (or `LarpX.cmd` if your antivirus blocks the exe).
 
 `LarpX.exe` is only a wrapper: it starts `powershell -STA -File LarpX.ps1` without a console window. All logic is open in `LarpX.ps1`.
@@ -77,3 +88,4 @@ The launcher code is released under **GPL-3.0** — see `LICENSE`.
 LarpCity and the game files belong to their authors — see `THIRD-PARTY.md`. The launcher contains no game files and does not replace the game license.
 
 This is an unofficial fan project, not affiliated with Rockstar Games / Take-Two Interactive. The repository contains no game assets, fonts, music or game code — only the launcher UI.
+
