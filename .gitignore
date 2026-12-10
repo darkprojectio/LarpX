@@ -1,0 +1,22 @@
+# сборка
+LarpX.exe
+*.pdb
+*.obj
+
+# локальные данные лаунчера
+cache/
+data/
+logs/
+backup/
+media/*.mp4
+ui.json
+options.ini
+game-dir.txt
+last-error.log
+*.bak*
+
+# системное
+Thumbs.db
+desktop.ini
+.vs/
+.idea/
