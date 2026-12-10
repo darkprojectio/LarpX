@@ -1,25 +1,25 @@
 # Changelog
 
 ## 1.4.0
-- Новое: панель «Шейдеры» — сканирование и импорт кэша `shaders` / `pipelines` из соседних папок `Larp` и `CNF-Larp` (robocopy, опция dstorage).
-- Новое: логотип «L» в стиле GTA VI вместо бейджа `LX`, иконка приложения.
-- Новое: сборка `LarpX.exe` (C#-обёртка) и структура репозитория.
-- График fps: плавная кривая, градиентная заливка, ореол, точка последнего замера, пунктирная линия цели, метка пика, авто-масштаб с запасом.
-- Окно выше (1200×975), карточки компактнее — все кнопки сервиса видны без обрезки.
-- Кнопка «Шейдеры» в рейле и в блоке «Сервис».
+- New: “Shaders” panel — scans and imports the `shaders` / `pipelines` cache from the neighbouring `Larp` and `CNF-Larp` folders (robocopy, optional dstorage).
+- New: GTA VI-style “L” logo instead of the `LX` badge, plus an application icon.
+- New: `LarpX.exe` build (C# wrapper) and the repository layout.
+- FPS graph: smooth curve, gradient fill, halo, last-sample dot, dashed target line, peak label, auto-scale with headroom.
+- Taller window (1200×975), more compact cards — every service button is fully visible.
+- Shaders button in the rail and in the Service card.
 
 ## 1.3.0
-- Видеофон из трейлера, переключатель `▦`.
-- Три темы: vice / violet / ice.
-- Звуки на Win32 `Beep`, уведомления в трее.
-- Исправлен перезапуск при смене темы, добавлен `last-error.log`.
+- Trailer video background with the `▦` toggle.
+- Three themes: vice / violet / ice.
+- Sounds via Win32 `Beep`, tray notifications.
+- Fixed the restart when switching themes, added `last-error.log`.
 
 ## 1.2.0
-- Автонастройка Windows с бэкапом и откатом.
-- Пресеты по видеопамяти, preflight-проверки.
+- Windows auto-tune with backup and rollback.
+- VRAM presets, preflight checks.
 
 ## 1.1.0
-- Чтение `options.ini` / `settings.ini`, запись профиля, лог и средний fps.
+- Reads `options.ini` / `settings.ini`, writes the profile, log and average FPS.
 
 ## 1.0.0
-- Первая версия: запуск LarpCity, лог, статус.
+- First version: start LarpCity, log, status.
