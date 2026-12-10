@@ -817,7 +817,7 @@ $xaml = @'
                     <Button x:Name="BtnNv" Grid.Row="0" Grid.Column="0" Content="nv-profile" Style="{StaticResource Ghost}" ToolTip="Поднять shader heap драйвера (нужен админ)"/>
                     <Button x:Name="BtnBackup" Grid.Row="0" Grid.Column="2" Content="Бэкап сейвов" Style="{StaticResource Ghost}"/>
                     <Button x:Name="BtnCrash" Grid.Row="2" Grid.Column="0" Content="Краш-лог" Style="{StaticResource Ghost}"/>
-                    <Button x:Name="BtnFolder" Grid.Row="2" Grid.Column="2" Content="Папка" Style="{StaticResource Ghost}"/>
+                    <Button x:Name="BtnFolder" Grid.Row="2" Grid.Column="2" Content="Папка игры…" Style="{StaticResource Ghost}" ToolTip="Указать папку игры (game_scarlett_master.exe)"/>
                     <Button x:Name="BtnShaders" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Content="◈ Шейдеры: кэш и предзагрузка"
                             Style="{StaticResource Ghost}" Margin="0,8,0,0" ToolTip="Подхватить готовые шейдеры из соседней папки Larp"/>
                   </Grid>
@@ -1471,7 +1471,7 @@ function Stop-Game {
 $ui.Launch.Add_Click({ if ($script:proc -and -not $script:proc.HasExited) { Stop-Game } else { Start-Game } })
 (N 'RailPlay').Add_Click({ Start-Game })
 (N 'RailFolder').Add_Click({ Start-Process explorer.exe $Root })
-(N 'BtnFolder').Add_Click({ Start-Process explorer.exe $Root })
+(N 'BtnFolder').Add_Click({ Select-GameFolder })
 
 (N 'BtnNv').Add_Click({
     try {
@@ -1944,6 +1944,46 @@ function Notice([string]$title, [string]$text, [string]$kind = 'Info') {
 }
 
 $win.AllowDrop = $true
+function Resolve-GameDir([string]$path) {
+    if (-not $path -or -not (Test-Path $path)) { return $null }
+    if (Test-Path (Join-Path $path 'game_scarlett_master.exe')) { return $path }
+    $nested = Join-Path $path 'Game'
+    if (Test-Path (Join-Path $nested 'game_scarlett_master.exe')) { return $nested }
+    $parent = Split-Path $path -Parent
+    if ($parent) {
+        $sibling = Join-Path $parent 'Game'
+        if (Test-Path (Join-Path $sibling 'game_scarlett_master.exe')) { return $sibling }
+    }
+    return $null
+}
+function Set-GameFolder([string]$path) {
+    $resolved = Resolve-GameDir $path
+    if (-not $resolved) {
+        $ui.Status.Text = TL 'Не нашёл игру: выбери папку Game, Larp или CNF-Larp' 'Game not found: pick the Game, Larp or CNF-Larp folder'
+        Play-Cue 'warn'
+        return $false
+    }
+    Set-Content -Path $GameDirFile -Value $resolved -Encoding UTF8
+    $script:GameDir = $resolved
+    $ui.Status.Text = (TL 'Папка игры: ' 'Game folder: ') + $resolved
+    Play-Cue 'ok'
+    Notice 'LarpX' (TL 'Папка игры обновлена' 'Game folder updated') 'Info'
+    return $true
+}
+function Select-GameFolder {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
+        $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dlg.Description = TL 'Выбери папку игры (внутри должен быть game_scarlett_master.exe)' 'Pick the game folder (it must contain game_scarlett_master.exe)'
+        $dlg.ShowNewFolderButton = $false
+        if ($script:GameDir -and (Test-Path $script:GameDir)) { $dlg.SelectedPath = $script:GameDir }
+        elseif (Test-Path $Root) { $dlg.SelectedPath = (Split-Path $Root -Parent) }
+        if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+        [void](Set-GameFolder $dlg.SelectedPath)
+    } catch {
+        $ui.Status.Text = (TL 'Не удалось открыть выбор папки: ' 'Could not open the folder picker: ') + $_.Exception.Message
+    }
+}
 $win.Add_Drop({
     param($s, $e)
     try {
@@ -1951,20 +1991,12 @@ $win.Add_Drop({
         if (-not $items) { return }
         $path = [string]$items[0]
         if (Test-Path $path -PathType Leaf) { $path = Split-Path $path -Parent }
-        if (Test-Path (Join-Path $path 'game_scarlett_master.exe')) {
-            Set-Content -Path $GameDirFile -Value $path -Encoding UTF8
-            $script:GameDir = $path
-            $ui.Status.Text = (TL 'Папка игры обновлена: ' 'Game folder updated: ') + $path
-            Play-Cue 'ok'
-            Notice 'LarpX' (TL 'Папка игры обновлена' 'Game folder updated') 'Info'
-        } else {
-            $ui.Status.Text = TL 'В этой папке нет game_scarlett_master.exe' 'This folder has no game_scarlett_master.exe'
-            Play-Cue 'warn'
-        }
+        [void](Set-GameFolder $path)
     } catch {}
 })
 
 [void]$win.ShowDialog()
+
 
 
 
