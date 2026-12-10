@@ -1,42 +1,42 @@
-# Безопасность и «это не вирус»
+# Security — “this is not a virus”
 
-Лаунчер выглядит подозрительно для антивирусов, потому что он **запускает PowerShell без окна консоли**. Ниже — как проверить каждый шаг самостоятельно.
+The launcher looks suspicious to antivirus engines because it **starts PowerShell without a console window**. Below is how to verify every step yourself.
 
-## Что делает LarpX.exe
+## What LarpX.exe does
 
-`LarpX.exe` — обёртка на 15 КБ (`src/Launcher.cs`). Она:
+`LarpX.exe` is a 15 KB wrapper (`src/Launcher.cs`). It:
 
-1. проверяет, что рядом лежит `LarpX.ps1`;
-2. запускает `powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File LarpX.ps1`;
-3. всё. Никаких загрузок, распаковок, скрытых файлов и автозапуска.
+1. checks that `LarpX.ps1` sits next to it;
+2. starts `powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File LarpX.ps1`;
+3. that is all. No downloads, no unpacking, no hidden files, no autorun.
 
-Собрать самому и сравнить:
+Build it yourself and compare:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build\build-exe.ps1
 Get-FileHash .\LarpX.exe -Algorithm SHA256
 ```
 
-Хэши релиза — в `SHA256SUMS.txt`.
+Release hashes are in `SHA256SUMS.txt`.
 
-## Что делает LarpX.ps1
+## What LarpX.ps1 does
 
-- Читает и пишет только свою папку: `options.ini`, `ui.json`, `logs\`, `backup\`, `data\...\settings.ini`, `cache\`.
-- Запускает `bin\larp.exe` — тот же файл, что и `series-s.cmd` из репака.
-- Не открывает сетевых соединений: ни телеметрии, ни обновлений, ни «проверки лицензии». Проверить: `Select-String -Path LarpX.ps1 -Pattern 'Invoke-WebRequest|WebClient|HttpClient|Start-BitsTransfer'` — совпадений нет.
-- Автонастройка Windows меняет только `HKCU` (профиль пользователя), пишет бэкап в `backup\windows-backup.json` и умеет откатываться. Службы, `HKLM` и системные файлы не трогает.
-- `nv-profile` и исключение Defender запускаются отдельно и только после подтверждения UAC.
+- Reads and writes only its own folder: `options.ini`, `ui.json`, `logs\`, `backup\`, `data\...\settings.ini`, `cache\`.
+- Starts `bin\larp.exe` — the same file `series-s.cmd` from the repack starts.
+- Opens no network connections: no telemetry, no updates, no license checks. Verify: `Select-String -Path LarpX.ps1 -Pattern 'Invoke-WebRequest|WebClient|HttpClient|Start-BitsTransfer'` returns nothing.
+- The Windows auto-tune changes `HKCU` (user profile) only, writes a backup to `backup\windows-backup.json` and can roll back. Services, `HKLM` and system files are untouched.
+- `nv-profile` and the Defender exclusion run separately and only after a UAC prompt.
 
-## Ложные срабатывания
+## False positives
 
-Defender/SmartScreen может ругаться на «PowerShell dropper» из-за `-WindowStyle Hidden -ExecutionPolicy Bypass`. Это ожидаемо для любого GUI-лаунчера на PowerShell. Варианты:
+Defender/SmartScreen may flag a “PowerShell dropper” because of `-WindowStyle Hidden -ExecutionPolicy Bypass`. That is expected for any PowerShell GUI launcher. Options:
 
-- запускать `LarpX.cmd` вместо exe;
-- собрать `LarpX.exe` из исходника самому (команда выше);
-- отправить файл в Microsoft как false positive: <https://www.microsoft.com/en-us/wdsi/filesubmission>.
+- run `LarpX.cmd` instead of the exe;
+- build `LarpX.exe` from source yourself (command above);
+- report the file to Microsoft as a false positive: <https://www.microsoft.com/en-us/wdsi/filesubmission>.
 
-## Чего в репозитории нет
+## What is not in this repository
 
-- Файлов игры, `larp.exe`, образов, шрифтов, музыки Rockstar.
-- Обфускации, шифрования строк, скачивания бинарников с сторонних хостов.
-- Сетевого кода вообще.
+- Game files, `larp.exe`, images, fonts or Rockstar music.
+- Obfuscation, encrypted strings, downloads of binaries from third-party hosts.
+- Any network code at all.
