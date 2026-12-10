@@ -1,9 +1,9 @@
-# сборка
+# build output
 LarpX.exe
 *.pdb
 *.obj
 
-# локальные данные лаунчера
+# local launcher data
 cache/
 data/
 logs/
@@ -15,7 +15,7 @@ game-dir.txt
 last-error.log
 *.bak*
 
-# системное
+# system
 Thumbs.db
 desktop.ini
 .vs/
