@@ -16,8 +16,8 @@ namespace LarpX
             if (!File.Exists(script))
             {
                 MessageBox.Show(
-                    "Рядом с LarpX.exe нет файла LarpX.ps1.\n\n" +
-                    "Распакуй архив целиком в папку лаунчера:\nLarpX.exe + LarpX.ps1",
+                    "LarpX.ps1 was not found next to LarpX.exe.\n\n" +
+                    "Unpack the whole archive into the launcher folder:\nLarpX.exe + LarpX.ps1",
                     "LarpX", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
@@ -37,7 +37,7 @@ namespace LarpX
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Не удалось запустить LarpX.ps1:\n" + ex.Message,
+                MessageBox.Show("Could not start LarpX.ps1:\n" + ex.Message,
                     "LarpX", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
