@@ -49,7 +49,10 @@ $SettingsIni = if ($ProfileDir) { Join-Path $ProfileDir 'settings.ini' } else { 
 if ($script:Lang -notin @('ru', 'en')) { $script:Lang = 'ru' }
 if ($script:Theme -notin @('vice', 'violet', 'ice')) { $script:Theme = 'vice' }
 function Save-UiSettings {
-    @{ lang = $script:Lang; theme = $script:Theme; sound = $script:SoundOn; video = $script:VideoOn; runtime = $script:RT } |
+    $wx = $null; $wy = $null
+    try { if ($script:Win) { $wx = [int]$script:Win.Left; $wy = [int]$script:Win.Top } } catch {}
+    @{ lang = $script:Lang; theme = $script:Theme; sound = $script:SoundOn; video = $script:VideoOn
+       runtime = $script:RT; winX = $wx; winY = $wy } |
         ConvertTo-Json | Set-Content -Path $LangFile -Encoding UTF8
 }
 $themeMaps = @{
@@ -590,7 +593,7 @@ $xaml = @'
                   <TextBlock Text="GTA VI" FontSize="9.5" FontWeight="Bold" Foreground="#FF7FA6"/>
                 </Border>
                 <Border Background="#1AFFFFFF" CornerRadius="6" Padding="7,2" Margin="6,4,0,0" VerticalAlignment="Center">
-                  <TextBlock Text="v1.6" FontSize="9.5" FontWeight="Bold" Foreground="#B9A6D2"/>
+                  <TextBlock Text="v1.7" FontSize="9.5" FontWeight="Bold" Foreground="#B9A6D2"/>
                 </Border>
               </StackPanel>
               <TextBlock Text="GRAND THEFT AUTO VI · LARPCITY v1.3.0 · VICE CITY MODE"
@@ -694,8 +697,15 @@ $xaml = @'
               <Border Style="{StaticResource Glass}">
                 <StackPanel>
                   <TextBlock Text="ПРОИЗВОДИТЕЛЬНОСТЬ" Style="{StaticResource Cap}"/>
-                  <TextBlock Text="Профиль консоли" Style="{StaticResource Label}" Margin="0,12,0,7"/>
-                  <StackPanel Orientation="Horizontal">
+                  <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button x:Name="BtnQSpeed" Content="MAX FPS" Style="{StaticResource Ghost}" Height="34" Width="102" Margin="0,0,6,0"
+                            ToolTip="60 fps, бюджет 2200, DLSS performance, текстуры −2"/>
+                    <Button x:Name="BtnQBalance" Content="BALANCE" Style="{StaticResource Ghost}" Height="34" Width="102" Margin="0,0,6,0"
+                            ToolTip="40 fps, бюджет 3000, DLSS quality, текстуры −1"/>
+                    <Button x:Name="BtnQQuality" Content="QUALITY" Style="{StaticResource Ghost}" Height="34" Width="102"
+                            ToolTip="60 fps, бюджет 5000, DLSS quality, текстуры full"/>
+                  </StackPanel>
+                  <TextBlock Text="Профиль консоли" Style="{StaticResource Label}" Margin="0,12,0,7"/>                  <StackPanel Orientation="Horizontal">
                     <RadioButton x:Name="SegSeriesS" Content="Series S" GroupName="profile" Style="{StaticResource Pill}" ToolTip="Рекомендуется для 6–12 ГБ VRAM"/>
                     <RadioButton x:Name="SegSeriesX" Content="Series X" GroupName="profile" Style="{StaticResource Pill}"/>
                   </StackPanel>
@@ -720,7 +730,7 @@ $xaml = @'
                     <TextBlock Text="ЛОГ ИГРЫ" Style="{StaticResource Cap}"/>
                     <Button x:Name="BtnLogOpen" Content="открыть" HorizontalAlignment="Right" Style="{StaticResource Ghost}" Padding="8,2" FontSize="9.5"/>
                   </Grid>
-                  <TextBox x:Name="LogBox" Margin="0,8,0,0" Height="150" IsReadOnly="True" BorderThickness="0"
+                  <TextBox x:Name="LogBox" Margin="0,8,0,0" Height="120" IsReadOnly="True" BorderThickness="0"
                            Background="Transparent" Foreground="#9C8CB6" FontFamily="Consolas" FontSize="10.5"
                            VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" TextWrapping="NoWrap"/>
                 </StackPanel>
@@ -1037,6 +1047,7 @@ $xaml = @'
                       ToolTip="Собрать логи в архив для багрепорта"/>
               <Button x:Name="BtnConfigCheck" Content="config" Style="{StaticResource Ghost}" Width="96"
                       ToolTip="Показать пути кэша, данных и игры"/>
+              <Button x:Name="BtnCopyCmd" Content="copy cmd" Style="{StaticResource Ghost}" Width="96" Margin="8,0,0,0" ToolTip="Скопировать команду запуска в буфер"/>
               <Button x:Name="BtnRuntime" Content="Рантайм" Style="{StaticResource Ghost}" Width="164" Margin="8,0,0,0"
                       ToolTip="Папка с bin\larp.exe, чьи кэш, данные и настройки использовать"/>
             </StackPanel>
@@ -1076,6 +1087,14 @@ if ($script:Lang -eq 'en') { foreach ($k in ($xamlEn.Keys | Sort-Object Length -
 if ($script:Theme -ne 'vice') { $tm = $themeMaps[$script:Theme]; if ($tm) { foreach ($k in $tm.Keys) { $xaml = $xaml.Replace($k, $tm[$k]) } } }
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
 $win = [Windows.Markup.XamlReader]::Load($reader)
+$script:Win = $win
+try {
+    if ($cfg -and $null -ne $cfg.winX -and $null -ne $cfg.winY) {
+        $win.WindowStartupLocation = 'Manual'
+        $win.Left = [double]$cfg.winX
+        $win.Top = [double]$cfg.winY
+    }
+} catch {}
 function N([string]$name) { $win.FindName($name) }
 
 $ui = @{
@@ -1284,6 +1303,25 @@ function Save-Config {
     Sync-UI
 }
 
+function Apply-Quick([string]$kind) {
+    switch ($kind) {
+        'speed' {
+            $state.fps = '60'; $state.budget = 2200; $state.upscaler = 'dlss'; $state.mode = 'performance'
+            $state.fg = '2x'; $state.gen = 'dlss'; $state.reflex = 'boost'; $state.tex = '2 levels down'
+        }
+        'balance' {
+            $state.fps = '40'; $state.budget = 3000; $state.upscaler = 'dlss'; $state.mode = 'quality'
+            $state.fg = '2x'; $state.gen = 'dlss'; $state.reflex = 'boost'; $state.tex = '1 level down'
+        }
+        'quality' {
+            $state.fps = '60'; $state.budget = 5000; $state.upscaler = 'dlss'; $state.mode = 'quality'
+            $state.fg = '2x'; $state.gen = 'dlss'; $state.reflex = 'boost'; $state.tex = 'full'
+        }
+    }
+    Save-Config
+    $ui.Status.Text = (TL 'Пресет применён: ' 'Preset applied: ') + $kind
+    Play-Cue 'ok'
+}
 function Apply-Preset([int]$bucket) {
     $p = $presets[$bucket]
     $state.profile = $p.profile; $state.fps = "$($p.fps)"; $state.budget = [int]$p.budget
@@ -1575,6 +1613,22 @@ $ui.Launch.Add_Click({ if ($script:proc -and -not $script:proc.HasExited) { Stop
     } catch { $ui.Status.Text = 'config: ' + $_.Exception.Message }
 })
 (N 'BtnRuntime').Add_Click({ Cycle-Runtime })
+(N 'BtnQSpeed').Add_Click({ Apply-Quick 'speed' })
+(N 'BtnQBalance').Add_Click({ Apply-Quick 'balance' })
+(N 'BtnQQuality').Add_Click({ Apply-Quick 'quality' })
+(N 'BtnCopyCmd').Add_Click({
+    $title = Get-TitlePath
+    if (-not $title -or -not (Test-Path $title)) {
+        $ui.Status.Text = TL 'Игра не найдена — проверь папку игры' 'Game not found — check the game folder'
+        return
+    }
+    $cmd = '"{0}" run "{1}" --execute --console series-{2} --stream-budget {3} -- -skipToIIS' -f $LarpExe, $title, $state.profile, $state.budget
+    try {
+        Set-Clipboard -Value $cmd
+        $ui.ShaderLog.Text = $cmd
+        $ui.Status.Text = TL 'Команда запуска скопирована в буфер' 'Launch command copied to clipboard'
+    } catch { $ui.Status.Text = 'copy: ' + $_.Exception.Message }
+})
 $ui.BtnRuntime.Content = (TL 'Рантайм: ' 'Runtime: ') + (Split-Path $RT -Leaf)
 
 (N 'BtnNv').Add_Click({
@@ -2026,7 +2080,7 @@ $trayMenu.Items[1].Add_Click({ Start-Game })
 $trayMenu.Items[2].Add_Click({ $script:Tray.Visible = $false; $script:Tray.Dispose(); $win.Close() })
 $script:Tray.ContextMenuStrip = $trayMenu
 $script:Tray.Add_DoubleClick({ $win.Show(); $win.WindowState = 'Normal'; $win.Activate(); if ($script:VideoOn) { try { $ui.Video.Play() } catch {} } })
-$win.Add_Closed({ try { $script:Tray.Visible = $false; $script:Tray.Dispose() } catch {} })
+$win.Add_Closed({ try { Save-UiSettings } catch {}; try { $script:Tray.Visible = $false; $script:Tray.Dispose() } catch {} })
 # ---- sound, notices, drag and drop ----
 $script:BeepCode = 'using System.Runtime.InteropServices; public static class NativeBeep { [DllImport("kernel32.dll")] public static extern bool Beep(int freq, int dur); }'
 try { Add-Type -TypeDefinition $script:BeepCode -ErrorAction Stop } catch {}
@@ -2148,6 +2202,11 @@ $win.Add_Drop({
 })
 
 [void]$win.ShowDialog()
+
+
+
+
+
 
 
 
