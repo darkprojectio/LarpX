@@ -4,13 +4,29 @@
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
 $Root      = Split-Path -Parent $MyInvocation.MyCommand.Path
-$BinDir    = Join-Path $Root 'bin'
+$LangFile  = Join-Path $Root 'ui.json'
+
+# ---- settings first: the runtime folder lives in ui.json ----
+$script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
+$script:RT = $Root
+if (Test-Path $LangFile) {
+    try {
+        $cfg = Get-Content $LangFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($cfg.lang) { $script:Lang = $cfg.lang }
+        if ($cfg.theme) { $script:Theme = $cfg.theme }
+        if ($null -ne $cfg.sound) { $script:SoundOn = [bool]$cfg.sound }
+        if ($null -ne $cfg.video) { $script:VideoOn = [bool]$cfg.video }
+        if ($cfg.runtime -and (Test-Path (Join-Path $cfg.runtime 'bin\larp.exe'))) { $script:RT = [string]$cfg.runtime }
+    } catch {}
+}
+$RT        = $script:RT
+$BinDir    = Join-Path $RT 'bin'
 $LarpExe   = Join-Path $BinDir 'larp.exe'
 $OptIni    = Join-Path $Root 'options.ini'
 $LogDir    = Join-Path $Root 'logs'
 $PlayLog   = Join-Path $LogDir 'play.log'
 $ErrLog    = Join-Path $LogDir 'play.err.log'
-$DataRoot  = Join-Path $Root 'data'
+$DataRoot  = Join-Path $RT 'data'
 
 $script:SelfPath = $PSCommandPath
 if (-not $script:SelfPath) { $script:SelfPath = $MyInvocation.MyCommand.Path }
@@ -30,22 +46,11 @@ if (Test-Path $DataRoot) {
 }
 $SettingsIni = if ($ProfileDir) { Join-Path $ProfileDir 'settings.ini' } else { $null }
 
-# ---- language ----
-$LangFile = Join-Path $Root 'ui.json'
-$script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-if (Test-Path $LangFile) {
-    try {
-        $cfg = Get-Content $LangFile -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($cfg.lang) { $script:Lang = $cfg.lang }
-        if ($cfg.theme) { $script:Theme = $cfg.theme }
-        if ($null -ne $cfg.sound) { $script:SoundOn = [bool]$cfg.sound }
-        if ($null -ne $cfg.video) { $script:VideoOn = [bool]$cfg.video }
-    } catch {}
-}
 if ($script:Lang -notin @('ru', 'en')) { $script:Lang = 'ru' }
 if ($script:Theme -notin @('vice', 'violet', 'ice')) { $script:Theme = 'vice' }
 function Save-UiSettings {
-    @{ lang = $script:Lang; theme = $script:Theme; sound = $script:SoundOn; video = $script:VideoOn } | ConvertTo-Json | Set-Content -Path $LangFile -Encoding UTF8
+    @{ lang = $script:Lang; theme = $script:Theme; sound = $script:SoundOn; video = $script:VideoOn; runtime = $script:RT } |
+        ConvertTo-Json | Set-Content -Path $LangFile -Encoding UTF8
 }
 $themeMaps = @{
     violet = [ordered]@{ '#FF2E6A' = '#A855F7'; '#FF5C86' = '#C084FC'; '#59FF2E6A' = '#59A855F7'; '#33FF5C86' = '#33C084FC'; '#FFE9F0' = '#F5EBFF'; '#FF8FAE' = '#D8B4FE'; '#FFFF5C86' = '#FFC084FC'; '#33FF2E6A' = '#33A855F7'; '#FF7FA6' = '#D8B4FE'; '#26FF2E6A' = '#26A855F7' }
@@ -584,6 +589,9 @@ $xaml = @'
                 <Border Background="#26FF2E6A" CornerRadius="6" Padding="7,2" Margin="12,4,0,0" VerticalAlignment="Center">
                   <TextBlock Text="GTA VI" FontSize="9.5" FontWeight="Bold" Foreground="#FF7FA6"/>
                 </Border>
+                <Border Background="#1AFFFFFF" CornerRadius="6" Padding="7,2" Margin="6,4,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="v1.6" FontSize="9.5" FontWeight="Bold" Foreground="#B9A6D2"/>
+                </Border>
               </StackPanel>
               <TextBlock Text="GRAND THEFT AUTO VI · LARPCITY v1.3.0 · VICE CITY MODE"
                          FontSize="9.5" Foreground="#9A86B4" Margin="0,3,0,0"/>
@@ -1029,6 +1037,8 @@ $xaml = @'
                       ToolTip="Собрать логи в архив для багрепорта"/>
               <Button x:Name="BtnConfigCheck" Content="config" Style="{StaticResource Ghost}" Width="96"
                       ToolTip="Показать пути кэша, данных и игры"/>
+              <Button x:Name="BtnRuntime" Content="Рантайм" Style="{StaticResource Ghost}" Width="164" Margin="8,0,0,0"
+                      ToolTip="Папка с bin\larp.exe, чьи кэш, данные и настройки использовать"/>
             </StackPanel>
 
             <Border Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,12,0,0">
@@ -1080,7 +1090,7 @@ $ui = @{
     ShadersLarp = N 'TxtShadersLarp'; ShadersCnf = N 'TxtShadersCnf'; ShaderCopyBar = N 'ShaderCopyBar'
     ChkDstorage = N 'ChkDstorage'; TxtShadersImport = N 'TxtShadersImport'; TxtShadersIntro = N 'TxtShadersIntro'
     TxtShadersHint = N 'TxtShadersHint'; TxtDstorage = N 'TxtDstorage'; Play = N 'TxtPlay'
-    BtnWarm = N 'BtnWarm'; BtnZipLogs = N 'BtnZipLogs'; BtnConfigCheck = N 'BtnConfigCheck'
+    BtnWarm = N 'BtnWarm'; BtnZipLogs = N 'BtnZipLogs'; BtnConfigCheck = N 'BtnConfigCheck'; BtnRuntime = N 'BtnRuntime'
     TxtShadersCap = N 'TxtShadersCap'; TxtShadersTitle = N 'TxtShadersTitle'
     BtnShadersRefresh = N 'BtnShadersRefresh'; BtnShadersCnf = N 'BtnShadersCnf'
 }
@@ -1104,7 +1114,7 @@ function Format-Size([double]$b) {
 function Start-CacheScan {
     if ($script:ScanJob) { return }
     $paths = @{
-        current = (Join-Path $Root 'cache')
+        current = (Join-Path $RT 'cache')
         larp    = $script:CacheSrc['larp'].path
         cnf     = $script:CacheSrc['cnf'].path
     }
@@ -1178,7 +1188,7 @@ function Start-CacheImport([string]$which) {
         $ui.ShaderLog.Text = (TL 'Не найдено: ' 'Not found: ') + $src
         return
     }
-    $dst = Join-Path $Root 'cache'
+    $dst = Join-Path $RT 'cache'
     New-Item -ItemType Directory -Force $dst | Out-Null
     $argList = @(('"' + $src + '"'), ('"' + $dst + '"'), '/E', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP')
     if (-not $ui.ChkDstorage.IsChecked) { $argList += @('/XD', 'dstorage') }
@@ -1333,6 +1343,28 @@ foreach ($k in $bind.Keys) {
 }
 $ui.Slider.Add_ValueChanged({ param($s, $e) if ($script:syncing) { return }; $state.budget = [int]$ui.Slider.Value; $ui.Budget.Text = "$($state.budget)"; Sync-UI })
 
+function Get-RuntimeList {
+    $list = @($Root)
+    $parent = Split-Path $Root -Parent
+    foreach ($d in Get-ChildItem $parent -Directory -ErrorAction SilentlyContinue) {
+        if ($d.FullName -ne $Root -and (Test-Path (Join-Path $d.FullName 'bin\larp.exe'))) { $list += $d.FullName }
+    }
+    return $list
+}
+function Cycle-Runtime {
+    $list = @(Get-RuntimeList)
+    if ($list.Count -lt 2) {
+        $ui.Status.Text = TL 'Других рантаймов с bin\larp.exe рядом нет' 'No other runtime with bin\larp.exe nearby'
+        return
+    }
+    $i = [array]::IndexOf($list, $RT)
+    $next = $list[($i + 1) % $list.Count]
+    $script:RT = $next
+    Save-UiSettings
+    $ui.Status.Text = (TL 'Рантайм: ' 'Runtime: ') + $next
+    Restart-App
+}
+
 function Restart-App {
     $oldTheme = $script:Theme
     $proc = $null
@@ -1446,8 +1478,8 @@ function Start-Game {
     if ($script:proc -and -not $script:proc.HasExited) { return }
     Save-Config
     New-Item -ItemType Directory -Force $LogDir | Out-Null
-    $env:LARP_CACHE_DIR = Join-Path $Root 'cache'
-    $env:LARP_DATA_DIR  = Join-Path $Root 'data'
+    $env:LARP_CACHE_DIR = Join-Path $RT 'cache'
+    $env:LARP_DATA_DIR  = Join-Path $RT 'data'
     $env:LARP_FRAME_RATE = $state.fps
     $env:LARP_DLSS_PATH = Join-Path $BinDir 'dlss'
     $env:LARP_FSR_PATH  = Join-Path $BinDir 'fsr'
@@ -1491,8 +1523,8 @@ function Start-WarmUp {
         return
     }
     New-Item -ItemType Directory -Force $LogDir | Out-Null
-    $env:LARP_CACHE_DIR = Join-Path $Root 'cache'
-    $env:LARP_DATA_DIR = Join-Path $Root 'data'
+    $env:LARP_CACHE_DIR = Join-Path $RT 'cache'
+    $env:LARP_DATA_DIR = Join-Path $RT 'data'
     $env:LARP_FRAME_RATE = $state.fps
     $env:LARP_DLSS_PATH = Join-Path $BinDir 'dlss'
     $env:LARP_FSR_PATH = Join-Path $BinDir 'fsr'
@@ -1530,10 +1562,9 @@ $ui.Launch.Add_Click({ if ($script:proc -and -not $script:proc.HasExited) { Stop
         $ui.ShaderLog.Text = (TL 'Архив логов: ' 'Log archive: ') + $where
     } catch { $ui.Status.Text = 'zip-logs: ' + $_.Exception.Message }
 })
-(N 'BtnConfigCheck').Add_Click({
-    try {
-        $env:LARP_CACHE_DIR = Join-Path $Root 'cache'
-        $env:LARP_DATA_DIR = Join-Path $Root 'data'
+(N 'BtnConfigCheck').Add_Click({    try {
+        $env:LARP_CACHE_DIR = Join-Path $RT 'cache'
+        $env:LARP_DATA_DIR = Join-Path $RT 'data'
         if (Get-TitlePath) { $env:LARP_GAME_DIR = Split-Path (Get-TitlePath) -Parent }
         $old = [Console]::OutputEncoding
         try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
@@ -1543,6 +1574,8 @@ $ui.Launch.Add_Click({ if ($script:proc -and -not $script:proc.HasExited) { Stop
         $ui.Status.Text = TL 'config выведен в лог' 'config printed to the log'
     } catch { $ui.Status.Text = 'config: ' + $_.Exception.Message }
 })
+(N 'BtnRuntime').Add_Click({ Cycle-Runtime })
+$ui.BtnRuntime.Content = (TL 'Рантайм: ' 'Runtime: ') + (Split-Path $RT -Leaf)
 
 (N 'BtnNv').Add_Click({
     try {
@@ -1939,7 +1972,7 @@ $timer.Add_Tick({
 $timer.Start()
 
 # ---- init ----
-$ui.Path.Text = $Root
+$ui.Path.Text = $Root + " · " + (Split-Path $RT -Leaf)
 $gpu = Get-GpuInfo
 $state.vram = if ($gpu.vram -gt 0) { $gpu.vram } else { 8 }
 $ui.GpuChip.Text = if ($gpu.vram -gt 0) { "$($gpu.name) · $($gpu.vram) GB" } else { $gpu.name }
@@ -2115,6 +2148,8 @@ $win.Add_Drop({
 })
 
 [void]$win.ShowDialog()
+
+
 
 
 
