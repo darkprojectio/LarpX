@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+- New: shader warm-up (`LARP_PRELOAD=1`) button in the Shaders panel.
+- New: live header chip — GPU, VRAM and current RAM usage, refreshed every second.
+- New: session and warm-up timer in the state card.
+- New: `zip-logs` (log bundle for bug reports) and `config` (game / cache / data paths) buttons.
+- LarpX restored as a runtime folder: `bin\` plus junctions to `Larp\cache` and `Larp\data`.
+
 ## 1.4.0
 - New: “Shaders” panel — scans and imports the `shaders` / `pipelines` cache from the neighbouring `Larp` and `CNF-Larp` folders (robocopy, optional dstorage).
 - New: GTA VI-style “L” logo instead of the `LX` badge, plus an application icon.
