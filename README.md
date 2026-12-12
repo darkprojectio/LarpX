@@ -1,4 +1,4 @@
-﻿# LarpX
+# LarpX
 
 A desktop launcher for **GTA VI Recomp / LarpCity**: VRAM-based profiles, shader-cache preload, live FPS graph and safe Windows tuning — all in one window, no console.
 
@@ -11,6 +11,9 @@ A desktop launcher for **GTA VI Recomp / LarpCity**: VRAM-based profiles, shader
 - **Auto-pick by VRAM**: 4 / 6 / 8 / 12 / 16 GB → console, fps, budget, upscaler (DLSS/FSR), mode, frame generation, Reflex, textures, resolution.
 - **Shader cache** (the “◈ Shaders” button): scans `cache\shaders` and `cache\pipelines` in LarpX, `Larp` and `CNF-Larp`, shows how many files are missing and pulls them from a ready folder — no more one-hour shader compile on first launch.
 - **FPS graph**: smooth curve, gradient fill, target line, 40-sample average.
+- **Shader warm-up** (in the Shaders panel): one `LARP_PRELOAD=1` run compiles the pipelines and exits, so the next start is short.
+- **Live header chip**: GPU, VRAM and current RAM usage, refreshed every second; session / warm-up timer in the state card.
+- **zip-logs and config buttons**: a ready log bundle for bug reports and `larp.exe config` output (game / cache / data paths) printed into the log.
 - **Windows auto-tune** (HKCU only): Game Mode, Game DVR, mouse acceleration, GPU preference, fullscreen optimizations, power plan. Everything is written to `backup\windows-backup.json` first, and “Roll back” restores it.
 - **nv-profile** and **Defender exclusion** — only after an explicit UAC prompt.
 - Themes (vice / violet / ice), trailer video background, sounds, tray, hotkeys, RU/EN UI.
