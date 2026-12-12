@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+- New: three quick presets in the Performance card — **MAX FPS** (60 fps, 2200 MB, DLSS performance, textures −2), **BALANCE** (40 fps, 3000 MB, DLSS quality, textures −1), **QUALITY** (60 fps, 5000 MB, DLSS quality, textures full).
+- New: **copy cmd** button — copies the exact `larp.exe` command line for the current profile to the clipboard (handy for bug reports).
+- New: the launcher remembers the window position between runs (`winX` / `winY` in `ui.json`).
+- Version chip `v1.7` in the header.
+
 ## 1.6.0
 - New: runtime picker — one button cycles `LarpX` / `Larp` / `CNF-Larp` (any sibling with `bin\larp.exe`), saves the choice in `ui.json` and restarts the launcher.
 - Cache, data, DLSS/FSR folders and `settings.ini` now follow the selected runtime, so a warm-up or a launch always uses that build's own environment.
