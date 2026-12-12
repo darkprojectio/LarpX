@@ -630,6 +630,7 @@ $xaml = @'
                   <TextBlock x:Name="TxtState" Text="ГОТОВ К ЗАПУСКУ" FontFamily="Bahnschrift" FontSize="32" FontWeight="Bold" Margin="0,6,0,0"/>
                   <TextBlock x:Name="TxtFps" Text="— fps · — мс/кадр" FontFamily="Bahnschrift" FontSize="17" FontWeight="SemiBold" Foreground="#FF5C86" Margin="0,6,0,0"/>
                   <TextBlock x:Name="TxtAvg" Text="среднего ещё нет — запусти игру" FontSize="10.5" Foreground="#8E79A8" Margin="0,2,0,0"/>
+                  <TextBlock x:Name="TxtPlay" Text="" FontSize="9.5" Foreground="#7E6A99" Margin="0,2,0,0"/>
                   <Border Margin="0,12,0,0" CornerRadius="12" BorderThickness="1" BorderBrush="#1FFFFFFF" ClipToBounds="True">
                     <Border.Background>
                       <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -1021,6 +1022,15 @@ $xaml = @'
             <ProgressBar x:Name="ShaderCopyBar" Height="4" Margin="0,12,0,0" Visibility="Collapsed" IsIndeterminate="True"
                          Background="#26FFFFFF" BorderBrush="Transparent" Foreground="#FF2E6A"/>
 
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+              <Button x:Name="BtnWarm" Content="♨ Прогреть шейдеры" Style="{StaticResource Ghost}" Width="168" Margin="0,0,8,0"
+                      ToolTip="Один прогон с LARP_PRELOAD=1: компилирует пайплайны и выходит"/>
+              <Button x:Name="BtnZipLogs" Content="zip-logs" Style="{StaticResource Ghost}" Width="96" Margin="0,0,8,0"
+                      ToolTip="Собрать логи в архив для багрепорта"/>
+              <Button x:Name="BtnConfigCheck" Content="config" Style="{StaticResource Ghost}" Width="96"
+                      ToolTip="Показать пути кэша, данных и игры"/>
+            </StackPanel>
+
             <Border Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,12,0,0">
               <TextBox x:Name="ShaderLog" Height="96" IsReadOnly="True" BorderThickness="0" Background="Transparent" Foreground="#B9E9DD"
                        FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
@@ -1069,7 +1079,8 @@ $ui = @{
     Shaders = N 'Overlay3'; ShaderLog = N 'ShaderLog'; ShadersCurrent = N 'TxtShadersCurrent'
     ShadersLarp = N 'TxtShadersLarp'; ShadersCnf = N 'TxtShadersCnf'; ShaderCopyBar = N 'ShaderCopyBar'
     ChkDstorage = N 'ChkDstorage'; TxtShadersImport = N 'TxtShadersImport'; TxtShadersIntro = N 'TxtShadersIntro'
-    TxtShadersHint = N 'TxtShadersHint'; TxtDstorage = N 'TxtDstorage'
+    TxtShadersHint = N 'TxtShadersHint'; TxtDstorage = N 'TxtDstorage'; Play = N 'TxtPlay'
+    BtnWarm = N 'BtnWarm'; BtnZipLogs = N 'BtnZipLogs'; BtnConfigCheck = N 'BtnConfigCheck'
     TxtShadersCap = N 'TxtShadersCap'; TxtShadersTitle = N 'TxtShadersTitle'
     BtnShadersRefresh = N 'BtnShadersRefresh'; BtnShadersCnf = N 'BtnShadersCnf'
 }
@@ -1449,6 +1460,8 @@ function Start-Game {
             -NoNewWindow -RedirectStandardOutput $PlayLog -RedirectStandardError $ErrLog
         if ($script:fpsHistory) { $script:fpsHistory.Clear() }
         Reset-Graph
+        $script:warmup = $false
+        $script:ProcStart = Get-Date
         $ui.State.Text = TL 'ИГРА ЗАПУЩЕНА' 'GAME IS RUNNING'
         $ui.LaunchText.Text = TL 'ОСТАНОВИТЬ' 'STOP'
         $ui.Status.Text = "Процесс $($script:proc.Id) · $($state.profile.ToUpper()) · $($state.fps) fps"
@@ -1468,10 +1481,68 @@ function Stop-Game {
         $ui.LaunchText.Text = TL 'ЗАПУСТИТЬ ИГРУ' 'LAUNCH GAME'
     }
 }
+function Start-WarmUp {
+    if (-not $GameDir -or -not (Test-Path (Get-TitlePath))) {
+        $ui.Status.Text = TL 'Не найдена игра: проверь game-dir.txt' 'Game not found: check game-dir.txt'
+        return
+    }
+    if ($script:proc -and -not $script:proc.HasExited) {
+        $ui.Status.Text = TL 'Сначала останови игру' 'Stop the game first'
+        return
+    }
+    New-Item -ItemType Directory -Force $LogDir | Out-Null
+    $env:LARP_CACHE_DIR = Join-Path $Root 'cache'
+    $env:LARP_DATA_DIR = Join-Path $Root 'data'
+    $env:LARP_FRAME_RATE = $state.fps
+    $env:LARP_DLSS_PATH = Join-Path $BinDir 'dlss'
+    $env:LARP_FSR_PATH = Join-Path $BinDir 'fsr'
+    $env:LARP_PRELOAD = '1'
+    $argList = @('run', ('"' + (Get-TitlePath) + '"'), '--execute')
+    if ($state.profile -eq 's') { $argList += @('--console', 'series-s') }
+    $argList += @('--stream-budget', "$($state.budget)")
+    try {
+        $script:proc = Start-Process -FilePath $LarpExe -ArgumentList $argList -WorkingDirectory $Root -PassThru `
+            -NoNewWindow -RedirectStandardOutput $PlayLog -RedirectStandardError $ErrLog
+        Remove-Item env:LARP_PRELOAD -ErrorAction SilentlyContinue
+        $script:warmup = $true
+        $script:ProcStart = Get-Date
+        $ui.State.Text = TL 'ПРОГРЕВ ШЕЙДЕРОВ' 'WARM-UP'
+        $ui.LaunchText.Text = TL 'ОСТАНОВИТЬ' 'STOP'
+        $ui.Status.Text = TL 'Компилирую пайплайны — прогон завершится сам' 'Compiling pipelines — the run exits by itself'
+        Notice 'LarpX' (TL 'Прогрев шейдеров запущен' 'Shader warm-up started') 'Info'
+    } catch {
+        $ui.Status.Text = (TL 'Ошибка прогрева: ' 'Warm-up error: ') + $_.Exception.Message
+    }
+}
 $ui.Launch.Add_Click({ if ($script:proc -and -not $script:proc.HasExited) { Stop-Game } else { Start-Game } })
 (N 'RailPlay').Add_Click({ Start-Game })
 (N 'RailFolder').Add_Click({ Start-Process explorer.exe $Root })
 (N 'BtnFolder').Add_Click({ Select-GameFolder })
+(N 'BtnWarm').Add_Click({ Start-WarmUp })
+(N 'BtnZipLogs').Add_Click({
+    try {
+        New-Item -ItemType Directory -Force $LogDir | Out-Null
+        Start-Process -FilePath $LarpExe -ArgumentList 'zip-logs' -WorkingDirectory $Root -Wait
+        $zip = Get-ChildItem $Root -Filter 'larp-logs-*.zip' -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        $where = if ($zip) { $zip.FullName } else { $Root }
+        $ui.Status.Text = (TL 'Логи: ' 'Logs: ') + $where
+        $ui.ShaderLog.Text = (TL 'Архив логов: ' 'Log archive: ') + $where
+    } catch { $ui.Status.Text = 'zip-logs: ' + $_.Exception.Message }
+})
+(N 'BtnConfigCheck').Add_Click({
+    try {
+        $env:LARP_CACHE_DIR = Join-Path $Root 'cache'
+        $env:LARP_DATA_DIR = Join-Path $Root 'data'
+        if (Get-TitlePath) { $env:LARP_GAME_DIR = Split-Path (Get-TitlePath) -Parent }
+        $old = [Console]::OutputEncoding
+        try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
+        $out = & $LarpExe config 2>&1
+        try { [Console]::OutputEncoding = $old } catch {}
+        $ui.Log.Text = ($out -join "`r`n")
+        $ui.Status.Text = TL 'config выведен в лог' 'config printed to the log'
+    } catch { $ui.Status.Text = 'config: ' + $_.Exception.Message }
+})
 
 (N 'BtnNv').Add_Click({
     try {
@@ -1702,9 +1773,45 @@ function Reset-Graph {
     $ui.TxtGraphHi.Text = ''
 }
 $script:fpsHistory = New-Object System.Collections.ArrayList
+if (-not ('LxMem' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class LxMem {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MEMORYSTATUSEX {
+        public uint dwLength; public uint dwMemoryLoad;
+        public ulong ullTotalPhys; public ulong ullAvailPhys;
+        public ulong ullTotalPageFile; public ulong ullAvailPageFile;
+        public ulong ullTotalVirtual; public ulong ullAvailVirtual; public ulong ullAvailExtendedVirtual;
+    }
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+    public static ulong[] Get() {
+        var m = new MEMORYSTATUSEX();
+        m.dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+        if (!GlobalMemoryStatusEx(ref m)) return new ulong[] { 0, 0 };
+        return new ulong[] { m.ullTotalPhys, m.ullAvailPhys };
+    }
+}
+"@
+}
+
 $timer = New-Object Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromSeconds(1)
 $timer.Add_Tick({
+    try {
+        $m = [LxMem]::Get()
+        $used = ($m[0] - $m[1]) / 1GB
+        $total = $m[0] / 1GB
+        $ui.GpuChip.Text = "$($script:GpuShort) · RAM {0:0.0}/{1:0.0} GB" -f $used, $total
+        if ($script:proc -and -not $script:proc.HasExited -and $script:ProcStart) {
+            $el = (Get-Date) - $script:ProcStart
+            $ui.Play.Text = if ($script:warmup) { TL 'прогрев: {0:mm\:ss}' 'warm-up: {0:mm\:ss}' -f $el } else { TL 'в игре: {0:mm\:ss}' 'session: {0:mm\:ss}' -f $el }
+        } elseif (-not $script:proc) {
+            $ui.Play.Text = ''
+        }
+    } catch {}
     try {
         if ($script:ScanJob -and $script:ScanJob.State -ne 'Running') {
             if ($script:ScanJob.State -eq 'Completed') {
@@ -1803,6 +1910,17 @@ $timer.Add_Tick({
     }
     if ($script:proc) {
         if ($script:proc.HasExited) {
+            if ($script:warmup) {
+                $script:warmup = $false
+                $script:proc = $null
+                $ui.State.Text = TL 'ПРОГРЕВ ГОТОВ' 'WARM-UP DONE'
+                $ui.LaunchText.Text = TL 'ЗАПУСТИТЬ ИГРУ' 'LAUNCH GAME'
+                $ui.Status.Text = TL 'Пайплайны скомпилированы — запускай игру' 'Pipelines compiled — launch the game'
+                $ui.Play.Text = ''
+                Play-Cue 'ok'
+                Notice 'LarpX' (TL 'Шейдеры прогреты' 'Shaders warmed up') 'Info'
+                return
+            }
             $ui.State.Text = TL 'ИГРА ЗАКРЫТА' 'GAME CLOSED'
             $ui.LaunchText.Text = TL 'ЗАПУСТИТЬ ИГРУ' 'LAUNCH GAME'
             $ui.Status.Text = ((TL 'Процесс завершён (код {0})' 'Process exited (code {0})') -f $script:proc.ExitCode)
@@ -1825,6 +1943,7 @@ $ui.Path.Text = $Root
 $gpu = Get-GpuInfo
 $state.vram = if ($gpu.vram -gt 0) { $gpu.vram } else { 8 }
 $ui.GpuChip.Text = if ($gpu.vram -gt 0) { "$($gpu.name) · $($gpu.vram) GB" } else { $gpu.name }
+$script:GpuShort = if ($gpu.vram -gt 0) { "$($gpu.name) · $($gpu.vram) GB" } else { $gpu.name }
 $ui.VramDetected.Text = TL "`Видеокарта: $($gpu.name) · видеопамять $($state.vram) ГБ" "`GPU: $($gpu.name) · VRAM $($state.vram) GB"
 (N 'ChkWindowsSafe').IsChecked = $true
 (N 'ChkPower').IsChecked = $true
@@ -1996,6 +2115,9 @@ $win.Add_Drop({
 })
 
 [void]$win.ShowDialog()
+
+
+
 
 
 
