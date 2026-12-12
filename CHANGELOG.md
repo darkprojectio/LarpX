@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+- New: runtime picker — one button cycles `LarpX` / `Larp` / `CNF-Larp` (any sibling with `bin\larp.exe`), saves the choice in `ui.json` and restarts the launcher.
+- Cache, data, DLSS/FSR folders and `settings.ini` now follow the selected runtime, so a warm-up or a launch always uses that build's own environment.
+- Version chip `v1.6` in the header.
+
 ## 1.5.0
 - New: shader warm-up (`LARP_PRELOAD=1`) button in the Shaders panel.
 - New: live header chip — GPU, VRAM and current RAM usage, refreshed every second.
