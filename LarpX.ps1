@@ -8,7 +8,7 @@ $LangFile  = Join-Path $Root 'ui.json'
 
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '1.8.0'
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '1.8.1'
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
@@ -601,7 +601,7 @@ $xaml = @'
                   <TextBlock Text="GTA VI" FontSize="9.5" FontWeight="Bold" Foreground="#FF7FA6"/>
                 </Border>
                 <Border Background="#1AFFFFFF" CornerRadius="6" Padding="7,2" Margin="6,4,0,0" VerticalAlignment="Center">
-                  <TextBlock Text="v1.8" FontSize="9.5" FontWeight="Bold" Foreground="#B9A6D2"/>
+                  <TextBlock Text="v1.8.1" FontSize="9.5" FontWeight="Bold" Foreground="#B9A6D2"/>
                 </Border>
               </StackPanel>
               <TextBlock Text="GRAND THEFT AUTO VI · LARPCITY v1.3.0 · VICE CITY MODE"
@@ -620,6 +620,7 @@ $xaml = @'
               <Button x:Name="BtnTheme" Content="&#9680;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Тема / Theme"/>
               <Button x:Name="BtnSound" Content="&#9834;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Звуки / Sound"/>
               <Button x:Name="BtnLang" Content="EN" Width="44" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,12,0" ToolTip="Language / Язык"/>
+              <Button x:Name="BtnQuit" Content="&#9211;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Полностью закрыть и выгрузить процессы"/>
               <Button x:Name="BtnMin" Content="&#8212;" Width="36" Height="28" Style="{StaticResource WinBtn}"/>
               <Button x:Name="BtnClose" Content="&#10005;" Width="36" Height="28" Style="{StaticResource WinBtn}" Margin="8,0,0,0"/>
             </StackPanel>
@@ -754,7 +755,8 @@ $xaml = @'
             </StackPanel>
 
             <!-- right -->
-            <StackPanel Grid.Column="2">
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
               <Border CornerRadius="18" Padding="18,16" Margin="0,0,0,14" BorderThickness="1" BorderBrush="#2A2338">
                 <Border.Background>
                   <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
@@ -848,6 +850,8 @@ $xaml = @'
                       <RowDefinition Height="Auto"/>
                       <RowDefinition Height="8"/>
                       <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="8"/>
+                      <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Button x:Name="BtnNv" Grid.Row="0" Grid.Column="0" Content="nv-profile" Style="{StaticResource Ghost}" ToolTip="Поднять shader heap драйвера (нужен админ)"/>
                     <Button x:Name="BtnBackup" Grid.Row="0" Grid.Column="2" Content="Бэкап сейвов" Style="{StaticResource Ghost}"/>
@@ -855,10 +859,13 @@ $xaml = @'
                     <Button x:Name="BtnFolder" Grid.Row="2" Grid.Column="2" Content="Папка игры…" Style="{StaticResource Ghost}" ToolTip="Указать папку игры (game_scarlett_master.exe)"/>
                     <Button x:Name="BtnShaders" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Content="◈ Шейдеры: кэш и предзагрузка"
                             Style="{StaticResource Ghost}" Margin="0,8,0,0" ToolTip="Подхватить готовые шейдеры из соседней папки Larp"/>
+                    <Button x:Name="BtnUpdate" Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3" Content="↑ Проверить обновления"
+                            Style="{StaticResource Ghost}" Margin="0,8,0,0" ToolTip="Сравнить с последним релизом на GitHub"/>
                   </Grid>
                 </StackPanel>
               </Border>
             </StackPanel>
+            </ScrollViewer>
           </Grid>
         </Grid>
 
@@ -1197,6 +1204,7 @@ $xaml = @'
                        Text="Здесь только счётчики скачиваний релизов с GitHub. Персональные данные не собираются и никуда не отправляются."/>
             <TextBox x:Name="TxtStats" Height="250" Margin="0,12,0,0" IsReadOnly="True" BorderThickness="0" Background="#14FFFFFF"
                      Foreground="#E7DCF6" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+            <TextBlock x:Name="TxtStatsWhen" Text="" FontSize="9.5" Foreground="#8FF3DE" Margin="0,8,0,0" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
               <Button x:Name="BtnStatsRefresh" Content="Обновить" Style="{StaticResource Ghost}" Width="130" Margin="0,0,10,0"/>
             </StackPanel>
@@ -1649,6 +1657,12 @@ $win.Add_KeyDown({
         'F5' { $e.Handled = $true; if ($script:proc -and -not $script:proc.HasExited) { Stop-Game } else { Start-Game } }
         'F6' { $e.Handled = $true; Show-Optimal }
         'F7' { $e.Handled = $true; $ui.Overlay2.Visibility = 'Visible'; $ui.TxtPreflight.Text = Get-Preflight }
+        'Q' {
+            if ([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control) {
+                $e.Handled = $true
+                Invoke-FullShutdown
+            }
+        }
         'Escape' {
             if ($ui.Overlay.Visibility -eq 'Visible') { Hide-Optimal }
             if ($ui.Overlay2.Visibility -eq 'Visible') { $ui.Overlay2.Visibility = 'Collapsed' }
@@ -2386,7 +2400,7 @@ $win.Add_Drop({
 # except explicit read-only GitHub API calls for public counters.
 # =====================================================================
 
-$script:Ver = '1.8.0'
+$script:Ver = '1.8.1'
 
 function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
     return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
@@ -2811,37 +2825,62 @@ function Test-OwnerMode {
     return $false
 }
 
-function Get-OwnerStatsText {
-    $l = New-Object System.Collections.Generic.List[string]
-    $l.Add((TL 'LarpX {0} · ветка {1}' 'LarpX {0} · branch {1}') -f $script:Ver, $script:Repository)
-    $l.Add('')
+$script:StatsFetch = {
+    param([string]$Base)
+    $hdr = @{ 'User-Agent' = ('LarpX/' + $script:Ver); 'Accept' = 'application/vnd.github+json' }
     try {
-        $hdr = @{ 'User-Agent' = 'LarpX/1.8'; 'Accept' = 'application/vnd.github+json' }
-        $releases = Invoke-RestMethod -Uri ("https://api.github.com/repos/{0}/releases" -f $script:Repository) -Headers $hdr -TimeoutSec 20
-        $total = 0
-        foreach ($r in $releases) {
-            $cnt = 0
-            foreach ($a in $r.assets) { $cnt += [int]$a.download_count }
-            $total += $cnt
-            $when = ''
-            if ($r.published_at) { $when = ([datetime]$r.published_at).ToLocalTime().ToString('yyyy-MM-dd HH:mm') }
-            $l.Add(("{0,-12} {1,8} {2,10}  {3}" -f $r.tag_name, $cnt, (TL 'скачиваний' 'downloads'), $when))
-            foreach ($a in $r.assets) {
-                $l.Add(("             └ {0} · {1:N1} MB · {2}" -f $a.name, ($a.size / 1MB), $a.download_count))
-            }
-        }
-        $l.Add('')
-        $l.Add(((TL 'Всего скачиваний: {0}' 'Total downloads: {0}') -f $total))
-        try {
-            $repo = Invoke-RestMethod -Uri ("https://api.github.com/repos/{0}" -f $script:Repository) -Headers $hdr -TimeoutSec 15
-            $l.Add(((TL 'Звёзд: {0} · форков: {1} · открытых issues: {2}' 'Stars: {0} · forks: {1} · open issues: {2}') -f $repo.stargazers_count, $repo.forks_count, $repo.open_issues_count))
-        } catch {}
+        $rel = Invoke-RestMethod -Uri ("$Base/releases") -Headers $hdr -TimeoutSec 20
     } catch {
-        $l.Add((TL 'Не удалось получить счётчики GitHub: ' 'Could not read GitHub counters: ') + $_.Exception.Message)
-        $l.Add((TL 'Проверь интернет или обнови позже.' 'Check the connection or refresh later.'))
+        $code = 0
+        try { $code = [int]$_.Exception.Response.StatusCode.value__ } catch {}
+        [pscustomobject]@{ ok = $false; code = $code } | ConvertTo-Json -Compress
+        return
+    }
+    $rows = @()
+    foreach ($r in $rel) {
+        $assets = @()
+        $cnt = 0
+        foreach ($a in $r.assets) {
+            $assets += [pscustomobject]@{ name = [string]$a.name; mb = [math]::Round($a.size / 1MB, 1); count = [int]$a.download_count }
+            $cnt += [int]$a.download_count
+        }
+        $rows += [pscustomobject]@{ tag = [string]$r.tag_name; count = $cnt; when = [string]$r.published_at; assets = $assets }
+    }
+    $stars = -1; $forks = -1; $issues = -1
+    try {
+        $repo = Invoke-RestMethod -Uri $Base -Headers $hdr -TimeoutSec 15
+        $stars = [int]$repo.stargazers_count
+        $forks = [int]$repo.forks_count
+        $issues = [int]$repo.open_issues_count
+    } catch {}
+    [pscustomobject]@{ ok = $true; rows = $rows; stars = $stars; forks = $forks; issues = $issues } | ConvertTo-Json -Depth 6 -Compress
+}
+
+function Format-StatsText($data) {
+    $l = New-Object System.Collections.Generic.List[string]
+    $verLine = ('LarpX {0} · ' + (TL 'ветка' 'branch') + ' {1}') -f $script:Ver, $script:Repository
+    $l.Add($verLine)
+    $l.Add('')
+    $total = 0
+    foreach ($r in $data.rows) {
+        $total += [int]$r.count
+        $when = ''
+        if ($r.when) { try { $when = ([datetime]$r.when).ToLocalTime().ToString('yyyy-MM-dd HH:mm') } catch {} }
+        $l.Add(("{0,-12} {1,8} {2,10}  {3}" -f $r.tag, $r.count, (TL 'скачиваний' 'downloads'), $when))
+        foreach ($a in $r.assets) {
+            $l.Add(("             └ {0} · {1:N1} MB · {2}" -f $a.name, $a.mb, $a.count))
+        }
     }
     $l.Add('')
-    $l.Add((TL 'Локально: сессий игры — {0}, средний fps последней — {1}' 'Local: game sessions — {0}, last average fps — {1}') -f (Get-SessionCount), (Get-LastFps))
+    $l.Add(((TL 'Всего скачиваний: {0}' 'Total downloads: {0}') -f $total))
+    if ([int]$data.stars -ge 0) {
+        $l.Add(((TL 'Звёзд: {0} · форков: {1} · открытых issues: {2}' 'Stars: {0} · forks: {1} · open issues: {2}') -f $data.stars, $data.forks, $data.issues))
+    }
+    $l.Add('')
+    $localLine = (TL 'Локально: сессий игры — {0}, средний fps последней — {1}' 'Local: game sessions — {0}, last average fps — {1}') -f (Get-SessionCount), (Get-LastFps)
+    $l.Add($localLine)
+    $script:StatsTotal = [int]$total
+    $script:StatsAt = Get-Date
     return ($l -join "`r`n")
 }
 
@@ -2956,7 +2995,8 @@ function Get-SessionDiagnosis {
     if (-not $found) {
         $l.Add((TL '• Просадок по памяти и CPU не зафиксировано — система отработала ровно.' '• No memory or CPU drops detected — the system held up fine.'))
     }
-    $l.Add((TL 'Замеров: {0}, файл {1}' 'Samples: {0}, file {1}') -f $rows.Count, (Split-Path $files[0].FullName -Leaf))
+    $samplesLine = (TL 'Замеров: {0}, файл {1}' 'Samples: {0}, file {1}') -f $rows.Count, (Split-Path $files[0].FullName -Leaf)
+    $l.Add($samplesLine)
     return ($l -join "`r`n")
 }
 
@@ -2979,11 +3019,93 @@ function Show-AdvPanel {
     Update-FpsEstimate
 }
 
+$script:StatsTotal = $null
+$script:StatsBase = $null
+$script:StatsAt = $null
+$script:StatsTimer = $null
+
+$script:StatsJob = $null
+$script:StatsPoll = $null
+
+function Update-StatsView {
+    $box = N 'TxtStats'
+    if (-not $box) { return }
+    if ($script:StatsJob -and $script:StatsJob.State -eq 'Running') { return }
+    if ($script:StatsJob) { try { Remove-Job $script:StatsJob -Force } catch {}; $script:StatsJob = $null }
+    $script:StatsJob = Start-Job -ScriptBlock $script:StatsFetch -ArgumentList ("https://api.github.com/repos/{0}" -f $script:Repository)
+    if (-not $script:StatsPoll) {
+        $script:StatsPoll = New-Object Windows.Threading.DispatcherTimer
+        $script:StatsPoll.Interval = [TimeSpan]::FromMilliseconds(600)
+        $script:StatsPoll.Add_Tick({ Complete-StatsRefresh })
+    }
+    $script:StatsPoll.Start()
+    if (-not $script:StatsAt) { $box.Text = TL 'Загружаю счётчики…' 'Loading counters…' }
+}
+
+function Complete-StatsRefresh {
+    if (-not $script:StatsJob) {
+        if ($script:StatsPoll) { $script:StatsPoll.Stop() }
+        return
+    }
+    if ($script:StatsJob.State -eq 'Running') { return }
+    $box = N 'TxtStats'
+    $when = N 'TxtStatsWhen'
+    try {
+        if ($script:StatsJob.State -ne 'Completed') {
+            if ($box) { $box.Text = TL 'Не удалось получить счётчики GitHub — проверь интернет.' 'Could not read GitHub counters — check the connection.' }
+            if ($when) { $when.Text = TL 'Обновление не удалось' 'Refresh failed' }
+            return
+        }
+        $raw = (Receive-Job $script:StatsJob -ErrorAction Stop | Out-String).Trim()
+        $data = $raw | ConvertFrom-Json
+        if (-not $data.ok) {
+            $code = 0
+            if ($data.code) { $code = [int]$data.code }
+            if ($code -eq 403 -or $code -eq 429) {
+                if ($box) { $box.Text = TL 'GitHub ограничил запросы: 60 в час на IP. Это лимит GitHub, а не сбой лаунчера — счётчики вернутся после сброса, обычно в течение часа.' 'GitHub rate limit reached: 60 per hour per IP. This is the GitHub limit, not a launcher failure — counters return after the reset, usually within an hour.' }
+                if ($when) { $when.Text = TL 'Лимит GitHub — автообновление приостановлено' 'GitHub limit — auto-refresh paused' }
+                Stop-StatsTimer
+            } else {
+                if ($box) { $box.Text = (TL 'Не удалось получить счётчики GitHub (HTTP ' 'Could not read GitHub counters (HTTP ') + $code + ').' }
+                if ($when) { $when.Text = TL 'Обновление не удалось' 'Refresh failed' }
+            }
+            return
+        }
+        if ($box) { $box.Text = Format-StatsText $data }
+        if ($when) {
+            if ($null -eq $script:StatsBase) { $script:StatsBase = [int]$script:StatsTotal }
+            $delta = [int]$script:StatsTotal - [int]$script:StatsBase
+            $when.Text = ((TL 'Обновлено {0} · всего {1} · +{2} за сеанс · автообновление каждые 5 минут' 'Updated {0} · total {1} · +{2} this session · auto-refresh every 5 minutes') -f $script:StatsAt.ToString('HH:mm:ss'), $script:StatsTotal, $delta)
+        }
+    } catch {
+        if ($box) { $box.Text = 'stats: ' + $_.Exception.Message }
+    } finally {
+        try { Remove-Job $script:StatsJob -Force } catch {}
+        $script:StatsJob = $null
+        if ($script:StatsPoll) { $script:StatsPoll.Stop() }
+    }
+}
+function Start-StatsTimer {
+    if (-not $script:StatsTimer) {
+        $script:StatsTimer = New-Object Windows.Threading.DispatcherTimer
+        $script:StatsTimer.Interval = [TimeSpan]::FromSeconds(300)
+        $script:StatsTimer.Add_Tick({
+            $ov = N 'Overlay6'
+            if (-not $ov -or $ov.Visibility -ne 'Visible') { return }
+            Update-StatsView
+        })
+    }
+    $script:StatsTimer.Start()
+    Update-StatsView
+}
+function Stop-StatsTimer {
+    if ($script:StatsTimer) { $script:StatsTimer.Stop() }
+    if ($script:StatsPoll) { $script:StatsPoll.Stop() }
+}
+
 function Show-StatsPanel {
     (N 'Overlay6').Visibility = 'Visible'
-    $box = N 'TxtStats'
-    if ($box) { $box.Text = TL 'Загружаю счётчики…' 'Loading counters…' }
-    try { $box.Text = Get-OwnerStatsText } catch { $box.Text = 'stats: ' + $_.Exception.Message }
+    Start-StatsTimer
 }
 
 $script:Sys = Get-SystemInfo
@@ -3004,8 +3126,8 @@ Update-SysChip
 (N 'BtnOvRefresh').Add_Click({ Update-OverlayPanel })
 (N 'BtnOvDisable').Add_Click({ Disable-Overlays })
 (N 'Overlay5').Add_MouseLeftButtonDown({ param($s, $e) if ($e.OriginalSource -eq (N 'Overlay5')) { (N 'Overlay5').Visibility = 'Collapsed' } })
-(N 'BtnCloseStats').Add_Click({ (N 'Overlay6').Visibility = 'Collapsed' })
-(N 'BtnStatsRefresh').Add_Click({ (N 'Overlay6').Visibility = 'Visible'; $b = N 'TxtStats'; if ($b) { $b.Text = TL 'Загружаю счётчики…' 'Loading counters…' }; $b.Text = Get-OwnerStatsText })
+(N 'BtnCloseStats').Add_Click({ (N 'Overlay6').Visibility = 'Collapsed'; Stop-StatsTimer })
+(N 'BtnStatsRefresh').Add_Click({ Update-StatsView })
 (N 'BtnCloseAdv').Add_Click({ (N 'Overlay7').Visibility = 'Collapsed' })
 (N 'BtnAdvApply').Add_Click({ Save-Config; (N 'Overlay7').Visibility = 'Collapsed'; $ui.Status.Text = TL 'Настройки сохранены' 'Settings saved'; Play-Cue 'ok' })
 (N 'Overlay7').Add_MouseLeftButtonDown({ param($s, $e) if ($e.OriginalSource -eq (N 'Overlay7')) { (N 'Overlay7').Visibility = 'Collapsed' } })
@@ -3248,6 +3370,61 @@ if ((Test-Path $trailerDst) -and $ui.Video) {
     } catch {}
 }
 
+
+# ---- full unload -------------------------------------------------------
+function Invoke-FullShutdown {
+    try { if ($script:StatsTimer) { $script:StatsTimer.Stop() } } catch {}
+    try { if ($script:StatsPoll) { $script:StatsPoll.Stop() } } catch {}
+    try {
+        if ($script:StatsJob) {
+            Stop-Job $script:StatsJob -ErrorAction SilentlyContinue
+            Remove-Job $script:StatsJob -Force -ErrorAction SilentlyContinue
+            $script:StatsJob = $null
+        }
+    } catch {}
+    try { Stop-SessionMonitor } catch {}
+    try { Remove-Item env:LARP_PRELOAD -ErrorAction SilentlyContinue } catch {}
+    try { if ($script:Tray) { $script:Tray.Visible = $false; $script:Tray.Dispose() } } catch {}
+    try { Save-UiSettings } catch {}
+    try { $win.Hide() } catch {}
+    try { $win.Close() } catch {}
+    [Environment]::Exit(0)
+}
+
+(N 'BtnQuit').Add_Click({ Invoke-FullShutdown })
+(N 'BtnQuit').ToolTip = TL 'Полностью закрыть и выгрузить процессы' 'Quit and unload everything'
+
+# ---- update check ------------------------------------------------------
+function Test-LauncherUpdate {
+    $hdr = @{ 'User-Agent' = ('LarpX/' + $script:Ver); Accept = 'application/vnd.github+json' }
+    try {
+        $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/sunsetcomp/LarpX/releases/latest' -Headers $hdr -TimeoutSec 20
+        $latest = ([string]$rel.tag_name).Trim().TrimStart('v', 'V')
+        $cur = $script:Ver
+        $newer = $false
+        try { $newer = ([version]$latest -gt [version]$cur) } catch { $newer = ($latest -ne $cur) }
+        if ($newer) {
+            $ui.Status.Text = ((TL 'Доступна версия {0} — открываю страницу релиза' 'Version {0} is available — opening the release page') -f $latest)
+            Notice 'LarpX' ((TL 'Новая версия {0} (у тебя {1})' 'New version {0} (you have {1})') -f $latest, $cur) 'Info'
+            if ($rel.html_url) { Start-Process $rel.html_url }
+        } else {
+            $ui.Status.Text = ((TL 'Обновлений нет: у тебя последняя {0}' 'No updates: you are on {0}') -f $cur)
+            Notice 'LarpX' (TL 'У тебя последняя версия' 'You are up to date') 'Info'
+        }
+    } catch {
+        $code = 0
+        try { $code = [int]$_.Exception.Response.StatusCode.value__ } catch {}
+        if ($code -eq 403 -or $code -eq 429) {
+            $ui.Status.Text = TL 'GitHub ограничил запросы (60 в час на IP) — попробуй позже' 'GitHub rate limit (60 per hour per IP) — try later'
+            Notice 'LarpX' (TL 'Лимит GitHub: проверка обновлений временно недоступна' 'GitHub limit: update check is temporarily unavailable') 'Warning'
+        } else {
+            $ui.Status.Text = (TL 'Не удалось проверить обновления: ' 'Update check failed: ') + $_.Exception.Message
+            Notice 'LarpX' (TL 'Проверка обновлений не удалась' 'Update check failed') 'Warning'
+        }
+    }
+}
+
+(N 'BtnUpdate').Add_Click({ Test-LauncherUpdate })
 [void]$win.ShowDialog()
 
 
