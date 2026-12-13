@@ -8,6 +8,7 @@ $LangFile  = Join-Path $Root 'ui.json'
 
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '1.8.0'
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
@@ -16,6 +17,8 @@ if (Test-Path $LangFile) {
         if ($cfg.theme) { $script:Theme = $cfg.theme }
         if ($null -ne $cfg.sound) { $script:SoundOn = [bool]$cfg.sound }
         if ($null -ne $cfg.video) { $script:VideoOn = [bool]$cfg.video }
+        if ($null -ne $cfg.notify) { $script:NotifyOn = [bool]$cfg.notify }
+        if ($null -ne $cfg.owner) { $script:OwnerMode = [bool]$cfg.owner }
         if ($cfg.runtime -and (Test-Path (Join-Path $cfg.runtime 'bin\larp.exe'))) { $script:RT = [string]$cfg.runtime }
     } catch {}
 }
@@ -52,6 +55,7 @@ function Save-UiSettings {
     $wx = $null; $wy = $null
     try { if ($script:Win) { $wx = [int]$script:Win.Left; $wy = [int]$script:Win.Top } } catch {}
     @{ lang = $script:Lang; theme = $script:Theme; sound = $script:SoundOn; video = $script:VideoOn
+       notify = $script:NotifyOn; owner = $script:OwnerMode
        runtime = $script:RT; winX = $wx; winY = $wy } |
         ConvertTo-Json | Set-Content -Path $LangFile -Encoding UTF8
 }
@@ -574,6 +578,10 @@ $xaml = @'
             <Button x:Name="RailPlay" Style="{StaticResource RailBtn}" Content="&#9654;" ToolTip="Запустить игру"/>
             <Button x:Name="RailGfx"  Style="{StaticResource RailBtn}" Content="&#9889;" ToolTip="Оптимальные настройки"/>
             <Button x:Name="RailShaders" Style="{StaticResource RailBtn}" Content="&#9672;" ToolTip="Шейдеры: кэш и предзагрузка"/>
+            <Button x:Name="RailProc" Style="{StaticResource RailBtn}" Content="&#9636;" ToolTip="Процессы и память"/>
+            <Button x:Name="RailOv" Style="{StaticResource RailBtn}" Content="&#9678;" ToolTip="Оверлеи и фон"/>
+            <Button x:Name="RailAdv" Style="{StaticResource RailBtn}" Content="&#10022;" ToolTip="Советник: разрешение, советы, прогноз FPS"/>
+            <Button x:Name="RailStats" Style="{StaticResource RailBtn}" Content="&#128202;" ToolTip="Статистика (только для автора)" Visibility="Collapsed"/>
             <Button x:Name="RailFolder" Style="{StaticResource RailBtn}" Content="&#128193;" ToolTip="Папка LarpX"/>
           </StackPanel>
         </Border>
@@ -593,7 +601,7 @@ $xaml = @'
                   <TextBlock Text="GTA VI" FontSize="9.5" FontWeight="Bold" Foreground="#FF7FA6"/>
                 </Border>
                 <Border Background="#1AFFFFFF" CornerRadius="6" Padding="7,2" Margin="6,4,0,0" VerticalAlignment="Center">
-                  <TextBlock Text="v1.7" FontSize="9.5" FontWeight="Bold" Foreground="#B9A6D2"/>
+                  <TextBlock Text="v1.8" FontSize="9.5" FontWeight="Bold" Foreground="#B9A6D2"/>
                 </Border>
               </StackPanel>
               <TextBlock Text="GRAND THEFT AUTO VI · LARPCITY v1.3.0 · VICE CITY MODE"
@@ -607,6 +615,7 @@ $xaml = @'
                   <TextBlock x:Name="TxtGpuChip" Text="определяю видеокарту…" FontSize="10.5" Foreground="#D9CBEA" VerticalAlignment="Center"/>
                 </StackPanel>
               </Border>
+              <Button x:Name="BtnBell" Content="&#128276;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Уведомления вкл/выкл"/>
               <Button x:Name="BtnVideo" Content="&#9638;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Видеофон / Video background"/>
               <Button x:Name="BtnTheme" Content="&#9680;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Тема / Theme"/>
               <Button x:Name="BtnSound" Content="&#9834;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Звуки / Sound"/>
@@ -691,6 +700,13 @@ $xaml = @'
                     <TextBlock x:Name="TxtLaunch" Text="ЗАПУСТИТЬ ИГРУ" Foreground="#1A0308" FontFamily="Bahnschrift" FontWeight="Bold" FontSize="15"/>
                   </Button>
                   <TextBlock x:Name="TxtSummary" Text="Series S · 60 fps · 4200 MB" FontSize="10.5" Foreground="#B9A6D2" Margin="0,10,0,0"/>
+                  <TextBlock x:Name="TxtFpsEst" Text="прогноз: — fps" FontSize="10.5" Foreground="#8FF3DE" Margin="0,3,0,0"/>
+                  <Border x:Name="DiagCard" Visibility="Collapsed" Background="#1FFF7A3C" BorderBrush="#66FFA53B" BorderThickness="1" CornerRadius="10" Padding="10,8" Margin="0,8,0,0">
+                    <StackPanel>
+                      <TextBlock Text="ДИАГНОСТИКА ПРОШЛОГО ЗАПУСКА" Style="{StaticResource Cap}" Foreground="#FFD9BE"/>
+                      <TextBlock x:Name="TxtDiag" Text="" FontSize="9.5" Foreground="#FFE6D2" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                  </Border>
                 </StackPanel>
               </Border>
 
@@ -881,6 +897,12 @@ $xaml = @'
               <RadioButton x:Name="SegVram16" Content="16+ ГБ" GroupName="vram" Style="{StaticResource Pill}"/>
             </StackPanel>
 
+            <TextBlock Text="Что важнее: картинка или плавность?" Style="{StaticResource Label}" Margin="0,16,0,7"/>
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="SegWantPretty" Content="Красиво" GroupName="want" Style="{StaticResource Pill}" IsChecked="True"/>
+              <RadioButton x:Name="SegWantSmooth" Content="Плавно" GroupName="want" Style="{StaticResource Pill}"/>
+            </StackPanel>
+
             <Border Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="14" Padding="16,14" Margin="0,16,0,0">
               <StackPanel>
                 <TextBlock Text="БУДЕТ ВЫСТАВЛЕНО" Style="{StaticResource Cap}"/>
@@ -929,6 +951,9 @@ $xaml = @'
               <TextBlock x:Name="TxtWarn" TextWrapping="Wrap" FontSize="10" Foreground="#FFD9BE"
                          Text="⚠ Меняем только твой профиль (HKCU): службы, HKLM и системные файлы не трогаем. Перед изменениями пишется бэкап, «Откатить» возвращает всё назад."/>
             </Border>
+
+            <ProgressBar x:Name="TuneBar" Height="4" Margin="0,12,0,0" Background="#26FFFFFF" BorderBrush="Transparent" Foreground="#FF2E6A" Maximum="100" Value="0"/>
+            <TextBlock x:Name="TxtTuneStep" Text="" FontSize="9.5" Foreground="#8E79A8" Margin="0,5,0,0"/>
 
             <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
               <Ellipse Width="8" Height="8" Fill="#39F0C8" VerticalAlignment="Center" Margin="0,0,5,0"/>
@@ -1078,6 +1103,145 @@ $xaml = @'
           </StackPanel>
         </Border>
       </Grid>
+      <Grid x:Name="ToastHost" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,78,18,0" IsHitTestVisible="False">
+        <StackPanel x:Name="ToastStack"/>
+      </Grid>
+      <Grid x:Name="Overlay4" Background="#E6080410" Visibility="Collapsed">
+        <Border Width="760" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="26,22" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
+          </Border.Effect>
+          <StackPanel>
+            <Grid>
+              <StackPanel>
+                <TextBlock Text="ПАМЯТЬ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                <TextBlock Text="Кто ест видеопамять" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+              </StackPanel>
+              <Button x:Name="BtnCloseProc" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
+            </Grid>
+            <TextBlock x:Name="TxtProcHint" TextWrapping="Wrap" FontSize="10.5" Foreground="#B9A6D2" Margin="0,8,0,0"
+                       Text="На карте 8 ГБ VRAM лишние 1–2 ГБ решают. Закрываем только игры, браузеры и программы — системные процессы не трогаем."/>
+            <ScrollViewer MaxHeight="290" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+              <StackPanel x:Name="ProcList"/>
+            </ScrollViewer>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+              <Button x:Name="BtnProcRefresh" Content="Обновить" Style="{StaticResource Ghost}" Width="120" Margin="0,0,10,0"/>
+              <Button x:Name="BtnProcClose" Width="220" Height="42" Cursor="Hand">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="21" Background="{StaticResource Gold}">
+                      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.9"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+                <TextBlock Text="ЗАКРЫТЬ ВЫБРАННЫЕ" Foreground="#1A0308" FontFamily="Bahnschrift" FontWeight="Bold" FontSize="12"/>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+      <Grid x:Name="Overlay5" Background="#E6080410" Visibility="Collapsed">
+        <Border Width="760" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="26,22" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
+          </Border.Effect>
+          <StackPanel>
+            <Grid>
+              <StackPanel>
+                <TextBlock Text="ОВЕРЛЕИ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                <TextBlock Text="Discord, NVIDIA App, Game Bar" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+              </StackPanel>
+              <Button x:Name="BtnCloseOv" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
+            </Grid>
+            <TextBlock x:Name="TxtOvHint" TextWrapping="Wrap" FontSize="10.5" Foreground="#B9A6D2" Margin="0,8,0,0"
+                       Text="Оверлеи забирают от 2 до 15–20% производительности. LarpX найдёт их и выключит одной кнопкой — приложения закроются, их можно запустить снова."/>
+            <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+              <StackPanel x:Name="OverlayList"/>
+            </ScrollViewer>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+              <Button x:Name="BtnOvRefresh" Content="Проверить" Style="{StaticResource Ghost}" Width="120" Margin="0,0,10,0"/>
+              <Button x:Name="BtnOvDisable" Width="230" Height="42" Cursor="Hand">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="21" Background="{StaticResource Gold}">
+                      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.9"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+                <TextBlock Text="ОТКЛЮЧИТЬ ОВЕРЛЕИ" Foreground="#1A0308" FontFamily="Bahnschrift" FontWeight="Bold" FontSize="12"/>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+      <Grid x:Name="Overlay6" Background="#E6080410" Visibility="Collapsed">
+        <Border Width="760" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="26,22" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
+          </Border.Effect>
+          <StackPanel>
+            <Grid>
+              <StackPanel>
+                <TextBlock Text="АВТОР" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                <TextBlock Text="Статистика лаунчера" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+              </StackPanel>
+              <Button x:Name="BtnCloseStats" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
+            </Grid>
+            <TextBlock x:Name="TxtStatsNote" TextWrapping="Wrap" FontSize="9.5" Foreground="#7E6A99" Margin="0,8,0,0"
+                       Text="Здесь только счётчики скачиваний релизов с GitHub. Персональные данные не собираются и никуда не отправляются."/>
+            <TextBox x:Name="TxtStats" Height="250" Margin="0,12,0,0" IsReadOnly="True" BorderThickness="0" Background="#14FFFFFF"
+                     Foreground="#E7DCF6" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+              <Button x:Name="BtnStatsRefresh" Content="Обновить" Style="{StaticResource Ghost}" Width="130" Margin="0,0,10,0"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+      <Grid x:Name="Overlay7" Background="#E6080410" Visibility="Collapsed">
+        <Border Width="780" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="26,22" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
+          </Border.Effect>
+          <StackPanel>
+            <Grid>
+              <StackPanel>
+                <TextBlock Text="СОВЕТНИК" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                <TextBlock Text="Разрешение, советы, прогноз" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+              </StackPanel>
+              <Button x:Name="BtnCloseAdv" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
+            </Grid>
+            <TextBlock Text="Разрешение игры (settings.ini)" Style="{StaticResource Label}" Margin="0,14,0,7"/>
+            <WrapPanel x:Name="ResPanel"/>
+            <Border Background="#1FFF7A3C" BorderBrush="#66FFA53B" BorderThickness="1" CornerRadius="12" Padding="12,10" Margin="0,14,0,0">
+              <TextBlock x:Name="TxtEstimate" Text="Прогноз: —" FontSize="13" Foreground="#FFE6D2" TextWrapping="Wrap"/>
+            </Border>
+            <TextBlock Text="Советы под твою сборку" Style="{StaticResource Label}" Margin="0,14,0,7"/>
+            <TextBox x:Name="TxtAdvice" Height="180" IsReadOnly="True" BorderThickness="0" Background="#0FFFFFFF"
+                     Foreground="#D9CBEA" FontSize="10.5" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+              <Button x:Name="BtnAdvApply" Width="210" Height="42" Cursor="Hand">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="21" Background="{StaticResource Gold}">
+                      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.9"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+                <TextBlock Text="ПРИМЕНИТЬ" Foreground="#1A0308" FontFamily="Bahnschrift" FontWeight="Bold" FontSize="12.5"/>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
     </Grid>
   </Border>
 </Window>
@@ -1102,7 +1266,8 @@ $ui = @{
     LaunchText = N 'TxtLaunch'; Budget = N 'TxtBudget'; Slider = N 'SlBudget'; Log = N 'LogBox'
     Status = N 'TxtStatus'; Path = N 'TxtPath'; GpuChip = N 'TxtGpuChip'
     Overlay = N 'Overlay'; PresetDetails = N 'TxtPresetDetails'; VramDetected = N 'TxtVramDetected'
-    Overlay2 = N 'Overlay2'; TxtHw = N 'TxtHw'; TuneLog = N 'TuneLog'; Preflight = N 'TxtPreflight'; ShaderBar = N 'ShaderBar'; Stage = N 'TxtStage'; Video = N 'BgVideo'; VideoLayer = N 'VideoLayer'
+    Overlay2 = N 'Overlay2'; TxtHw = N 'TxtHw'; TuneLog = N 'TuneLog'; Preflight = N 'TxtPreflight'; TxtPreflight = N 'TxtPreflight'; ShaderBar = N 'ShaderBar'; Stage = N 'TxtStage'; Video = N 'BgVideo'; VideoLayer = N 'VideoLayer'
+    TuneBar = N 'TuneBar'; TxtTuneStep = N 'TxtTuneStep'; DiagCard = N 'DiagCard'; Diag = N 'TxtDiag'; FpsEst = N 'TxtFpsEst'
     GraphArea = N 'GraphArea'; GraphLine = N 'GraphLine'; GraphHalo = N 'GraphHalo'; GraphFill = N 'GraphFill'; GraphDot = N 'GraphDot'
     GraphTarget = N 'GraphTarget'; TxtGraphTarget = N 'TxtGraphTarget'; TxtGraphHi = N 'TxtGraphHi'
     Shaders = N 'Overlay3'; ShaderLog = N 'ShaderLog'; ShadersCurrent = N 'TxtShadersCurrent'
@@ -1538,6 +1703,7 @@ function Start-Game {
         try { $ui.Video.Pause() } catch {}
         Play-Cue 'start'
         Notice 'LarpX' (TL 'Игра запущена — окно можно свернуть в трей' 'Game started — you can hide this window to tray') 'Info'
+        Start-SessionMonitor
     } catch {
         $ui.Status.Text = TL 'Ошибка запуска' 'Launch error' + ": $($_.Exception.Message)"
         Play-Cue 'error'
@@ -1547,6 +1713,7 @@ function Start-Game {
 function Stop-Game {
     if ($script:proc -and -not $script:proc.HasExited) {
         try { $script:proc.Kill() } catch {}
+        Stop-SessionMonitor
         $ui.State.Text = TL 'ОСТАНОВЛЕНО' 'STOPPED'
         $ui.LaunchText.Text = TL 'ЗАПУСТИТЬ ИГРУ' 'LAUNCH GAME'
     }
@@ -1798,16 +1965,17 @@ function Get-Preflight {
     return ($lines -join "`n")
 }
 
-(N 'BtnAutoTune').Add_Click({ $ui.Overlay2.Visibility = 'Visible'; $ui.TxtPreflight.Text = Get-Preflight })
+(N 'BtnAutoTune').Add_Click({
+    try {
+        $ui.Overlay2.Visibility = 'Visible'
+        $ui.TxtPreflight.Text = Get-Preflight
+    } catch {
+        try { ('AUTOTUNE: ' + $_.Exception.Message) | Add-Content -Path $script:CrashLog -Encoding UTF8 } catch {}
+    }
+})
 (N 'BtnCloseTune').Add_Click({ $ui.Overlay2.Visibility = 'Collapsed' })
 (N 'BtnRunTune').Add_Click({
-    $ui.TuneLog.Text = TL 'Работаю…' 'Working…'
-    $lines = Invoke-Tune
-    $ui.TuneLog.Text = ($lines -join "`r`n")
-    $ui.TuneLog.ScrollToEnd()
-    $ui.Status.Text = TL 'Автонастройка выполнена' 'Auto-tune finished'
-    Play-Cue 'ok'
-    Notice 'LarpX' (TL 'Автонастройка выполнена' 'Auto-tune finished') 'Info'
+    Start-TuneAnimated
 })
 (N 'BtnRollback').Add_Click({
     $lines = Invoke-Rollback
@@ -1892,6 +2060,11 @@ $timer.Add_Tick({
         $used = ($m[0] - $m[1]) / 1GB
         $total = $m[0] / 1GB
         $ui.GpuChip.Text = "$($script:GpuShort) · RAM {0:0.0}/{1:0.0} GB" -f $used, $total
+        if ($script:Sys -and $script:Sys.cpu) {
+            $cs = [string]$script:Sys.cpu
+            if ($cs.Length -gt 29) { $cs = $cs.Substring(0, 29) + '…' }
+            $ui.GpuChip.Text = "$($script:GpuShort) · $cs · RAM {0:0.0}/{1:0.0} GB" -f $used, $total
+        }
         if ($script:proc -and -not $script:proc.HasExited -and $script:ProcStart) {
             $el = (Get-Date) - $script:ProcStart
             $ui.Play.Text = if ($script:warmup) { TL 'прогрев: {0:mm\:ss}' 'warm-up: {0:mm\:ss}' -f $el } else { TL 'в игре: {0:mm\:ss}' 'session: {0:mm\:ss}' -f $el }
@@ -1999,7 +2172,10 @@ $timer.Add_Tick({
         if ($script:proc.HasExited) {
             if ($script:warmup) {
                 $script:warmup = $false
-                $script:proc = $null
+$script:proc = $null
+$script:warmup = $false
+$script:MonitorProc = $null
+$script:MonitorOut = $null
                 $ui.State.Text = TL 'ПРОГРЕВ ГОТОВ' 'WARM-UP DONE'
                 $ui.LaunchText.Text = TL 'ЗАПУСТИТЬ ИГРУ' 'LAUNCH GAME'
                 $ui.Status.Text = TL 'Пайплайны скомпилированы — запускай игру' 'Pipelines compiled — launch the game'
@@ -2009,6 +2185,8 @@ $timer.Add_Tick({
                 return
             }
             $ui.State.Text = TL 'ИГРА ЗАКРЫТА' 'GAME CLOSED'
+            Stop-SessionMonitor
+            Update-Diagnosis
             $ui.LaunchText.Text = TL 'ЗАПУСТИТЬ ИГРУ' 'LAUNCH GAME'
             $ui.Status.Text = ((TL 'Процесс завершён (код {0})' 'Process exited (code {0})') -f $script:proc.ExitCode)
             if ($script:proc.ExitCode -ne 0) {
@@ -2201,12 +2379,876 @@ $win.Add_Drop({
     } catch {}
 })
 
+# =====================================================================
+# LarpX 1.8.x runtime: system sense, VRAM guard, overlays, advisor,
+# owner stats, session diagnostics and the notification centre.
+# Everything here works without admin rights; nothing is sent anywhere
+# except explicit read-only GitHub API calls for public counters.
+# =====================================================================
+
+$script:Ver = '1.8.0'
+
+function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
+    return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
+}
+
+# ---- notification centre -------------------------------------------------
+$script:ToastItems = New-Object System.Collections.ArrayList
+
+function Show-Toast([string]$title, [string]$text, [string]$kind = 'Info') {
+    if (-not $script:NotifyOn) { return }
+    $stack = N 'ToastStack'
+    if (-not $stack) { return }
+    try {
+        $border = New-Object System.Windows.Controls.Border
+        $border.CornerRadius = New-Object System.Windows.CornerRadius 12
+        $border.Padding = New-Object System.Windows.Thickness 14,10
+        $border.Margin = New-Object System.Windows.Thickness 0,0,0,8
+        $border.Width = 320
+        $border.Background = New-LxBrush 236 18 12 26
+        $border.BorderThickness = New-Object System.Windows.Thickness 1
+        $accent = switch ($kind) { 'Warning' { @(90, 255, 176, 59) } 'Error' { @(120, 255, 80, 110) } default { @(90, 57, 240, 200) } }
+        $border.BorderBrush = New-LxBrush $accent[0] $accent[1] $accent[2] $accent[3]
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $t1 = New-Object System.Windows.Controls.TextBlock
+        $t1.Text = $title
+        $t1.FontSize = 11
+        $t1.FontWeight = 'SemiBold'
+        $t1.Foreground = New-LxBrush 255 255 246 251
+        $t2 = New-Object System.Windows.Controls.TextBlock
+        $t2.Text = $text
+        $t2.FontSize = 10.5
+        $t2.TextWrapping = 'Wrap'
+        $t2.Margin = New-Object System.Windows.Thickness 0,3,0,0
+        $t2.Foreground = New-LxBrush 255 216 203 234
+        [void]$sp.Children.Add($t1)
+        [void]$sp.Children.Add($t2)
+        $border.Child = $sp
+        $border.Opacity = 0
+        [void]$stack.Children.Insert(0, $border)
+        $fade = New-Object System.Windows.Media.Animation.DoubleAnimation 0, 1, ([TimeSpan]::FromMilliseconds(180))
+        $border.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $fade)
+        [void]$script:ToastItems.Add(@{ el = $border; until = (Get-Date).AddSeconds(6) })
+        while ($stack.Children.Count -gt 4) { $stack.Children.RemoveAt($stack.Children.Count - 1) }
+    } catch {}
+}
+
+function Notice([string]$title, [string]$text, [string]$kind = 'Info') {
+    Show-Toast $title $text $kind
+    if (-not $script:NotifyOn) { return }
+    try { if ($script:Tray) { $script:Tray.ShowBalloonTip(2500, $title, $text, $kind) } } catch {}
+}
+
+$toastTimer = New-Object Windows.Threading.DispatcherTimer
+$toastTimer.Interval = [TimeSpan]::FromSeconds(1)
+$toastTimer.Add_Tick({
+    $now = Get-Date
+    $stack = N 'ToastStack'
+    for ($i = $script:ToastItems.Count - 1; $i -ge 0; $i--) {
+        if ($now -ge $script:ToastItems[$i].until) {
+            try { if ($stack) { [void]$stack.Children.Remove($script:ToastItems[$i].el) } } catch {}
+            $script:ToastItems.RemoveAt($i)
+        }
+    }
+})
+$toastTimer.Start()
+
+# ---- system sense -------------------------------------------------------
+$script:Sys = [ordered]@{ cpu = 'CPU'; cores = 0; threads = 0; ram = 0; os = ''; build = ''; screen = ''; free = 0; total = 0; gpu = ''; vram = 0 }
+
+function Get-SystemInfo {
+    $o = [ordered]@{ cpu = 'CPU'; cores = 0; threads = 0; ram = 0; os = ''; build = ''; screen = ''; free = 0; total = 0; gpu = ''; vram = 0 }
+    try {
+        $p = Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1
+        if ($p) {
+            $o.cpu = ($p.Name -replace '\s+', ' ').Trim()
+            $o.cores = [int]$p.NumberOfCores
+            $o.threads = [int]$p.NumberOfLogicalProcessors
+        }
+    } catch {}
+    try {
+        $o.ram = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+        $os = Get-CimInstance Win32_OperatingSystem
+        $o.os = ([string]$os.Caption).Trim()
+        $o.build = [string]$os.BuildNumber
+    } catch {}
+    try {
+        $d = Get-PSDrive C
+        $o.free = [math]::Round($d.Free / 1GB, 1)
+        $o.total = [math]::Round(($d.Used + $d.Free) / 1GB, 1)
+        $vc = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.CurrentHorizontalResolution -gt 0 } | Select-Object -First 1
+        if ($vc) {
+            $o.screen = "$([int]$vc.CurrentHorizontalResolution)x$([int]$vc.CurrentVerticalResolution)"
+        } else {
+            $o.screen = "$([int][System.Windows.SystemParameters]::PrimaryScreenWidth)x$([int][System.Windows.SystemParameters]::PrimaryScreenHeight)"
+        }
+    } catch {}
+    $o.gpu = $script:GpuShort
+    $o.vram = [int]$state.vram
+    return $o
+}
+
+function Update-SysChip {
+    $u = [LxMem]::Get()
+    $usedRam = ($u[0] - $u[1]) / 1GB
+    $totalRam = $u[0] / 1GB
+    $cpuShort = $script:Sys.cpu
+    if ($cpuShort.Length -gt 34) { $cpuShort = $cpuShort.Substring(0, 34) + '…' }
+    $ui.GpuChip.Text = ("{0} · {1} · RAM {2:0.0}/{3:0.0} GB" -f $script:Sys.gpu, $cpuShort, $usedRam, $totalRam)
+}
+
+# ---- heavy processes (VRAM / RAM guard) ---------------------------------
+$script:SysProcNames = @('system','idle','registry','smss','csrss','wininit','winlogon','services','lsass','svchost',
+    'fontdrvhost','dwm','explorer','spoolsv','audiodg','sihost','ctfmon','taskhostw','runtimebroker','searchindexer',
+    'searchapp','searchui','searchprotocolhost','searchfilterhost','securityhealthservice','securityhealthsystray',
+    'msmpeng','nissrv','mpdefendercoreservice','smartscreen','wudfhost','dllhost','wmiprvse','trustedinstaller',
+    'tiworker','msiexec','conhost','powershell','pwsh','windowsterminal','startmenuexperiencehost',
+    'shellexperiencehost','applicationframehost','textinputhost','lockapp','useroobebroker','backgroundtaskhost',
+    'taskmgr','regedit','gamebarftserver','systemsettings','larp','larpx','game_scarlett_master','monitor','wscript','cscript','memory compression','secure system','system idle process')
+
+$script:VramHungry = @('chrome','msedge','firefox','opera','opera_gx','brave','yandex','vivaldi','discord','discordptb',
+    'obs64','msiafterburner','rtss','nvidia share','nvidia overlay','gamebar','xboxgamebarwidgets','steamwebhelper')
+
+function Get-HeavyProcesses([int]$MinMb = 350) {
+    $res = New-Object System.Collections.ArrayList
+    $skip = @($PID)
+    foreach ($p in (Get-Process -ErrorAction SilentlyContinue)) {
+        try {
+            if ($p.Id -le 4 -or $skip -contains $p.Id) { continue }
+            $n = $p.ProcessName.ToLowerInvariant()
+            if ($script:SysProcNames -contains $n) { continue }
+            $ws = [double]$p.WorkingSet64 / 1MB
+            if ($ws -lt $MinMb) { continue }
+            $title = ''
+            try { $title = [string]$p.MainWindowTitle } catch {}
+            [void]$res.Add([pscustomobject]@{ id = $p.Id; name = $p.ProcessName; ws = [int][math]::Round($ws); title = $title; hungry = ($script:VramHungry -contains $n) })
+        } catch {}
+    }
+    return @($res | Sort-Object ws -Descending)
+}
+
+function Get-ProcessPressure {
+    $list = @(Get-HeavyProcesses 250)
+    $total = 0
+    foreach ($p in $list) { $total += $p.ws }
+    return [pscustomobject]@{ list = $list; totalMb = $total; count = $list.Count }
+}
+
+function Update-ProcPanel {
+    $panel = N 'ProcList'
+    if (-not $panel) { return }
+    $panel.Children.Clear()
+    $list = @(Get-HeavyProcesses)
+    $hint = N 'TxtProcHint'
+    if ($list.Count -eq 0) {
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.Text = TL 'Крупных фоновых процессов нет — память свободна.' 'No big background processes — memory is free.'
+        $tb.Foreground = New-LxBrush 255 185 166 210
+        $tb.FontSize = 11
+        [void]$panel.Children.Add($tb)
+        if ($hint) { $hint.Text = TL 'На карте 8 ГБ VRAM лишние 1–2 ГБ решают. Закрываем только игры, браузеры и программы — системные процессы не трогаем.' 'On an 8 GB card extra 1–2 GB matter. Only games, browsers and apps are closed — system processes are never touched.' }
+        return
+    }
+    $sum = 0
+    foreach ($p in $list) {
+        $sum += $p.ws
+        $cb = New-Object System.Windows.Controls.CheckBox
+        try { $cb.Style = $win.FindResource('Check') } catch {}
+        $label = "{0} — {1:N0} МБ" -f $p.name, $p.ws
+        if ($p.hungry) { $label += '  ·  ' + (TL 'держит VRAM' 'holds VRAM') }
+        if ($p.title) {
+            $t = $p.title
+            if ($t.Length -gt 40) { $t = $t.Substring(0, 40) + '…' }
+            $label += "  —  $t"
+        }
+        $cb.Content = $label
+        $cb.Tag = $p.id
+        $cb.IsChecked = [bool]$p.hungry
+        $cb.Margin = New-Object System.Windows.Thickness 0,0,0,7
+        $cb.FontSize = 11
+        [void]$panel.Children.Add($cb)
+    }
+    if ($hint) {
+        $hint.Text = ((TL 'Найдено {0} процессов на {1:N1} ГБ. Отмечены те, что обычно держат VRAM. Системные процессы в список не попадают.' 'Found {0} processes using {1:N1} GB. Those that usually hold VRAM are ticked. System processes are never listed.') -f $list.Count, ($sum / 1024))
+    }
+}
+
+function Close-SelectedProcesses {
+    $panel = N 'ProcList'
+    if (-not $panel) { return }
+    $closed = 0
+    $names = New-Object System.Collections.Generic.List[string]
+    foreach ($child in @($panel.Children)) {
+        if ($child -is [System.Windows.Controls.CheckBox] -and $child.IsChecked) {
+            try {
+                $pr = Get-Process -Id ([int]$child.Tag) -ErrorAction Stop
+                if ($script:SysProcNames -contains $pr.ProcessName.ToLowerInvariant()) { continue }
+                Stop-Process -Id $pr.Id -Force -ErrorAction Stop
+                $names.Add($pr.ProcessName)
+                $closed++
+            } catch {}
+        }
+    }
+    Update-ProcPanel
+    if ($closed -gt 0) {
+        $txt = $names -join ', '
+        $ui.Status.Text = ((TL 'Закрыто процессов: {0}' 'Closed processes: {0}') -f $closed)
+        Notice 'LarpX' ((TL 'Освобождено: {0} процессов ({1})' 'Freed: {0} processes ({1})') -f $closed, $txt) 'Info'
+        Play-Cue 'ok'
+    } else {
+        $ui.Status.Text = TL 'Ничего не отмечено' 'Nothing selected'
+    }
+}
+
+function Show-ProcPanel {
+    (N 'Overlay4').Visibility = 'Visible'
+    Update-ProcPanel
+}
+
+# ---- overlays -----------------------------------------------------------
+$script:OverlayDefs = @(
+    [pscustomobject]@{ label = 'Discord'; procs = @('discord','discordptb','discordcanary'); note = (TL 'оверлей и аппаратное ускорение' 'overlay and hardware acceleration') },
+    [pscustomobject]@{ label = 'NVIDIA App / GeForce'; procs = @('nvidia app','nvidia app helper','nvidia overlay','nvidia share','nvidia web helper','nvsphelper64','nvidia geforce experience'); note = (TL 'Alt+Z, ShadowPlay, фильтры' 'Alt+Z, ShadowPlay, filters') },
+    [pscustomobject]@{ label = 'Xbox Game Bar'; procs = @('gamebar','gamebarftserver','xboxgamebarwidgets','gamebarelevatedserver'); note = (TL 'виджеты и фоновая запись' 'widgets and background capture') },
+    [pscustomobject]@{ label = 'RivaTuner / Afterburner'; procs = @('rtss','rtsshlp64','msiafterburner'); note = (TL 'OSD-счётчик и мониторинг' 'OSD counter and monitoring') },
+    [pscustomobject]@{ label = 'OBS / захват'; procs = @('obs64','obs32'); note = (TL 'захват экрана и кодирование' 'screen capture and encoding') }
+)
+
+function Get-OverlayHits {
+    $all = @(Get-Process -ErrorAction SilentlyContinue)
+    $res = New-Object System.Collections.ArrayList
+    foreach ($d in $script:OverlayDefs) {
+        $hits = @($all | Where-Object { $d.procs -contains $_.ProcessName.ToLowerInvariant() })
+        [void]$res.Add([pscustomobject]@{ def = $d; hits = $hits })
+    }
+    return @($res)
+}
+
+function Update-OverlayPanel {
+    $panel = N 'OverlayList'
+    if (-not $panel) { return }
+    $panel.Children.Clear()
+    $any = 0
+    foreach ($row in (Get-OverlayHits)) {
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.FontSize = 11.5
+        $tb.Margin = New-Object System.Windows.Thickness 0,0,0,7
+        if ($row.hits.Count -gt 0) {
+            $any++
+            $tb.Text = ("● {0} — {1} ({2})" -f $row.def.label, (TL 'запущен' 'running'), $row.def.note)
+            $tb.Foreground = New-LxBrush 255 255 217 190
+        } else {
+            $tb.Text = ("○ {0} — {1}" -f $row.def.label, (TL 'не запущен' 'not running'))
+            $tb.Foreground = New-LxBrush 255 140 120 160
+        }
+        [void]$panel.Children.Add($tb)
+    }
+    $hint = N 'TxtOvHint'
+    if ($hint) {
+        if ($any -eq 0) {
+            $hint.Text = TL 'Оверлеев не найдено — производительность ничего не теряет.' 'No overlays found — nothing is stealing performance.'
+        } else {
+            $hint.Text = ((TL 'Найдено оверлеев: {0}. Один клик закроет их процессы — их можно запустить снова.' 'Overlays found: {0}. One click closes them — you can start them again.') -f $any)
+        }
+    }
+}
+
+function Disable-Overlays {
+    $killed = New-Object System.Collections.Generic.List[string]
+    foreach ($row in (Get-OverlayHits)) {
+        foreach ($p in $row.hits) {
+            try {
+                Stop-Process -Id $p.Id -Force -ErrorAction Stop
+                $killed.Add($row.def.label)
+            } catch {}
+        }
+    }
+    try { Set-RegState 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' 0 'DWord' } catch {}
+    Update-OverlayPanel
+    if ($killed.Count -gt 0) {
+        $u = ($killed | Select-Object -Unique) -join ', '
+        $ui.Status.Text = ((TL 'Отключено оверлеев: {0}' 'Overlays disabled: {0}') -f $killed.Count)
+        Notice 'LarpX' ((TL 'Закрыты оверлеи: {0}' 'Overlays closed: {0}') -f $u) 'Info'
+        Play-Cue 'ok'
+    } else {
+        $ui.Status.Text = TL 'Оверлеи не запущены' 'No overlays running'
+    }
+}
+
+# ---- resolution ---------------------------------------------------------
+$script:ResOpts = @('default','1280x720','1600x900','1920x1080','1920x1200','2560x1440','2560x1600','3840x2160')
+
+function Set-ResolutionValue([string]$v) {
+    $state.res = $v
+    Save-Config
+    Build-ResPanel
+    $ui.Status.Text = (TL 'Разрешение: ' 'Resolution: ') + $(if ($v -eq 'default') { TL 'как в игре' 'as in game' } else { $v })
+    Play-Cue 'tap'
+}
+
+function Build-ResPanel {
+    $panel = N 'ResPanel'
+    if (-not $panel) { return }
+    $panel.Children.Clear()
+    foreach ($r in $script:ResOpts) {
+        $rb = New-Object System.Windows.Controls.RadioButton
+        try { $rb.Style = $win.FindResource('Pill') } catch {}
+        $rb.GroupName = 'res'
+        $rb.Content = $(if ($r -eq 'default') { TL 'как в игре' 'as in game' } else { $r -replace 'x', '×' })
+        $rb.Margin = New-Object System.Windows.Thickness 0,0,6,6
+        $rb.IsChecked = ($state.res -eq $r)
+        $val = $r
+        $rb.Add_Checked({ param($s, $e) if ($script:syncing) { return }; Set-ResolutionValue $val }.GetNewClosure())
+        [void]$panel.Children.Add($rb)
+    }
+}
+
+# ---- FPS estimate and advice -------------------------------------------
+$script:GpuScores = @{
+    '5090' = 2.20; '5080' = 1.80; '5070' = 1.42; '5060' = 1.00; '5050' = 0.74
+    '4090' = 2.00; '4080' = 1.66; '4070' = 1.30; '4060' = 0.95
+    '3090' = 1.55; '3080' = 1.26; '3070' = 1.04; '3060' = 0.84
+    '2080' = 0.96; '2070' = 0.80; '2060' = 0.70
+    '1680' = 0.62; '1660' = 0.58; '1650' = 0.48; '1630' = 0.44
+    '1080' = 0.62; '1070' = 0.52; '1060' = 0.42
+}
+
+function Get-FpsEstimate {
+    $score = 1.0
+    $name = [string]$script:GpuShort
+    if ($name -match '(\d{4})') {
+        $num = $Matches[1]
+        if ($script:GpuScores.ContainsKey($num)) { $score = [double]$script:GpuScores[$num] }
+    }
+    $res = $state.res
+    if (-not $res -or $res -eq 'default') {
+        $res = '1920x1080'
+        if ($script:Sys.screen -match '^(\d+)x(\d+)$') { $res = $script:Sys.screen }
+    }
+    $w = 1920; $h = 1080
+    if ($res -match '^(\d+)x(\d+)$') { $w = [int]$Matches[1]; $h = [int]$Matches[2] }
+    $pix = [Math]::Max(0.35, ($w * $h) / (1920.0 * 1080.0))
+    $base = 38.0 * $score / $pix
+    $up = 1.0
+    if ($state.upscaler -ne 'off') {
+        $modeF = 1.0
+        switch ($state.mode) { 'quality' { $modeF = 1.45 } 'balanced' { $modeF = 1.70 } 'performance' { $modeF = 2.05 } default { $modeF = 1.0 } }
+        if ($state.upscaler -eq 'fsr') { $modeF = $modeF * 0.92 }
+        $up = $modeF
+    }
+    $tex = 1.0
+    switch ($state.tex) { '1 level down' { $tex = 1.03 } '2 levels down' { $tex = 1.06 } }
+    $prof = if ($state.profile -eq 'x') { 1.10 } else { 1.00 }
+    $ramPen = if ($script:Sys.ram -le 8) { 0.80 } elseif ($script:Sys.ram -le 16) { 0.94 } else { 1.0 }
+    $cpuPen = if ($script:Sys.threads -lt 8) { 0.88 } else { 1.0 }
+    $fps = [int][math]::Round($base * $up * $tex * $prof * $ramPen * $cpuPen)
+    if ($fps -lt 8) { $fps = 8 }
+    $fg = 1
+    switch ($state.fg) { '2x' { $fg = 2 } '3x' { $fg = 3 } '4x' { $fg = 4 } }
+    $shown = [Math]::Min(240, $fps * $fg)
+    $mode = if ($state.upscaler -eq 'off') { TL 'нативно' 'native' } else { "$($state.upscaler.ToUpper()) $($state.mode)" }
+    $txt = ((TL '≈ {0} fps с FG ({1} базовых) · {2}×{3} · {4}' '≈ {0} fps with FG ({1} base) · {2}×{3} · {4}') -f $shown, $fps, $w, $h, $mode)
+    return [pscustomobject]@{ base = $fps; shown = $shown; text = $txt }
+}
+
+function Update-FpsEstimate {
+    $e = Get-FpsEstimate
+    $el = N 'TxtFpsEst'
+    if ($el) { $el.Text = (TL 'прогноз: ' 'estimate: ') + $e.text }
+    $big = N 'TxtEstimate'
+    if ($big) { $big.Text = (TL 'Прогноз по твоему железу: ' 'Estimate for your hardware: ') + $e.text }
+}
+
+function Update-Advice {
+    $box = N 'TxtAdvice'
+    if (-not $box) { return }
+    $l = New-Object System.Collections.Generic.List[string]
+    $prof = if ($state.profile -eq 's') { 'Series S' } else { 'Series X' }
+    $l.Add((TL "Профиль: $prof, $($state.fps) fps, бюджет $($state.budget) MB" "Profile: $prof, $($state.fps) fps, budget $($state.budget) MB"))
+    if ($state.vram -le 8) {
+        $l.Add((TL '• 8 ГБ VRAM: держи бюджет стриминга ≤ 3800 и текстуры «−1». Это убирает подгрузки и мыло на ходу.' '• 8 GB VRAM: keep stream budget ≤ 3800 and textures at −1. This removes streaming stutter.'))
+        $l.Add((TL '• DLSS Quality обычно выгоднее FSR по картинке; Performance — если не хватает 10–15 fps.' '• DLSS Quality usually looks better than FSR; Performance if you are 10–15 fps short.'))
+    } elseif ($state.vram -le 12) {
+        $l.Add((TL '• 12 ГБ хватает на бюджет 5000 и полные текстуры. Апскейлер оставь на Quality — картинка чище.' '• 12 GB is enough for a 5000 budget and full textures. Keep the upscaler at Quality.'))
+    } else {
+        $l.Add((TL '• 16+ ГБ: можно 6200 MB, Quality и FG 3x — запас по памяти большой.' '• 16+ GB: 6200 MB, Quality and FG 3x are fine — plenty of headroom.'))
+    }
+    if ($script:Sys.ram -le 16) {
+        $l.Add((TL '• ОЗУ 16 ГБ: браузер с десятком вкладок забирает 1–3 ГБ. Перед игрой закрой его — это самый дешёвый прирост.' '• 16 GB RAM: a browser with ten tabs takes 1–3 GB. Close it before playing — the cheapest win.'))
+    }
+    $pressure = Get-ProcessPressure
+    if ($pressure.count -gt 0) {
+        $l.Add(((TL '• Сейчас в фоне {0} процессов на {1:N1} ГБ — открой «Память» и закрой лишние.' '• Right now {0} processes hold {1:N1} GB — open “Memory” and close the extra ones.') -f $pressure.count, ($pressure.totalMb / 1024)))
+    }
+    $ov = @(Get-OverlayHits | Where-Object { $_.hits.Count -gt 0 })
+    if ($ov.Count -gt 0) {
+        $names = ($ov | ForEach-Object { $_.def.label }) -join ', '
+        $l.Add(((TL '• Запущены оверлеи: {0}. Кнопка «Оверлеи» выключит их за один клик (2–20% fps).' '• Overlays running: {0}. The “Overlays” button disables them in one click (2–20% fps).') -f $names))
+    }
+    if ($script:Sys.free -lt 15) {
+        $l.Add(((TL '• Свободно {0} ГБ — игре нужен запас на кэш шейдеров. Освободи хотя бы 20 ГБ.' '• {0} GB free — the game needs room for the shader cache. Free at least 20 GB.') -f $script:Sys.free))
+    }
+    if ($script:Sys.screen -match '^(\d+)x(\d+)$' -and [int]$Matches[1] -ge 2560) {
+        $l.Add((TL '• Монитор 2560×1600: рендерь в 1920×1080 с DLSS Quality и масштабируй — разницы почти нет, а fps выше на 20–30%.' '• 2560×1600 screen: render at 1920×1080 with DLSS Quality and upscale — barely any difference, 20–30% more fps.'))
+    }
+    $l.Add('')
+    $l.Add((TL 'Для «красиво»: QUALITY-пресет, DLSS Quality, FG 2x, бюджет 5000.' 'For “pretty”: QUALITY preset, DLSS Quality, FG 2x, budget 5000.'))
+    $l.Add((TL 'Для «плавно»: MAX FPS, DLSS Performance, FG 3x, бюджет 3000 и текстуры −1.' 'For “smooth”: MAX FPS, DLSS Performance, FG 3x, budget 3000 and textures −1.'))
+    $box.Text = ($l -join "`r`n")
+}
+
+# ---- owner statistics (public GitHub counters only) --------------------
+$script:Repository = 'sunsetcomp/LarpX'
+$script:OwnerUser = 'vasil_udzus1i'
+$script:OwnerPc = 'DESKTOP'
+
+function Test-OwnerMode {
+    if ($script:OwnerMode) { return $true }
+    if ($env:USERNAME -eq $script:OwnerUser) {
+        $script:OwnerMode = $true
+        return $true
+    }
+    return $false
+}
+
+function Get-OwnerStatsText {
+    $l = New-Object System.Collections.Generic.List[string]
+    $l.Add((TL 'LarpX {0} · ветка {1}' 'LarpX {0} · branch {1}') -f $script:Ver, $script:Repository)
+    $l.Add('')
+    try {
+        $hdr = @{ 'User-Agent' = 'LarpX/1.8'; 'Accept' = 'application/vnd.github+json' }
+        $releases = Invoke-RestMethod -Uri ("https://api.github.com/repos/{0}/releases" -f $script:Repository) -Headers $hdr -TimeoutSec 20
+        $total = 0
+        foreach ($r in $releases) {
+            $cnt = 0
+            foreach ($a in $r.assets) { $cnt += [int]$a.download_count }
+            $total += $cnt
+            $when = ''
+            if ($r.published_at) { $when = ([datetime]$r.published_at).ToLocalTime().ToString('yyyy-MM-dd HH:mm') }
+            $l.Add(("{0,-12} {1,8} {2,10}  {3}" -f $r.tag_name, $cnt, (TL 'скачиваний' 'downloads'), $when))
+            foreach ($a in $r.assets) {
+                $l.Add(("             └ {0} · {1:N1} MB · {2}" -f $a.name, ($a.size / 1MB), $a.download_count))
+            }
+        }
+        $l.Add('')
+        $l.Add(((TL 'Всего скачиваний: {0}' 'Total downloads: {0}') -f $total))
+        try {
+            $repo = Invoke-RestMethod -Uri ("https://api.github.com/repos/{0}" -f $script:Repository) -Headers $hdr -TimeoutSec 15
+            $l.Add(((TL 'Звёзд: {0} · форков: {1} · открытых issues: {2}' 'Stars: {0} · forks: {1} · open issues: {2}') -f $repo.stargazers_count, $repo.forks_count, $repo.open_issues_count))
+        } catch {}
+    } catch {
+        $l.Add((TL 'Не удалось получить счётчики GitHub: ' 'Could not read GitHub counters: ') + $_.Exception.Message)
+        $l.Add((TL 'Проверь интернет или обнови позже.' 'Check the connection or refresh later.'))
+    }
+    $l.Add('')
+    $l.Add((TL 'Локально: сессий игры — {0}, средний fps последней — {1}' 'Local: game sessions — {0}, last average fps — {1}') -f (Get-SessionCount), (Get-LastFps))
+    return ($l -join "`r`n")
+}
+
+function Get-SessionCount {
+    $n = 0
+    try {
+        $f = Join-Path $LogDir 'sessions.log'
+        if (Test-Path $f) { $n = @(Get-Content $f | Where-Object { $_ }).Count }
+    } catch {}
+    return $n
+}
+
+function Get-LastFps {
+    try {
+        $v = @($script:fpsHistory)
+        if ($v.Count -gt 0) { return ('{0:N1}' -f (($v | Measure-Object -Average).Average)) }
+    } catch {}
+    return '—'
+}
+
+# ---- session monitor (autonomous sampling while the game runs) ---------
+$script:MonitorPath = Join-Path $Root 'monitor.ps1'
+$script:MonitorBody = @'
+param([int]$GamePid, [string]$OutFile, [int]$Seconds = 2)
+$ErrorActionPreference = 'SilentlyContinue'
+$smi = 'C:\Windows\System32\nvidia-smi.exe'
+$head = 'ts,ram_free_mb,vram_used_mb,gpu_util,cpu_load,top_name,top_ws_mb'
+Set-Content -Path $OutFile -Value $head -Encoding UTF8
+while ($true) {
+    $p = Get-Process -Id $GamePid -ErrorAction SilentlyContinue
+    if (-not $p) { break }
+    $ramFree = 0
+    try { $ramFree = [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB) } catch {}
+    $vram = 0; $util = 0
+    if (Test-Path $smi) {
+        $line = & $smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader,nounits 2>$null | Select-Object -First 1
+        if ($line -match '(\d+)\s*,\s*(\d+)') { $vram = [int]$Matches[1]; $util = [int]$Matches[2] }
+    }
+    $cpu = 0
+    try { $cpu = [int]((Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average) } catch {}
+    $topName = ''; $topWs = 0
+    $top = Get-Process | Where-Object { $_.Id -ne $GamePid -and $_.Id -ne $PID -and $_.Id -gt 4 } | Sort-Object WorkingSet64 -Descending | Select-Object -First 1
+    if ($top) { $topName = $top.ProcessName; $topWs = [int]($top.WorkingSet64 / 1MB) }
+    ('{0},{1},{2},{3},{4},{5},{6}' -f (Get-Date -Format 'HH:mm:ss'), $ramFree, $vram, $util, $cpu, $topName, $topWs) | Add-Content -Path $OutFile -Encoding UTF8
+    Start-Sleep -Seconds $Seconds
+}
+'@
+
+function Ensure-MonitorScript {
+    if (-not (Test-Path $script:MonitorPath)) {
+        [IO.File]::WriteAllText($script:MonitorPath, $script:MonitorBody, (New-Object Text.UTF8Encoding($true)))
+    }
+}
+
+function Start-SessionMonitor {
+    try {
+        if (-not $script:proc) { return }
+        Ensure-MonitorScript
+        New-Item -ItemType Directory -Force $LogDir | Out-Null
+        $out = Join-Path $LogDir ('monitor-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.csv')
+        $script:MonitorOut = $out
+        $script:MonitorProc = Start-Process -FilePath 'powershell.exe' -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
+            '-File', ('"' + $script:MonitorPath + '"'),
+            '-GamePid', "$($script:proc.Id)", '-OutFile', ('"' + $out + '"')
+        ) -PassThru -WindowStyle Hidden
+        Add-Content -Path (Join-Path $LogDir 'sessions.log') -Value ((Get-Date).ToString('s')) -Encoding UTF8
+    } catch {}
+}
+
+function Stop-SessionMonitor {
+    try { if ($script:MonitorProc -and -not $script:MonitorProc.HasExited) { $script:MonitorProc.Kill() } } catch {}
+    $script:MonitorProc = $null
+}
+
+function Get-SessionDiagnosis {
+    $l = New-Object System.Collections.Generic.List[string]
+    $files = @(Get-ChildItem $LogDir -Filter 'monitor-*.csv' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+    if ($files.Count -eq 0) { return $null }
+    $rows = @()
+    try { $rows = @(Import-Csv $files[0].FullName) } catch {}
+    if ($rows.Count -lt 10) { return $null }
+    $minRam = 999999; $maxVram = 0; $maxCpu = 0; $topName = ''; $topWs = 0; $lowRamHits = 0
+    foreach ($r in $rows) {
+        $rf = [int]$r.ram_free_mb
+        if ($rf -lt $minRam) { $minRam = $rf }
+        if ($rf -lt 900) { $lowRamHits++ }
+        $vm = [int]$r.vram_used_mb
+        if ($vm -gt $maxVram) { $maxVram = $vm }
+        $cu = [int]$r.cpu_load
+        if ($cu -gt $maxCpu) { $maxCpu = $cu }
+        if ([int]$r.top_ws_mb -gt $topWs) { $topWs = [int]$r.top_ws_mb; $topName = [string]$r.top_name }
+    }
+    $vramTotal = [int]$state.vram * 1024
+    $found = $false
+    if ($minRam -lt 1200) {
+        $found = $true
+        $l.Add(((TL '• Мало свободной ОЗУ: минимум {0:N0} МБ. Браузер и мессенджеры вытесняют игру в файл подкачки.' '• Low free RAM: minimum {0:N0} MB. Browsers and messengers push the game into the page file.') -f $minRam))
+    }
+    if ($vramTotal -gt 0 -and $maxVram -gt ($vramTotal * 0.94)) {
+        $found = $true
+        $l.Add(((TL '• VRAM заполнена на {0:N0} из {1:N0} МБ — снизь бюджет стриминга и текстуры на шаг.' '• VRAM filled to {0:N0} of {1:N0} MB — drop the stream budget and textures one step.') -f $maxVram, $vramTotal))
+    }
+    if ($maxCpu -ge 92) {
+        $found = $true
+        $l.Add(((TL '• CPU загружался до {0}% — проверь фоновые процессы и план питания.' '• CPU peaked at {0}% — check background processes and the power plan.') -f $maxCpu))
+    }
+    if ($topName -and $topWs -gt 1800 -and $topName -notmatch 'larp|game_scarlett') {
+        $found = $true
+        $l.Add(((TL '• В фоне работал {0} и держал {1:N1} ГБ — закрой его перед запуском.' '• {0} ran in the background and held {1:N1} GB — close it before launching.') -f $topName, ($topWs / 1024)))
+    }
+    if (-not $found) {
+        $l.Add((TL '• Просадок по памяти и CPU не зафиксировано — система отработала ровно.' '• No memory or CPU drops detected — the system held up fine.'))
+    }
+    $l.Add((TL 'Замеров: {0}, файл {1}' 'Samples: {0}, file {1}') -f $rows.Count, (Split-Path $files[0].FullName -Leaf))
+    return ($l -join "`r`n")
+}
+
+function Update-Diagnosis {
+    try {
+        $txt = Get-SessionDiagnosis
+        if (-not $txt) { return }
+        $card = N 'DiagCard'
+        $el = N 'TxtDiag'
+        if ($el) { $el.Text = $txt }
+        if ($card) { $card.Visibility = 'Visible' }
+    } catch {}
+}
+
+# ---- wiring -------------------------------------------------------------
+function Show-AdvPanel {
+    (N 'Overlay7').Visibility = 'Visible'
+    Build-ResPanel
+    Update-Advice
+    Update-FpsEstimate
+}
+
+function Show-StatsPanel {
+    (N 'Overlay6').Visibility = 'Visible'
+    $box = N 'TxtStats'
+    if ($box) { $box.Text = TL 'Загружаю счётчики…' 'Loading counters…' }
+    try { $box.Text = Get-OwnerStatsText } catch { $box.Text = 'stats: ' + $_.Exception.Message }
+}
+
+$script:Sys = Get-SystemInfo
+Update-SysChip
+(N 'BtnBell').Opacity = if ($script:NotifyOn) { 1 } else { 0.4 }
+(N 'BtnBell').Add_Click({
+    $script:NotifyOn = -not $script:NotifyOn
+    Save-UiSettings
+    (N 'BtnBell').Opacity = if ($script:NotifyOn) { 1 } else { 0.4 }
+    $ui.Status.Text = if ($script:NotifyOn) { TL 'Уведомления включены' 'Notifications on' } else { TL 'Уведомления выключены' 'Notifications off' }
+    if ($script:NotifyOn) { Show-Toast 'LarpX' (TL 'Уведомления снова включены' 'Notifications are back on') 'Info' }
+})
+(N 'BtnCloseProc').Add_Click({ (N 'Overlay4').Visibility = 'Collapsed' })
+(N 'BtnProcRefresh').Add_Click({ Update-ProcPanel })
+(N 'BtnProcClose').Add_Click({ Close-SelectedProcesses })
+(N 'Overlay4').Add_MouseLeftButtonDown({ param($s, $e) if ($e.OriginalSource -eq (N 'Overlay4')) { (N 'Overlay4').Visibility = 'Collapsed' } })
+(N 'BtnCloseOv').Add_Click({ (N 'Overlay5').Visibility = 'Collapsed' })
+(N 'BtnOvRefresh').Add_Click({ Update-OverlayPanel })
+(N 'BtnOvDisable').Add_Click({ Disable-Overlays })
+(N 'Overlay5').Add_MouseLeftButtonDown({ param($s, $e) if ($e.OriginalSource -eq (N 'Overlay5')) { (N 'Overlay5').Visibility = 'Collapsed' } })
+(N 'BtnCloseStats').Add_Click({ (N 'Overlay6').Visibility = 'Collapsed' })
+(N 'BtnStatsRefresh').Add_Click({ (N 'Overlay6').Visibility = 'Visible'; $b = N 'TxtStats'; if ($b) { $b.Text = TL 'Загружаю счётчики…' 'Loading counters…' }; $b.Text = Get-OwnerStatsText })
+(N 'BtnCloseAdv').Add_Click({ (N 'Overlay7').Visibility = 'Collapsed' })
+(N 'BtnAdvApply').Add_Click({ Save-Config; (N 'Overlay7').Visibility = 'Collapsed'; $ui.Status.Text = TL 'Настройки сохранены' 'Settings saved'; Play-Cue 'ok' })
+(N 'Overlay7').Add_MouseLeftButtonDown({ param($s, $e) if ($e.OriginalSource -eq (N 'Overlay7')) { (N 'Overlay7').Visibility = 'Collapsed' } })
+
+(N 'RailProc').Add_Click({ Show-ProcPanel })
+(N 'RailOv').Add_Click({ (N 'Overlay5').Visibility = 'Visible'; Update-OverlayPanel })
+(N 'RailAdv').Add_Click({ Show-AdvPanel })
+
+if (Test-OwnerMode) {
+    $rb = N 'RailStats'
+    if ($rb) {
+        $rb.Visibility = 'Visible'
+        $rb.Add_Click({ Show-StatsPanel })
+    }
+}
+
+Update-OverlayPanel
+Update-Diagnosis
+Update-FpsEstimate
+Update-Advice
+
+# VRAM guard: warn once on start when an 8 GB card is paired with hungry processes.
+try {
+    $pressure = Get-ProcessPressure
+    if ($script:Sys.vram -gt 0 -and $script:Sys.vram -le 10 -and $pressure.totalMb -gt 2500) {
+        $names = ($pressure.list | Select-Object -First 3 | ForEach-Object { $_.name }) -join ', '
+        Show-Toast 'LarpX' ((TL 'На {0} ГБ VRAM в фоне занято {1:N1} ГБ ({2}). Открой «Память» — закроешь лишнее одним кликом.' '{0} GB VRAM: {1:N1} GB held by background apps ({2}). Open “Memory” to close them in one click.') -f $script:Sys.vram, ($pressure.totalMb / 1024), $names) 'Warning'
+    }
+    $ovOn = @(Get-OverlayHits | Where-Object { $_.hits.Count -gt 0 })
+    if ($ovOn.Count -gt 0) {
+        Show-Toast 'LarpX' ((TL 'Найдены оверлеи: {0} — до 20% fps. Отключить можно на вкладке «Оверлеи».' 'Overlays found: {0} — up to 20% fps. Disable them on the “Overlays” tab.') -f (($ovOn | ForEach-Object { $_.def.label }) -join ', ')) 'Warning'
+    }
+} catch {}
+
+# ---- 1.8: animated Windows tuning with a dry-run safety net ------------
+$script:TuneSteps = $null
+$script:TuneIdx = 0
+$script:TuneRegs = $null
+$script:TunePlanGid = $null
+$script:TuneLines = $null
+
+function New-TuneSteps {
+    $steps = New-Object System.Collections.ArrayList
+    $script:TuneRegs = New-Object System.Collections.Generic.List[object]
+    $script:TunePlanGid = $null
+
+    if ((N 'ChkPower').IsChecked) {
+        [void]$steps.Add([pscustomobject]@{
+            label = TL 'План питания → высокая производительность' 'Power plan → high performance'
+            run = {
+                $script:TunePlanGid = Get-ActivePlanGid
+                powercfg /setactive SCHEME_MIN 2>$null | Out-Null
+                return (TL 'план питания переключён (был {0})' 'power plan switched (was {0})') -f $script:TunePlanGid
+            }
+        })
+    }
+
+    $regStep = {
+        param($path, $name, $value, $kind, $label)
+        $p = $path; $n = $name; $v = $value; $k = $kind; $lb = $label
+        return [pscustomobject]@{
+            label = $lb
+            run = {
+                if ($p -notlike 'HKCU:*') { throw (TL 'запрещённый путь: ' 'forbidden path: ') + $p }
+                $script:TuneRegs.Add((Get-RegState $p $n))
+                Set-RegState $p $n $v $k
+                return $lb
+            }.GetNewClosure()
+        }
+    }
+
+    if ((N 'ChkWindowsSafe').IsChecked) {
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\GameBar' 'AutoGameModeEnabled' 1 'DWord' (TL 'Game Mode включён' 'Game Mode on')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\GameBar' 'AllowAutoGameMode' 1 'DWord' (TL 'Game Mode разрешён для всех игр' 'Game Mode allowed for all games')))
+        [void]$steps.Add((& $regStep 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 0 'DWord' (TL 'Game DVR выключен' 'Game DVR off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' 0 'DWord' (TL 'фоновая запись выключена' 'background capture off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Control Panel\Mouse' 'MouseSpeed' '0' 'String' (TL 'ускорение мыши выключено' 'mouse acceleration off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Control Panel\Mouse' 'MouseThreshold1' '0' 'String' (TL 'порог мыши 1 сброшен' 'mouse threshold 1 reset')))
+        [void]$steps.Add((& $regStep 'HKCU:\Control Panel\Mouse' 'MouseThreshold2' '0' 'String' (TL 'порог мыши 2 сброшен' 'mouse threshold 2 reset')))
+        $exe = Get-TitlePath
+        if ($exe -and (Test-Path $exe)) {
+            [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' $exe 'GpuPreference=2;' 'String' (TL 'GPU-приоритет игры: высокая производительность' 'game GPU preference: high performance')))
+            [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' $exe '~ DISABLEDXMAXIMIZEDWINDOWEDMODE' 'String' (TL 'оптимизации полного экрана отключены' 'fullscreen optimizations off')))
+        }
+    }
+
+    if ((N 'ChkLarp').IsChecked) {
+        [void]$steps.Add([pscustomobject]@{
+            label = TL 'Профиль LarpX и настройки игры' 'LarpX profile and game settings'
+            run = {
+                $p = Apply-Preset $state.vram
+                $nm = if ($script:Lang -eq 'en' -and $p.nameEn) { $p.nameEn } else { $p.name }
+                return ((TL 'профиль {0}: {1} fps, бюджет {2} MB, {3}/{4}' 'profile {0}: {1} fps, budget {2} MB, {3}/{4}') -f $nm, $p.fps, $p.budget, $p.upscaler.ToUpper(), $p.mode)
+            }
+        })
+    }
+
+    if ((N 'ChkDefender').IsChecked) {
+        [void]$steps.Add([pscustomobject]@{
+            label = TL 'Defender: исключение для папки игры' 'Defender: game folder exclusion'
+            run = {
+                Start-Process powershell.exe -Verb RunAs -ArgumentList @('-NoProfile', '-Command',
+                    "Add-MpPreference -ExclusionPath '$Root'; Start-Sleep 1") | Out-Null
+                return (TL 'запрошено исключение (подтверди UAC)' 'exclusion requested (confirm UAC)')
+            }
+        })
+    }
+    if ((N 'ChkNv').IsChecked) {
+        [void]$steps.Add([pscustomobject]@{
+            label = TL 'NVIDIA: shader heap 2048 МБ' 'NVIDIA: 2048 MB shader heap'
+            run = {
+                Start-Process powershell.exe -Verb RunAs -ArgumentList @('-NoProfile', '-Command',
+                    "& '$LarpExe' nv-profile --mb 2048; Start-Sleep 1") | Out-Null
+                return (TL 'запрошен nv-profile (подтверди UAC)' 'nv-profile requested (confirm UAC)')
+            }
+        })
+    }
+    return $steps
+}
+
+function Add-TuneLine([string]$text) {
+    [void]$script:TuneLines.Add($text)
+    $box = N 'TuneLog'
+    if ($box) { $box.Text = ($script:TuneLines -join "`r`n"); $box.ScrollToEnd() }
+}
+
+function Stop-TuneAnimated {
+    if ($script:TuneTimer) { $script:TuneTimer.Stop() }
+    $script:TuneSteps = $null
+    $b = N 'BtnRunTune'
+    if ($b) { $b.IsEnabled = $true }
+}
+
+function Start-TuneAnimated {
+    if ($script:TuneSteps) { return }
+    $safety = N 'ChkWindowsSafe'
+    $plan = @(New-TuneSteps)
+    $script:TuneLines = New-Object System.Collections.Generic.List[string]
+    if ($plan.Count -eq 0) {
+        Add-TuneLine (TL 'Ничего не выбрано — поставь галочки слева.' 'Nothing selected — tick the items on the left.')
+        return
+    }
+    $script:TuneSteps = $plan
+    $script:TuneIdx = 0
+    Add-TuneLine (TL 'Применяю по шагам. Все изменения пишутся в backup\windows-backup.json — в любой момент можно откатить.' 'Applying step by step. Every change is written to backup\windows-backup.json and can be rolled back.')
+    Add-TuneLine ''
+    $bar = N 'TuneBar'
+    if ($bar) { $bar.Value = 0 }
+    $b = N 'BtnRunTune'
+    if ($b) { $b.IsEnabled = $false }
+    if (-not $script:TuneTimer) {
+        $script:TuneTimer = New-Object Windows.Threading.DispatcherTimer
+        $script:TuneTimer.Interval = [TimeSpan]::FromMilliseconds(430)
+        $script:TuneTimer.Add_Tick({
+            if (-not $script:TuneSteps) { return }
+            $total = $script:TuneSteps.Count
+            if ($script:TuneIdx -ge $total) {
+                New-Item -ItemType Directory -Force $script:BackupDir | Out-Null
+                $backup = @{ when = (Get-Date).ToString('s'); plan = $script:TunePlanGid; reg = $script:TuneRegs }
+                ([pscustomobject]$backup | ConvertTo-Json -Depth 6) | Set-Content -Path $script:BackupFile -Encoding UTF8
+                Add-TuneLine ''
+                Add-TuneLine (TL 'Готово. Бэкап: backup\windows-backup.json · кнопка «Откатить» вернёт прежние значения.' 'Done. Backup: backup\windows-backup.json · “Roll back” restores the previous values.')
+                $bar2 = N 'TuneBar'
+                if ($bar2) { $bar2.Value = 100 }
+                $st = N 'TxtTuneStep'
+                if ($st) { $st.Text = TL 'Готово' 'Done' }
+                $ui.Status.Text = TL 'Автонастройка выполнена' 'Auto-tune finished'
+                Play-Cue 'ok'
+                Notice 'LarpX' (TL 'Автонастройка выполнена — можно запускать игру' 'Auto-tune finished — ready to launch') 'Info'
+                Stop-TuneAnimated
+                return
+            }
+            $step = $script:TuneSteps[$script:TuneIdx]
+            $script:TuneIdx++
+            $st2 = N 'TxtTuneStep'
+            if ($st2) { $st2.Text = (($script:TuneIdx) -as [string]) + '/' + $total + ' · ' + $step.label }
+            try {
+                $res = & $step.run
+                Add-TuneLine ('✔ ' + $step.label)
+                if ($res) { Add-TuneLine ('   ' + $res) }
+            } catch {
+                Add-TuneLine ('✖ ' + $step.label + ': ' + $_.Exception.Message)
+            }
+            $bar3 = N 'TuneBar'
+            if ($bar3) { $bar3.Value = [math]::Round(100.0 * $script:TuneIdx / $total) }
+        })
+    }
+    $script:TuneTimer.Start()
+}
+
+# ---- 1.8: game folder auto-detect --------------------------------------
+function Find-GameDir {
+    $patterns = @('game_scarlett_master.exe')
+    $roots = New-Object System.Collections.Generic.List[string]
+    $roots.Add((Split-Path $Root -Parent))
+    $roots.Add($Root)
+    $roots.Add((Join-Path $env:USERPROFILE 'Downloads'))
+    $roots.Add((Join-Path $env:USERPROFILE 'Desktop'))
+    foreach ($base in $roots) {
+        try {
+            if (-not (Test-Path $base)) { continue }
+            foreach ($dir in @(Get-ChildItem $base -Directory -ErrorAction SilentlyContinue)) {
+                foreach ($p in $patterns) {
+                    if (Test-Path (Join-Path $dir.FullName $p)) { return $dir.FullName }
+                    $g = Join-Path $dir.FullName 'Game'
+                    if (Test-Path (Join-Path $g $p)) { return $g }
+                }
+            }
+        } catch {}
+    }
+    return $null
+}
+
+if (-not $GameDir -or -not (Test-Path (Get-TitlePath))) {
+    $found = Find-GameDir
+    if ($found) {
+        $script:GameDir = $found
+        try { Set-Content -Path $GameDirFile -Value $found -Encoding UTF8 } catch {}
+        $ui.Status.Text = (TL 'Игра найдена автоматически: ' 'Game found automatically: ') + $found
+    }
+}
+
+# ---- 1.8: GTA VI trailer on the background -----------------------------
+$trailerDst = Join-Path $Root 'media\trailer.mp4'
+$trailerSrc = Join-Path $env:USERPROFILE 'Downloads\gta6_trailer_1920.mp4'
+if (-not (Test-Path $trailerDst) -and (Test-Path $trailerSrc)) {
+    try {
+        New-Item -ItemType Directory -Force (Split-Path $trailerDst -Parent) | Out-Null
+        Copy-Item $trailerSrc $trailerDst -Force
+    } catch {}
+}
+if ((Test-Path $trailerDst) -and $ui.Video) {
+    try {
+        $ui.Video.Source = New-Object System.Uri($trailerDst)
+        $ui.Video.Add_MediaEnded({ try { $ui.Video.Position = [TimeSpan]::Zero; $ui.Video.Play() } catch {} })
+        $ui.VideoLayer.Visibility = 'Visible'
+        (N 'BtnVideo').IsEnabled = $true
+        (N 'BtnVideo').Opacity = if ($script:VideoOn) { 1 } else { 0.4 }
+        if ($script:VideoOn) { $ui.Video.Play() }
+    } catch {}
+}
+
 [void]$win.ShowDialog()
-
-
-
-
-
 
 
 
