@@ -1,4 +1,4 @@
-# Changelog
+﻿# Changelog
 
 ## 1.8.0
 - New: CPU / RAM / disk / screen auto-detect, shown in the header chip and in the tuning window.
