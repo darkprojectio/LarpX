@@ -1,22 +1,20 @@
 # Changelog
 
-## 1.7.0
-- New: three quick presets in the Performance card — **MAX FPS** (60 fps, 2200 MB, DLSS performance, textures −2), **BALANCE** (40 fps, 3000 MB, DLSS quality, textures −1), **QUALITY** (60 fps, 5000 MB, DLSS quality, textures full).
-- New: **copy cmd** button — copies the exact `larp.exe` command line for the current profile to the clipboard (handy for bug reports).
-- New: the launcher remembers the window position between runs (`winX` / `winY` in `ui.json`).
-- Version chip `v1.7` in the header.
-
-## 1.6.0
-- New: runtime picker — one button cycles `LarpX` / `Larp` / `CNF-Larp` (any sibling with `bin\larp.exe`), saves the choice in `ui.json` and restarts the launcher.
-- Cache, data, DLSS/FSR folders and `settings.ini` now follow the selected runtime, so a warm-up or a launch always uses that build's own environment.
-- Version chip `v1.6` in the header.
-
-## 1.5.0
-- New: shader warm-up (`LARP_PRELOAD=1`) button in the Shaders panel.
-- New: live header chip — GPU, VRAM and current RAM usage, refreshed every second.
-- New: session and warm-up timer in the state card.
-- New: `zip-logs` (log bundle for bug reports) and `config` (game / cache / data paths) buttons.
-- LarpX restored as a runtime folder: `bin\` plus junctions to `Larp\cache` and `Larp\data`.
+## 1.8.0
+- New: CPU / RAM / disk / screen auto-detect, shown in the header chip and in the tuning window.
+- New: “Memory” panel (▤) — top background processes with RAM, VRAM-hungry apps pre-ticked, one click closes the selection. System processes are never listed or closed.
+- New: “Overlays” panel (◎) — finds Discord, NVIDIA App / GeForce, Xbox Game Bar, RivaTuner / Afterburner, OBS and disables them in one click.
+- New: “Advisor” panel (✦) — in-game resolution (written to `settings.ini`), hardware advice and a heuristic FPS estimate.
+- New: two intents in auto-pick — “Красиво” (quality) and “Плавно” (smooth) — adjust the preset before it is applied.
+- New: notification centre: in-app toasts, tray balloons and a 🔔 toggle; stored as `notify` in `ui.json`.
+- New: owner-only stats tab (📊): public GitHub release counters only, no telemetry and nothing is uploaded.
+- New: autonomous session monitor `monitor.ps1` samples RAM / VRAM / GPU / CPU while the game runs; the next launch shows a “last session” diagnosis card with the likely cause of the FPS drop.
+- New: GTA VI trailer is picked up from `Downloads\gta6_trailer_1920.mp4` into `media\trailer.mp4` on first run.
+- Windows tuning is animated: progress bar, per-step log, 430 ms between steps, backup written first, rollback unchanged.
+- Fixed: the `TxtPreflight` key mismatch that crashed the launcher on “Optimize Windows and game” (and on F7).
+- Fixed: `$host` clash in the toast renderer (PowerShell read-only automatic variable) which killed the window.
+- Fixed: FPS estimate no longer uses DPI-scaled screen size and is capped to a sane value.
+- Tweak: Memory Compression / Secure System excluded from the process list.
 
 ## 1.4.0
 - New: “Shaders” panel — scans and imports the `shaders` / `pipelines` cache from the neighbouring `Larp` and `CNF-Larp` folders (robocopy, optional dstorage).
