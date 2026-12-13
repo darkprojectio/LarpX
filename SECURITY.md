@@ -23,7 +23,7 @@ Release hashes are in `SHA256SUMS.txt`.
 
 - Reads and writes only its own folder: `options.ini`, `ui.json`, `logs\`, `backup\`, `data\...\settings.ini`, `cache\`.
 - Starts `bin\larp.exe` — the same file `series-s.cmd` from the repack starts.
-- Opens no network connections: no telemetry, no updates, no license checks. Verify: `Select-String -Path LarpX.ps1 -Pattern 'Invoke-WebRequest|WebClient|HttpClient|Start-BitsTransfer'` returns nothing.
+- Sends no telemetry, installs no updates and makes no license checks. The only network call is one read-only `GET https://api.github.com/repos/sunsetcomp/LarpX/releases`, and it runs only when the owner stats tab (📊, shown on the author's PC only) is opened. Nothing is uploaded, no identifiers are sent. Verify: `Select-String -Path LarpX.ps1 -Pattern 'Invoke-WebRequest|WebClient|HttpClient|Start-BitsTransfer'` finds exactly one call, inside `Get-OwnerStatsText`.
 - The Windows auto-tune changes `HKCU` (user profile) only, writes a backup to `backup\windows-backup.json` and can roll back. Services, `HKLM` and system files are untouched.
 - `nv-profile` and the Defender exclusion run separately and only after a UAC prompt.
 
