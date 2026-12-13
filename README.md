@@ -1,4 +1,4 @@
-# LarpX
+﻿# LarpX
 
 A desktop launcher for **GTA VI Recomp / LarpCity**: VRAM-based profiles, shader-cache preload, live FPS graph and safe Windows tuning — all in one window, no console.
 
@@ -8,15 +8,18 @@ A desktop launcher for **GTA VI Recomp / LarpCity**: VRAM-based profiles, shader
 
 - **Start and stop the game** with one button; the launch log is shown in the window.
 - **Console profile**: Series S / Series X, 30 / 40 / 60 fps cap, stream budget 2000–6400 MB.
-- **Auto-pick by VRAM**: 4 / 6 / 8 / 12 / 16 GB → console, fps, budget, upscaler (DLSS/FSR), mode, frame generation, Reflex, textures, resolution.
+- **Auto-pick by VRAM**: 4 / 6 / 8 / 12 / 16 GB → console, fps, budget, upscaler (DLSS/FSR), mode, frame generation, Reflex, textures, resolution. Two intents: **Красиво** (quality) and **Плавно** (smooth).
+- **System sense**: CPU, cores/threads, RAM, disk, screen and GPU are detected automatically and shown in the header.
+- **Memory guard (▤)**: shows the background processes that hold RAM/VRAM on an 8 GB card and closes the ticked ones in one click. System processes are never listed.
+- **Overlay guard (◎)**: detects Discord, NVIDIA App / GeForce, Xbox Game Bar, RivaTuner / Afterburner and OBS, and disables them in one click.
+- **Advisor (✦)**: sets the in-game resolution through `settings.ini`, gives tips for your build and estimates the expected FPS.
+- **Session monitor**: `monitor.ps1` samples RAM / VRAM / GPU / CPU during the game; the next launch shows what most likely caused the FPS drop.
 - **Shader cache** (the “◈ Shaders” button): scans `cache\shaders` and `cache\pipelines` in LarpX, `Larp` and `CNF-Larp`, shows how many files are missing and pulls them from a ready folder — no more one-hour shader compile on first launch.
 - **FPS graph**: smooth curve, gradient fill, target line, 40-sample average.
-- **Shader warm-up** (in the Shaders panel): one `LARP_PRELOAD=1` run compiles the pipelines and exits, so the next start is short.
-- **Quick presets** in the Performance card: MAX FPS / BALANCE / QUALITY set fps, stream budget, upscaler mode and texture detail in one click.
-- **copy cmd** copies the exact `larp.exe` command line for the current profile; the window position is remembered in `ui.json`.- **Runtime picker** in the Shaders panel: cycles `LarpX` / `Larp` / `CNF-Larp` (any sibling with `bin\larp.exe`); the choice is stored in `ui.json`, and cache, data, DLSS/FSR folders and `settings.ini` follow it.- **Live header chip**: GPU, VRAM and current RAM usage, refreshed every second; session / warm-up timer in the state card.
-- **zip-logs and config buttons**: a ready log bundle for bug reports and `larp.exe config` output (game / cache / data paths) printed into the log.
-- **Windows auto-tune** (HKCU only): Game Mode, Game DVR, mouse acceleration, GPU preference, fullscreen optimizations, power plan. Everything is written to `backup\windows-backup.json` first, and “Roll back” restores it.
+- **Windows auto-tune** (HKCU only): Game Mode, Game DVR, mouse acceleration, GPU preference, fullscreen optimizations, power plan. Applied step by step with a progress bar; everything is written to `backup\windows-backup.json` first, and “Roll back” restores it.
 - **nv-profile** and **Defender exclusion** — only after an explicit UAC prompt.
+- **Notifications**: in-app toasts plus tray balloons, with a 🔔 on/off switch.
+- **Owner stats (📊)**: release download counters from the public GitHub API; no telemetry is collected or sent.
 - Themes (vice / violet / ice), trailer video background, sounds, tray, hotkeys, RU/EN UI.
 
 ## Requirements
