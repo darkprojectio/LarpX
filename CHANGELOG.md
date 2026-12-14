@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 2.1.0
+- New: every tab now follows the Home dashboard style — Tools with four cards, Logs with search and an “errors only” filter, Runners and Statistics with card layouts and captions, Settings with a “what to enable” card.
+- New: low-overhead live monitoring — CPU and VRAM come from native performance counters every 2 s, RAM from a single API call, and GPU utilisation is sampled every 12 s in a background runspace, so the window never freezes. Monitoring pauses while the window is minimised and updates the label only when the numbers change.
+- New: “BuildWatch” (port status) and “GTA VI Mods” buttons on the Home screen and in Tools.
+- New: Discord and GitHub moved to the sidebar above “Check for update”.
+- New: Clancy Larp card is pink at 92% ready, Whiskey is blue at 93% ready.
+- New: crash diagnosis recognises VRAM, DLL, driver (TDR), shader-cache and path failures and offers a one-click “Fix”; WARN-only log lines no longer trigger it.
+- Fixed: an empty last-error.log no longer shows the “last run logged an error” banner.
+
 ## 2.0.0
 - New: “Port Runner Dashboard” home screen — text sidebar (Home / Runners / Logs / Settings / Tools / Statistics), six runner cards with live status, chips and an in-window log console.
 - New: “Add Port / Build” asks for a folder, adds it as a runner (or updates the game folder) and makes it active.
