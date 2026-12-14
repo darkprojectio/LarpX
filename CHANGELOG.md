@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 2.3.0
+- New: “Setups” tab — tick Windows tweaks, save them as `setups\<name>.json`, copy the file to another PC and apply with one click. Setups also store the game profile (fps, budget, upscaler, FG, textures).
+- New: a catalog of **300 Windows tweaks** in `tweaks.json` with groups (Games, Explorer, Privacy, Store, Search, Network, Input, Graphics, Disk, Security) and risk marks: 256 safe, 27 careful, 17 dangerous.
+- New: search and risk filter in the catalog, red/orange colouring, confirmation before dangerous tweaks, automatic `backup\windows-backup.json` for rollback.
+- New: “Open setups folder” button to drop your own JSON files into the launcher.
+
 ## 2.2.1
 - New: the Discord button now opens the community server — https://discord.gg/rnX4stanG (built into the launcher and `ui.json`).
 - New: a clickable Discord promo toast appears 15 seconds after launch and repeats every 30 minutes; clicking it opens the server.
