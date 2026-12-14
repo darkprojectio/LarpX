@@ -6,6 +6,8 @@ if (-not $ScanOnly) { Add-Type -AssemblyName PresentationFramework, Presentation
 
 $Root      = Split-Path -Parent $MyInvocation.MyCommand.Path
 $LangFile  = Join-Path $Root 'ui.json'
+$script:Tweaks = @()
+try { $tf = Join-Path $Root 'tweaks.json'; if (Test-Path $tf) { $raw = Get-Content $tf -Raw -Encoding UTF8 | ConvertFrom-Json; $script:Tweaks = @($raw | ForEach-Object { $_ }) } } catch {}
 
 $script:InstanceMutex = $null
 if (-not $ScanOnly) {
@@ -210,7 +212,7 @@ if ($ScanOnly) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $found = @(Find-RunnerFolders)
     $sw.Stop()
-    "version   = 2.2.1"
+    "version   = 2.3.0"
     "launcher  = $Root"
     "runners   = $($found.Count)"
     "scan-ms   = $($sw.ElapsedMilliseconds)"
@@ -241,7 +243,7 @@ if ($ScanOnly) {
 
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.2.1'; $script:DiscordUrl = 'https://discord.gg/rnX4stanG'
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.3.0'; $script:DiscordUrl = 'https://discord.gg/rnX4stanG'
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
@@ -839,6 +841,7 @@ $xaml = @'
               <Button x:Name="NavSettings" Content="Settings" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
               <Button x:Name="NavTools" Content="Tools" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
               <Button x:Name="NavStats" Content="Statistics" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
+<Button x:Name="NavSetups" Content="Setups" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
             </StackPanel>
             <StackPanel Grid.Row="2" Margin="18,0,18,16">
               <Button x:Name="BtnDiscord" Height="38" Background="#FF5865F2" BorderBrush="#FF5865F2" Style="{StaticResource Ghost}" Margin="0,0,0,8">
@@ -854,7 +857,7 @@ $xaml = @'
                 </StackPanel>
               </Button>
               <Button x:Name="NavUpdate" Content="Check for update" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left"/>
-              <TextBlock x:Name="TxtSideVer" Text="Version 2.2.1" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
+              <TextBlock x:Name="TxtSideVer" Text="Version 2.3.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
               <TextBlock x:Name="TxtSideStatus" Text="Status: Up to date" FontSize="9.5" Foreground="#39F0C8" Margin="2,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Visibility="Collapsed">
@@ -1829,7 +1832,77 @@ $xaml = @'
           </ScrollViewer>
         </Border>
       </Grid>
-    </Grid>
+      <!-- overlay: setups & tweaks -->
+      <Grid x:Name="Overlay12" Background="#E6080410" Visibility="Collapsed">
+        <Border Width="1040" MaxHeight="780" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="24,20" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
+          </Border.Effect>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <Grid>
+                <StackPanel>
+                  <TextBlock Text="СЕТАПЫ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                  <TextBlock Text="Свои сборки настроек" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+                  <TextBlock Text="Сохраняй наборы в setups\*.json и переноси их на другой ПК — лаунчер применит всё одним кликом." FontSize="10.5" Foreground="#9A86B4" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Button x:Name="BtnCloseSetups" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
+              </Grid>
+              <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="12"/>
+                  <ColumnDefinition Width="1.25*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                  <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12">
+                    <StackPanel>
+                      <TextBlock Text="МОИ СЕТАПЫ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                      <TextBlock Text="Файлы в папке setups." FontSize="9.5" Foreground="#8A93A3" Margin="0,3,0,10"/>
+                      <Border Background="#0A0712" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10" Padding="4">
+                        <ListBox x:Name="SetupsList" Height="330" Background="Transparent" BorderThickness="0" Foreground="#E7DCF6" FontSize="11"/>
+                      </Border>
+                      <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="BtnSetupSave" Content="Создать" Style="{StaticResource Ghost}" Width="110" Margin="0,0,6,0"/>
+                        <Button x:Name="BtnSetupApply" Content="Применить" Style="{StaticResource Ghost}" Width="110" Margin="0,0,6,0"/>
+                        <Button x:Name="BtnSetupDelete" Content="Удалить" Style="{StaticResource Ghost}" Width="100" Margin="0,0,6,0"/>
+                        <Button x:Name="BtnSetupFolder" Content="Папка" Style="{StaticResource Ghost}" Width="90"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="#1FFF7A3C" BorderBrush="#66FFA53B" BorderThickness="1" CornerRadius="12" Padding="12,10" Margin="0,10,0,0">
+                    <TextBlock Text="Опасные твики помечены красным. Перед применением LarpX пишет бэкап в backup\windows-backup.json — кнопка «Откатить» в автонастройке вернёт значения." FontSize="9.5" Foreground="#FFD9BE" TextWrapping="Wrap"/>
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12">
+                    <StackPanel>
+                      <TextBlock Text="ТВИКИ WINDOWS" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                      <TextBlock x:Name="TxtTweaksCount" Text="Загрузка каталога…" FontSize="9.5" Foreground="#8A93A3" Margin="0,3,0,10"/>
+                      <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="10" Padding="10,6" Margin="0,0,8,0">
+                          <TextBox x:Name="TxtTweakQuery" BorderThickness="0" Background="Transparent" Foreground="#E7DCF6" FontSize="11" CaretBrush="#8FF3DE"/>
+                        </Border>
+                        <ComboBox x:Name="CmbTweakRisk" Grid.Column="1" Width="150" Background="#14FFFFFF" Foreground="#E7DCF6" BorderBrush="#26FFFFFF" FontSize="11"/>
+                      </Grid>
+                      <Border Background="#0A0712" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10" Padding="6">
+                        <ScrollViewer Height="360" VerticalScrollBarVisibility="Auto">
+                          <StackPanel x:Name="TweaksList"/>
+                        </ScrollViewer>
+                      </Border>
+                      <Button x:Name="BtnTweaksApply" Content="Применить выбранные" Height="40" Margin="0,10,0,0" Style="{StaticResource Ghost}"/>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>    </Grid>
   </Border>
 </Window>
 '@
@@ -3575,7 +3648,7 @@ $win.Add_Drop({
 # except explicit read-only GitHub API calls for public counters.
 # =====================================================================
 
-$script:Ver = '2.2.1'
+$script:Ver = '2.3.0'
 
 function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
     return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
@@ -5559,7 +5632,7 @@ function Invoke-Button([string]$name) {
 }
 
 function Show-Page([string]$page) {
-    foreach ($o in @('Overlay', 'Overlay2', 'Overlay3', 'Overlay4', 'Overlay5', 'Overlay6', 'Overlay7', 'Overlay8', 'Overlay9', 'Overlay10', 'Overlay11')) {
+    foreach ($o in @('Overlay', 'Overlay2', 'Overlay3', 'Overlay4', 'Overlay5', 'Overlay6', 'Overlay7', 'Overlay8', 'Overlay9', 'Overlay10', 'Overlay11', 'Overlay12')) {
         try { (N $o).Visibility = 'Collapsed' } catch {}
     }
     switch ($page) {
@@ -5567,6 +5640,7 @@ function Show-Page([string]$page) {
         'logs' { Update-LogsPage; Show-Fade (N 'Overlay10') }
         'settings' { Show-Fade (N 'Overlay2') }
         'tools' { Show-Fade (N 'Overlay11') }
+        'setups' { Build-SetupsList; Build-TweaksList; Show-Fade (N 'Overlay12') }
     }
 }
 
@@ -5734,6 +5808,138 @@ function Build-RunnerCards {
 (N 'BtnTBuildWatch').Add_Click({ try { Start-Process 'https://buildwatch.online/' } catch {} })
 (N 'BtnTMods').Add_Click({ try { Start-Process 'https://gtavimods.org/ru/u/sunsetcomp' } catch {} })
 (N 'BtnFixCrash').Add_Click({ Invoke-CrashFix })
+# ---- setups & tweak catalog --------------------------------------------
+$script:SetupsDir = Join-Path $Root 'setups'
+if (-not (Test-Path $script:SetupsDir)) { try { New-Item -ItemType Directory -Force $script:SetupsDir | Out-Null } catch {} }
+
+function Get-SetupFiles { try { return @(Get-ChildItem $script:SetupsDir -Filter '*.json' -File | Sort-Object Name) } catch { return @() } }
+
+function Build-SetupsList {
+    $lb = N 'SetupsList'; if (-not $lb) { return }
+    $lb.Items.Clear()
+    foreach ($f in Get-SetupFiles) { [void]$lb.Items.Add($f.Name) }
+}
+
+function Build-TweaksList {
+    $panel = N 'TweaksList'; if (-not $panel) { return }
+    $panel.Children.Clear()
+    $q = ''; try { $q = ([string](N 'TxtTweakQuery').Text).Trim() } catch {}
+    $risk = 'all'; try { $risk = [string](N 'CmbTweakRisk').SelectedItem } catch {}
+    $n = 0
+    foreach ($tw in @($script:Tweaks)) {
+        if ($q) {
+            $hay = ($tw.ru + ' ' + $tw.en + ' ' + $tw.group + ' ' + $tw.path + ' ' + $tw.name)
+            if ($hay.IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
+        }
+        if ($risk -and $risk -ne 'all' -and $tw.risk -ne $risk) { continue }
+        $cb = New-Object System.Windows.Controls.CheckBox
+        try { $cb.Style = $win.FindResource('Check') } catch {}
+        $cb.Tag = $tw.id
+        $cb.Margin = [System.Windows.Thickness]::new(0,0,0,4)
+        $cb.Content = ($tw.ru + '  ·  ' + $tw.group)
+        $cb.ToolTip = ($tw.path + '\' + $tw.name + ' = ' + $tw.value + ' [' + $tw.risk + ']')
+        $col = switch ($tw.risk) { 'danger' { '#FF8FA3' } 'warn' { '#FFD9BE' } default { '#D9CBEA' } }
+        $hx = ([string]$col).Trim().TrimStart('#')
+        try { $cb.Foreground = New-LxBrush 255 ([Convert]::ToInt32($hx.Substring(0,2),16)) ([Convert]::ToInt32($hx.Substring(2,2),16)) ([Convert]::ToInt32($hx.Substring(4,2),16)) } catch {}
+        [void]$panel.Children.Add($cb)
+        $n++
+    }
+    $c = N 'TxtTweaksCount'
+    if ($c) { $c.Text = (TL 'В каталоге: {0} · показано: {1}' 'Catalog: {0} · shown: {1}') -f @($script:Tweaks).Count, $n }
+}
+
+function Get-SelectedTweakIds {
+    $ids = New-Object System.Collections.Generic.List[string]
+    $panel = N 'TweaksList'; if (-not $panel) { return @() }
+    foreach ($cb in $panel.Children) { try { if ($cb.IsChecked) { [void]$ids.Add([string]$cb.Tag) } } catch {} }
+    return @($ids)
+}
+
+function Apply-TweakItems($items) {
+    $items = @($items)
+    if ($items.Count -eq 0) { Notice 'LarpX' (TL 'Ничего не выбрано' 'Nothing selected') 'Warning'; return }
+    $danger = @($items | Where-Object { $_.risk -eq 'danger' })
+    if ($danger.Count -gt 0) {
+        $msg = (TL 'Среди выбранных {0} опасных твиков. Они могут ограничить систему. Применить?' 'You picked {0} dangerous tweaks. They may restrict the system. Apply?') -f $danger.Count
+        if ([System.Windows.MessageBox]::Show($msg, 'LarpX', 'YesNo', 'Warning') -ne 'Yes') { return }
+    }
+    $regs = New-Object System.Collections.Generic.List[object]
+    $ok = 0; $fail = 0
+    foreach ($tw in $items) {
+        try {
+            $regs.Add((Get-RegState $tw.path $tw.name))
+            Set-RegState $tw.path $tw.name $tw.value $tw.kind
+            $ok++
+        } catch { $fail++ }
+    }
+    try {
+        $dir = Join-Path $Root 'backup'; New-Item -ItemType Directory -Force $dir | Out-Null
+        @{ when = (Get-Date).ToString('s'); plan = 'catalog'; reg = $regs } | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $dir 'windows-backup.json') -Encoding UTF8
+    } catch {}
+    $ui.Status.Text = (TL 'Твики: применено {0}, ошибок {1}' 'Tweaks applied: {0}, errors: {1}') -f $ok, $fail
+    Notice 'LarpX' ((TL 'Применено твиков: {0}. Ошибок: {1}. Бэкап сохранён.' 'Tweaks applied: {0}. Errors: {1}. Backup saved.') -f $ok, $fail) 'Info'
+}
+
+function Save-SetupFromSelection {
+    $ids = @(Get-SelectedTweakIds)
+    if ($ids.Count -eq 0) { Notice 'LarpX' (TL 'Сначала отметь твики для сетапа' 'Tick the tweaks for the setup first') 'Warning'; return }
+    Add-Type -AssemblyName Microsoft.VisualBasic -ErrorAction SilentlyContinue
+    $name = ''
+    try { $name = [Microsoft.VisualBasic.Interaction]::InputBox((TL 'Имя сетапа (файл setups\<имя>.json)' 'Setup name (file setups\<name>.json)'), 'LarpX · Setups', ('setup-' + (Get-Date -Format 'yyyyMMdd-HHmm'))) } catch {}
+    if (-not $name) { return }
+    $safe = (($name -replace '[\\/:*?"<>|]', '-')).Trim()
+    $file = Join-Path $script:SetupsDir ($safe + '.json')
+    $data = @{
+        name = $name; created = (Get-Date).ToString('s'); version = $script:Version
+        tweaks = $ids
+        game = @{ fps = $state.fps; budget = $state.budget; upscaler = $state.upscaler; mode = $state.mode; fg = $state.fg; tex = $state.tex }
+    }
+    try {
+        $data | ConvertTo-Json -Depth 5 | Set-Content $file -Encoding UTF8
+        Build-SetupsList
+        Notice 'LarpX' ((TL 'Сетап сохранён: {0}' 'Setup saved: {0}') -f $safe) 'Info'
+    } catch { Notice 'LarpX' ('save: ' + $_.Exception.Message) 'Error' }
+}
+
+function Apply-SelectedSetup {
+    $lb = N 'SetupsList'
+    if (-not $lb -or -not $lb.SelectedItem) { Notice 'LarpX' (TL 'Выбери сетап в списке' 'Pick a setup') 'Warning'; return }
+    $file = Join-Path $script:SetupsDir ([string]$lb.SelectedItem)
+    try { $d = Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json } catch { Notice 'LarpX' ('read: ' + $_.Exception.Message) 'Error'; return }
+    $items = @()
+    foreach ($id in @($d.tweaks)) {
+        $tw = @($script:Tweaks) | Where-Object { $_.id -eq $id } | Select-Object -First 1
+        if ($tw) { $items += $tw }
+    }
+    if ($items.Count -gt 0) { Apply-TweakItems $items }
+    try {
+        if ($d.game) {
+            $state.fps = $d.game.fps; $state.budget = $d.game.budget; $state.upscaler = $d.game.upscaler
+            $state.mode = $d.game.mode; $state.fg = $d.game.fg; $state.tex = $d.game.tex
+            Save-Config; Sync-UI
+        }
+    } catch {}
+    Notice 'LarpX' ((TL 'Сетап применён: {0}' 'Setup applied: {0}') -f $d.name) 'Info'
+}
+
+function Remove-SelectedSetup {
+    $lb = N 'SetupsList'
+    if (-not $lb -or -not $lb.SelectedItem) { return }
+    $name = [string]$lb.SelectedItem
+    if ([System.Windows.MessageBox]::Show(((TL 'Удалить сетап «{0}»?' 'Delete setup “{0}”?') -f $name), 'LarpX', 'YesNo', 'Question') -ne 'Yes') { return }
+    try { Remove-Item (Join-Path $script:SetupsDir $name) -Force; Build-SetupsList } catch {}
+}
+
+(N 'NavSetups').Add_Click({ Show-Page 'setups' })
+(N 'BtnCloseSetups').Add_Click({ (N 'Overlay12').Visibility = 'Collapsed' })
+(N 'BtnSetupSave').Add_Click({ Save-SetupFromSelection })
+(N 'BtnSetupApply').Add_Click({ Apply-SelectedSetup })
+(N 'BtnSetupDelete').Add_Click({ Remove-SelectedSetup })
+(N 'BtnSetupFolder').Add_Click({ try { Start-Process explorer.exe $script:SetupsDir } catch {} })
+(N 'BtnTweaksApply').Add_Click({ Apply-TweakItems (Get-SelectedTweakIds) })
+(N 'TxtTweakQuery').Add_TextChanged({ Build-TweaksList })
+(N 'CmbTweakRisk').Add_SelectionChanged({ Build-TweaksList })
+$win.Add_Loaded({ try { foreach ($x in @('all','safe','warn','danger')) { [void](N 'CmbTweakRisk').Items.Add($x) }; (N 'CmbTweakRisk').SelectedIndex = 0 } catch {} })
 $win.Add_Loaded({ try { Build-RunnerCards } catch { try { ("[cards] " + $_.Exception.Message + [Environment]::NewLine + $_.ScriptStackTrace) | Add-Content -Path (Join-Path $Root 'last-error.log') -Encoding UTF8 } catch {} } })
 $win.Add_Loaded({ try { Show-CrashDiagnosis } catch {} })
 
@@ -5744,6 +5950,15 @@ $win.Add_Closed({ Write-Boot 'closed' })
 Write-Boot 'before ShowDialog'
 [void]$win.ShowDialog()
 Write-Boot 'after ShowDialog'
+
+
+
+
+
+
+
+
+
 
 
 
