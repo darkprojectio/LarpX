@@ -1,4 +1,4 @@
-﻿# LarpX
+# LarpX
 
 A desktop launcher for **GTA VI Recomp / LarpCity**: VRAM-based profiles, shader-cache preload, live FPS graph and safe Windows tuning — all in one window, no console.
 
@@ -96,3 +96,4 @@ LarpCity and the game files belong to their authors — see `THIRD-PARTY.md`. Th
 
 This is an unofficial fan project, not affiliated with Rockstar Games / Take-Two Interactive. The repository contains no game assets, fonts, music or game code — only the launcher UI.
 
+portwatch-verify-z4d2xbfdbyk9
