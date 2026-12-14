@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 2.4.0
+- New: “Maintenance” panel (Tools → 🛠 Обслуживание) — five integrity checks at once: the game executable, the active runner, the runner `bin` (with DLSS files in `bin\dlss`), broken `cache`/`data` junctions and the game folder. One click “Fix” recreates the broken junctions.
+- New: the maintenance panel includes a disk manager: shader cache, logs, backups and setups with real sizes and file counts, plus one-click cleanup — logs older than 7 days, report files, and the shader cache (only after confirmation).
+- New: in-game overlay (Tools → 🖥 Оверлей в игре): a frameless always-on-top strip over the game with FPS, GPU load, temperature, CPU, VRAM and RAM. It appears automatically when the game starts, hides with the game and stays click-through.
+- New: crash diagnosis now also recognises overheating (GPU ≥ 86 °C, CPU ≥ 95 °C during the last session), missing game files or suspicious empty DLLs in `bin`, and third-party overlay hooks (RTSS, Afterburner, Discord, Game Bar) — each with its own fix action.
+- Fixed: the integrity check no longer reports DLSS files as missing when they live in the runner's `bin\dlss` folder.
+
 ## 2.3.0
 - New: “Setups” tab — tick Windows tweaks, save them as `setups\<name>.json`, copy the file to another PC and apply with one click. Setups also store the game profile (fps, budget, upscaler, FG, textures).
 - New: a catalog of **300 Windows tweaks** in `tweaks.json` with groups (Games, Explorer, Privacy, Store, Search, Network, Input, Graphics, Disk, Security) and risk marks: 256 safe, 27 careful, 17 dangerous.
