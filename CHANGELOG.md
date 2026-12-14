@@ -1,6 +1,43 @@
 ﻿# Changelog
 
+## 2.0.0
+- New: “Port Runner Dashboard” home screen — text sidebar (Home / Runners / Logs / Settings / Tools / Statistics), six runner cards with live status, chips and an in-window log console.
+- New: “Add Port / Build” asks for a folder, adds it as a runner (or updates the game folder) and makes it active.
+- New: Discord and GitHub buttons under the links; the Discord one says the author's community is coming soon.
+- New: the session monitor also logs GPU temperature, power, core and memory clocks, fan speed, CPU temperature (when the board exposes it) and CPU clock.
+- New: while the game runs the status line shows live «GPU %, °C, CPU °C» and warns once when the GPU passes 86 °C or the CPU 95 °C.
+- New: after every session a short report is written to `logs\reports\session-*.md` (FPS average/min, VRAM peak, GPU load and temperature, CPU peak, top background process).
+- New: “Report” button builds an anonymised support zip (`logs\reports\support-*.zip`): summary, last error, game log tail, monitor CSV, hardware — user name, profile path and PC name are replaced with placeholders — then offers to open a pre-filled GitHub issue.
+- New: the last-session card now shows temperature peaks and a one-line peak summary.
+- New: if the previous run left an error, the status line points at the “Report” button.
+- Changed: `monitor.ps1` is updated automatically when an older copy is found.
+
+## 1.9.0
+- New: runners are found by their marker files, not by folder names — anywhere within 3 levels of Desktop, Downloads, Documents, the user profile, `C:\Games`/`D:\Games`, the game folder and every fixed drive (2 levels on a drive, `Windows`/`Program Files`/`Users`/caches skipped). Names with spaces and Cyrillic work; a runner may sit inside the repack as `Game\Larp`.
+- New: the game itself is found through `game-dir.txt` of every runner first, then by `game_scarlett_master.exe` in those same places, so a renamed repack or a game on another drive no longer breaks the launch.
+- New: `LarpX.ps1 -ScanOnly` prints the detected runners, their kinds, `game-dir` hints and the search timings — a one-command way to check detection on someone else's PC.
+- New: a quiet background pass goes deeper (repeated nested folders, up to 6 levels, 12 000 folders per drive) a few seconds after the window opens; new runners show up in the picker without a manual scan.
+- Fixed: switching the runner now re-reads that runner's `options.ini` / `settings.ini`, so fps, budget and upscaler no longer stay from the previous runner.
+- Fixed: stopping the game no longer triggers the “game exited” watchdog message; the watchdog is cancelled on a manual stop.
+- Fixed: the game log card updates only when the log actually changed (no scroll jump every second).
+- Fixed: an empty runner list explains what to do instead of showing a blank panel.
+- Fixed: a launcher folder is recognised by `LarpX.exe` too, not only by `LarpX.ps1`.
+- New: “Through what to launch” picker on the runtime button — a list of the runners found on the PC with their kind (Larp / CNF-Larp → `bin\launch.ps1`, VODKA → `vodka-launcher.exe`).
+- New: the launcher itself and `LarpStarter` are never offered as runners — LarpX stays a launcher, the game is always started by a real runner.
+- New: if `ui.json` still points at LarpX or at a removed folder, the launcher switches to the first real starter (Desktop / Downloads / `C:\Games` / next to the game) on start.
+- New: VODKA is started through `vodka-launcher.exe`; `launcher-config.json` is kept in sync (`paths.gameDir`, `paths.larpExe`) so VODKA no longer points at a deleted `vodka-win64` folder.
+- New: runner folders are checked before launch: a `cache` / `data` junction whose target is gone is repaired (cache re-linked to a runner that has shaders, data re-created) instead of the game dying with `os error 183`.
+- New: 18 more per-user Windows tweaks (Multimedia “Games” profile, GPU priority, FSE, Game DVR / capture off, Game Bar, background apps, search, silent installs, shell startup delay) — all HKCU, backup + rollback.
+- Fixed: the game log is read as UTF-8 and ANSI colour codes are stripped, so the log card is readable instead of `РЎРѕРІРµС‚РЅРёРє`.
+- Fixed: `options.ini` is edited in place — comments and unknown keys of the runner survive instead of being overwritten by two lines.
+- Fixed: `options.ini` / `settings.ini` / `game-dir.txt` are resolved against the selected runner, not the launcher folder.
+- Fixed: a launch that dies at once now reports the first `Error:` line from the game log instead of silently staying on “Game is running”.
+- Fixed: the “Optimize Windows and game” label is now “Optimize Windows” (no “and game”).
+- Fixed: duplicate entries in the runner list (same folder with and without a trailing slash).
+- Fixed: single instance — a second launcher window no longer opens.
+
 ## 1.8.0
+
 - New: CPU / RAM / disk / screen auto-detect, shown in the header chip and in the tuning window.
 - New: “Memory” panel (▤) — top background processes with RAM, VRAM-hungry apps pre-ticked, one click closes the selection. System processes are never listed or closed.
 - New: “Overlays” panel (◎) — finds Discord, NVIDIA App / GeForce, Xbox Game Bar, RivaTuner / Afterburner, OBS and disables them in one click.
@@ -39,3 +76,5 @@
 
 ## 1.0.0
 - First version: start LarpCity, log, status.
+
+
