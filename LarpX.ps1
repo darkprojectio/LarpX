@@ -1,35 +1,302 @@
 ﻿# LarpX launcher for LarpCity (GTA VI recomp)
 # GTA VI style UI + auto-tuned presets by VRAM.
+param([switch]$ScanOnly)
 
-Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+if (-not $ScanOnly) { Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase }
 
 $Root      = Split-Path -Parent $MyInvocation.MyCommand.Path
 $LangFile  = Join-Path $Root 'ui.json'
 
+$script:InstanceMutex = $null
+if (-not $ScanOnly) {
+    try {
+        $script:InstanceMutex = New-Object System.Threading.Mutex($false, 'LarpX_Launcher_SingleInstance')
+        if (-not $script:InstanceMutex.WaitOne(0)) { exit }
+    } catch {}
+}
+
+function Test-LauncherFolder([string]$path) {
+    if (-not $path) { return $false }
+    $full = $path.TrimEnd([char]'\', [char]'/')
+    $rootFull = ([string]$Root).TrimEnd([char]'\', [char]'/')
+    if ($rootFull -and ($full -ieq $rootFull)) { return $true }
+    if ([System.IO.File]::Exists((Join-Path $full 'LarpX.ps1'))) { return $true }
+    if ([System.IO.File]::Exists((Join-Path $full 'LarpX.exe'))) { return $true }
+    $leaf = Split-Path $full -Leaf
+    return ($leaf -ieq 'LarpStarter')
+}
+function Test-RunnerFolder([string]$path) {
+    if (-not $path) { return $false }
+    $full = $path.TrimEnd([char]'\', [char]'/')
+    if (-not $full -or -not [System.IO.Directory]::Exists($full)) { return $false }
+    if (Test-LauncherFolder $full) { return $false }
+    if ([System.IO.File]::Exists((Join-Path $full 'vodka-launcher.exe'))) { return $true }
+    if ([System.IO.File]::Exists((Join-Path $full 'vodka.exe'))) { return $true }
+    if ([System.IO.File]::Exists((Join-Path $full 'bin\launch.ps1'))) { return $true }
+    if ([System.IO.File]::Exists((Join-Path $full 'bin\larp.exe'))) { return $true }
+    return $false
+}
+$script:ScanSkipDirs = @('windows', 'programdata', '$recycle.bin', 'system volume information', 'recovery', 'perflogs', 'appdata', 'windowsapps', 'node_modules', '.git', '.cache', 'users', 'driverstore', 'winsxs', 'program files', 'program files (x86)', 'common files', 'windows.old', '$windows.~bt', 'onedrive', 'yandex.disk', 'dropbox', 'msocache', 'cache', 'data', 'logs', 'shaders', 'pipelines', 'dlss', 'fsr', 'streamline', 'webview')
+$script:RunnerCache = $null
+$script:RunnerCacheAt = [datetime]::MinValue
+
+function Get-RunnerRoots {
+    $roots = New-Object System.Collections.Generic.List[string]
+    $cur = $Root
+    for ($i = 0; $i -lt 4; $i++) {
+        if (-not $cur) { break }
+        $roots.Add($cur)
+        $cur = Split-Path $cur -Parent
+    }
+    foreach ($d in @((Join-Path $env:USERPROFILE 'Desktop'), (Join-Path $env:USERPROFILE 'Downloads'),
+                     (Join-Path $env:USERPROFILE 'Documents'), $env:USERPROFILE,
+                     'C:\Games', 'D:\Games', 'E:\Games', 'C:\Game', 'D:\Game')) {
+        if ($d -and (Test-Path -LiteralPath $d)) { $roots.Add($d) }
+    }
+    foreach ($drv in @('C:\', 'D:\', 'E:\', 'F:\', 'G:\')) {
+        if (-not (Test-Path -LiteralPath $drv)) { continue }
+        $fixed = $false
+        try {
+            $di = New-Object System.IO.DriveInfo($drv)
+            $fixed = ($di.DriveType -eq [System.IO.DriveType]::Fixed)
+        } catch { $fixed = $false }
+        if ($fixed) { $roots.Add($drv) }
+    }
+    return @($roots | Select-Object -Unique)
+}
+
+function Find-RunnerFolders {
+    if ($script:RunnerCache -and ((Get-Date) - $script:RunnerCacheAt).TotalSeconds -lt 60) { return $script:RunnerCache }
+    $res = New-Object System.Collections.Generic.List[string]
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+    $add = {
+        param([string]$p)
+        if (-not $p) { return }
+        $full = $p.TrimEnd([char]'\', [char]'/')
+        if (-not $full) { return }
+        if (-not (Test-RunnerFolder $full)) { return }
+        if ($seen.Add($full.ToLowerInvariant())) { [void]$res.Add($full) }
+    }
+    foreach ($root in @(Get-RunnerRoots)) {
+        if (-not $root -or -not (Test-Path -LiteralPath $root)) { continue }
+        $rootSw = [System.Diagnostics.Stopwatch]::StartNew()
+        & $add $root
+        $isDrive = ($root.Length -le 3)
+        $leafRoot = ''
+        try { $leafRoot = ([System.IO.Path]::GetFileName($root.TrimEnd([char]'\'))).ToLowerInvariant() } catch { $leafRoot = '' }
+        if ($isDrive) {
+            $maxDepth = 3; $budget = 2200
+        } elseif ($root -ieq $env:USERPROFILE) {
+            $maxDepth = 2; $budget = 700
+        } elseif ($leafRoot -in @('desktop', 'downloads')) {
+            $maxDepth = 4; $budget = 1200
+        } elseif ($leafRoot -in @('documents', 'games', 'game')) {
+            $maxDepth = 4; $budget = 800
+        } else {
+            $maxDepth = 3; $budget = 600
+        }
+        $queue = New-Object System.Collections.Generic.Queue[object]
+        $queue.Enqueue(@($root.TrimEnd([char]'\'), 0))
+        $visited = 0
+        while ($queue.Count -gt 0 -and $visited -lt $budget) {
+            $item = $queue.Dequeue()
+            $dir = [string]$item[0]
+            $lvl = [int]$item[1]
+            if ($lvl -ge $maxDepth) { continue }
+            $kids = @()
+            try { $kids = [System.IO.Directory]::GetDirectories($dir) } catch { continue }
+            foreach ($k in $kids) {
+                $visited++
+                if ($visited -gt $budget) { break }
+                $leaf = [System.IO.Path]::GetFileName($k)
+                if (-not $leaf) { continue }
+                if ($script:ScanSkipDirs -contains $leaf.ToLowerInvariant()) { continue }
+                if ($seen.Contains($k.ToLowerInvariant())) { continue }
+                if (Test-RunnerFolder $k) {
+                    [void]$seen.Add($k.ToLowerInvariant())
+                    [void]$res.Add($k)
+                    continue
+                }
+                $queue.Enqueue(@($k, $lvl + 1))
+            }
+        }
+        $rootSw.Stop()
+        if (-not $script:RunnerTimings) { $script:RunnerTimings = @{} }
+        $script:RunnerTimings[$root] = $rootSw.ElapsedMilliseconds
+    }
+    $script:RunnerCache = @($res)
+    $script:RunnerCacheAt = Get-Date
+    return $script:RunnerCache
+}
+
+# ---- 1.8: game folder auto-detect --------------------------------------
+function Find-GameDir {
+    $hints = New-Object System.Collections.Generic.List[string]
+    $addHint = {
+        param([string]$p)
+        if (-not $p) { return }
+        $full = $p.TrimEnd([char]'\', [char]'/')
+        if (-not $full) { return }
+        if (-not $hints.Contains($full)) { [void]$hints.Add($full) }
+    }
+    & $addHint $Root
+    $p1 = Split-Path $Root -Parent
+    & $addHint $p1
+    if ($p1) {
+        & $addHint (Split-Path $p1 -Parent)
+        & $addHint (Join-Path $p1 'Game')
+    }
+    foreach ($r in @(Find-RunnerFolders)) {
+        & $addHint $r
+        & $addHint (Join-Path $r 'Game')
+        $rp = Split-Path $r -Parent
+        if ($rp) {
+            & $addHint $rp
+            & $addHint (Join-Path $rp 'Game')
+        }
+        try {
+            $gd = Join-Path $r 'game-dir.txt'
+            if (Test-Path -LiteralPath $gd) { & $addHint ((Get-Content -LiteralPath $gd -TotalCount 1).Trim()) }
+        } catch {}
+    }
+    foreach ($fr in @($script:FoundRuntimes)) {
+        if (-not $fr) { continue }
+        & $addHint $fr
+        try {
+            $gd = Join-Path $fr 'game-dir.txt'
+            if (Test-Path -LiteralPath $gd) { & $addHint ((Get-Content -LiteralPath $gd -TotalCount 1).Trim()) }
+        } catch {}
+    }
+    foreach ($d in @((Join-Path $env:USERPROFILE 'Desktop'), (Join-Path $env:USERPROFILE 'Downloads'),
+                     'C:\Games', 'D:\Games', 'E:\Games')) {
+        if ($d -and (Test-Path -LiteralPath $d)) { & $addHint $d }
+    }
+    foreach ($drv in @('C:\', 'D:\', 'E:\', 'F:\', 'G:\')) {
+        if (Test-Path -LiteralPath $drv) { & $addHint $drv }
+    }
+
+    foreach ($h in $hints) {
+        try { if (Test-Path -LiteralPath (Join-Path $h 'game_scarlett_master.exe')) { return $h } } catch {}
+    }
+
+    $budget = 6000
+    foreach ($root in $hints) {
+        if (-not $root -or -not (Test-Path -LiteralPath $root)) { continue }
+        $queue = New-Object System.Collections.Generic.Queue[object]
+        $queue.Enqueue(@($root.TrimEnd([char]'\'), 0))
+        $visited = 0
+        while ($queue.Count -gt 0 -and $visited -lt $budget) {
+            $item = $queue.Dequeue()
+            $dir = [string]$item[0]
+            $lvl = [int]$item[1]
+            try { if (Test-Path -LiteralPath (Join-Path $dir 'game_scarlett_master.exe')) { return $dir } } catch {}
+            if ($lvl -ge 4) { continue }
+            $kids = @()
+            try { $kids = [System.IO.Directory]::GetDirectories($dir) } catch { continue }
+            foreach ($k in $kids) {
+                $visited++
+                if ($visited -gt $budget) { break }
+                $leaf = [System.IO.Path]::GetFileName($k)
+                if (-not $leaf) { continue }
+                if ($script:ScanSkipDirs -contains $leaf.ToLowerInvariant()) { continue }
+                $queue.Enqueue(@($k, $lvl + 1))
+            }
+        }
+    }
+    return $null
+}
+
+if ($ScanOnly) {
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $found = @(Find-RunnerFolders)
+    $sw.Stop()
+    "version   = 2.0.0"
+    "launcher  = $Root"
+    "runners   = $($found.Count)"
+    "scan-ms   = $($sw.ElapsedMilliseconds)"
+    foreach ($f in $found) {
+        $gd = ''
+        try {
+            $gf = Join-Path $f 'game-dir.txt'
+            if (Test-Path -LiteralPath $gf) { $gd = (Get-Content -LiteralPath $gf -TotalCount 1).Trim() }
+        } catch {}
+        $kind = 'larp'
+        if (Test-Path -LiteralPath (Join-Path $f 'vodka.exe')) { $kind = 'vodka' }
+        elseif (-not (Test-Path -LiteralPath (Join-Path $f 'bin\launch.ps1'))) { $kind = 'direct' }
+        $line = "  [{0}] {1}" -f $kind, $f
+        if ($gd) { $line += "  game-dir=$gd" }
+        $line
+    }
+    if ($script:RunnerTimings) {
+        "-- timings --"
+        $script:RunnerTimings.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { "  {0,5} ms  {1}" -f $_.Value, $_.Key }
+    }
+    $sw2 = [System.Diagnostics.Stopwatch]::StartNew()
+    $game = Find-GameDir
+    $sw2.Stop()
+    "game      = $game"
+    "game-ms   = $($sw2.ElapsedMilliseconds)"
+    exit
+}
+
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '1.8.1'
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.0.0'; $script:DiscordUrl = ''
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
         $cfg = Get-Content $LangFile -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($cfg.lang) { $script:Lang = $cfg.lang }
         if ($cfg.theme) { $script:Theme = $cfg.theme }
+        if ($cfg.discord) { $script:DiscordUrl = [string]$cfg.discord }
         if ($null -ne $cfg.sound) { $script:SoundOn = [bool]$cfg.sound }
         if ($null -ne $cfg.video) { $script:VideoOn = [bool]$cfg.video }
         if ($null -ne $cfg.notify) { $script:NotifyOn = [bool]$cfg.notify }
         if ($null -ne $cfg.owner) { $script:OwnerMode = [bool]$cfg.owner }
-        if ($cfg.runtime -and (Test-Path (Join-Path $cfg.runtime 'bin\larp.exe'))) { $script:RT = [string]$cfg.runtime }
+        if ($cfg.runtime) {
+            $rtCand = [string]$cfg.runtime
+            if (Test-RunnerFolder $rtCand) { $script:RT = $rtCand }
+        }
     } catch {}
 }
 $RT        = $script:RT
+if (-not (Test-RunnerFolder $RT)) {
+    $found = @(Find-RunnerFolders)
+    $starter = @($found | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'bin\launch.ps1') })
+    $named = @($starter | Where-Object { (Split-Path $_ -Leaf) -ieq 'Larp' })
+    if ($named.Count -gt 0) { $script:RT = [string]$named[0] }
+    elseif ($starter.Count -gt 0) { $script:RT = [string]$starter[0] }
+    elseif ($found.Count -gt 0) { $script:RT = [string]$found[0] }
+    $RT = $script:RT
+}
+
+function Read-LogTail([string]$path, [int]$n = 24) {
+    if (-not $path -or -not (Test-Path -LiteralPath $path)) { return @() }
+    try {
+        $res = @(Get-Content -LiteralPath $path -Tail $n -Encoding UTF8 -ErrorAction Stop)
+        $esc = [char]27
+        return @($res | ForEach-Object { [regex]::Replace($_, "$esc\[[0-9;]*m", '') })
+    } catch { return @() }
+}
+
+function Get-VodkaLog([string]$path) {
+    try {
+        $f = Get-ChildItem -LiteralPath $path -Filter 'RTXMFG-vodka-*.log' -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($f) { return $f.FullName }
+    } catch {}
+    return ''
+}
 $BinDir    = Join-Path $RT 'bin'
-$LarpExe   = Join-Path $BinDir 'larp.exe'
-$OptIni    = Join-Path $Root 'options.ini'
+$script:IsVodka = Test-Path (Join-Path $RT 'vodka.exe')
+$LarpExe   = if ($script:IsVodka) { Join-Path $RT 'vodka.exe' } else { Join-Path $BinDir 'larp.exe' }
+$OptIni    = Join-Path $RT 'options.ini'
+if (-not (Test-Path -LiteralPath $OptIni)) { $OptIni = Join-Path $Root 'options.ini' }
 $LogDir    = Join-Path $Root 'logs'
-$PlayLog   = Join-Path $LogDir 'play.log'
-$ErrLog    = Join-Path $LogDir 'play.err.log'
+$PlayLog   = if ($script:IsVodka) { Get-VodkaLog $RT } else { Join-Path $RT 'logs\play.log' }
+$ErrLog    = $PlayLog + '.err'
 $DataRoot  = Join-Path $RT 'data'
+
 
 $script:SelfPath = $PSCommandPath
 if (-not $script:SelfPath) { $script:SelfPath = $MyInvocation.MyCommand.Path }
@@ -44,8 +311,9 @@ $GameDirFile = Join-Path $Root 'game-dir.txt'
 if (Test-Path $GameDirFile) { $GameDir = (Get-Content $GameDirFile -TotalCount 1).Trim() }
 
 $ProfileDir = $null
+if (-not (Test-Path $DataRoot)) { try { New-Item -ItemType Directory -Force $DataRoot | Out-Null } catch {} }
 if (Test-Path $DataRoot) {
-    $ProfileDir = (Get-ChildItem $DataRoot -Directory | Sort-Object Name | Select-Object -First 1).FullName
+    try { $ProfileDir = (Get-ChildItem $DataRoot -Directory -ErrorAction Stop | Sort-Object Name | Select-Object -First 1).FullName } catch {}
 }
 $SettingsIni = if ($ProfileDir) { Join-Path $ProfileDir 'settings.ini' } else { $null }
 
@@ -55,7 +323,7 @@ function Save-UiSettings {
     $wx = $null; $wy = $null
     try { if ($script:Win) { $wx = [int]$script:Win.Left; $wy = [int]$script:Win.Top } } catch {}
     @{ lang = $script:Lang; theme = $script:Theme; sound = $script:SoundOn; video = $script:VideoOn
-       notify = $script:NotifyOn; owner = $script:OwnerMode
+       notify = $script:NotifyOn; owner = $script:OwnerMode; discord = $script:DiscordUrl
        runtime = $script:RT; winX = $wx; winY = $wy } |
         ConvertTo-Json | Set-Content -Path $LangFile -Encoding UTF8
 }
@@ -162,7 +430,7 @@ $xamlEn = [ordered]@{
     'Настройки под твоё железо' = 'Settings for your hardware'
     'Определю видеопамять и выставлю профиль: консоль, fps, бюджет, апскейлер, FG и текстуры.' = 'Detects your VRAM and sets the profile: console, fps, budget, upscaler, FG and textures.'
     '⚡ ПОДОБРАТЬ НАСТРОЙКИ' = '⚡ PICK SETTINGS'
-    '⚙ Оптимизировать Windows и игру' = '⚙ Optimize Windows + game'
+    '⚙ Оптимизировать Windows' = '⚙ Optimize Windows'
     'АПСКЕЙЛЕР' = 'UPSCALER'
     'Режим' = 'Mode'
     'КАДРЫ И ОТКЛИК' = 'FRAMES / LATENCY'
@@ -357,19 +625,21 @@ $xaml = @'
     <Style x:Key="Ghost" TargetType="Button">
       <Setter Property="Foreground" Value="#E7DCF6"/>
       <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Background" Value="#14FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#26FFFFFF"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="Bd" CornerRadius="11" Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" Padding="12,9">
+            <Border x:Name="Bd" CornerRadius="11" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="12,9">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#26FFFFFF"/>
+                <Setter TargetName="Bd" Property="Opacity" Value="0.9"/>
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#0DFFFFFF"/>
+                <Setter TargetName="Bd" Property="Opacity" Value="0.75"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -389,7 +659,7 @@ $xaml = @'
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Bd" Property="Background" Value="#26FFFFFF"/>
+                <Setter TargetName="Bd" Property="Opacity" Value="0.9"/>
                 <Setter Property="Foreground" Value="#FFFFFF"/>
               </Trigger>
             </ControlTemplate.Triggers>
@@ -488,12 +758,7 @@ $xaml = @'
       <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.6" Color="#000000"/>
     </Border.Effect>
     <Border.Background>
-      <RadialGradientBrush Center="0.85,0.05" GradientOrigin="0.85,0.05" RadiusX="0.95" RadiusY="0.95">
-        <GradientStop Color="#5C2A0C" Offset="0"/>
-        <GradientStop Color="#2A0F26" Offset="0.35"/>
-        <GradientStop Color="#120A1C" Offset="0.7"/>
-        <GradientStop Color="#080511" Offset="1"/>
-      </RadialGradientBrush>
+      <SolidColorBrush Color="#FF07080B"/>
     </Border.Background>
 
     <Grid>
@@ -504,18 +769,18 @@ $xaml = @'
           <RectangleGeometry Rect="0,0,1200,880" RadiusX="22" RadiusY="22"/>
         </Grid.Clip>
         <MediaElement x:Name="BgVideo" Stretch="UniformToFill" IsMuted="True" Volume="0"
-                      LoadedBehavior="Manual" UnloadedBehavior="Manual" Opacity="0.38"/>
+                      LoadedBehavior="Manual" UnloadedBehavior="Manual" Opacity="0.75"/>
         <Border>
           <Border.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-              <GradientStop Color="#CC080511" Offset="0"/>
-              <GradientStop Color="#A60A0712" Offset="0.42"/>
-              <GradientStop Color="#F20A0712" Offset="1"/>
+              <GradientStop Color="#8C07080B" Offset="0"/>
+              <GradientStop Color="#6607080B" Offset="0.42"/>
+              <GradientStop Color="#CC07080B" Offset="1"/>
             </LinearGradientBrush>
           </Border.Background>
         </Border>
       </Grid>
-      <Grid IsHitTestVisible="False" ClipToBounds="True">
+      <Grid IsHitTestVisible="False" ClipToBounds="True" Visibility="Collapsed">
         <Ellipse Width="520" Height="520" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-190,-140,0">
           <Ellipse.Fill>
             <RadialGradientBrush>
@@ -539,7 +804,7 @@ $xaml = @'
 
       <Grid>
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="86"/>
+          <ColumnDefinition Width="208"/>
           <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
@@ -547,43 +812,47 @@ $xaml = @'
           <RowDefinition Height="34"/>
         </Grid.RowDefinitions>
 
-        <!-- rail -->
-        <Border Grid.Column="0" Grid.RowSpan="2" BorderBrush="#1CFFFFFF" BorderThickness="0,0,1,0" Background="#3D08050F">
-          <StackPanel Margin="0,22,0,16" HorizontalAlignment="Center">
-            <Border Width="48" Height="48" CornerRadius="16" Background="#120A1E" BorderBrush="#33FF5C86" BorderThickness="1">
-              <Grid>
-                <Viewbox Margin="8">
-                  <Canvas Width="800" Height="900">
-                    <Path Data="M240 210 H350 L400 260 V540 H600 V660 L560 700 H240 Z" Fill="Transparent" Stroke="#FF5C86"
-                          StrokeThickness="16" StrokeLineJoin="Miter" Opacity="0.4" RenderTransformOrigin="0.5,0.5">
-                      <Path.RenderTransform><SkewTransform AngleX="-9"/></Path.RenderTransform>
-                    </Path>
-                    <Path Data="M240 210 H350 L400 260 V540 H600 V660 L560 700 H240 Z" Stroke="#FFF3DA"
-                          StrokeThickness="7" StrokeLineJoin="Miter" StrokeStartLineCap="Square" StrokeEndLineCap="Square" RenderTransformOrigin="0.5,0.5">
-                      <Path.Fill>
-                        <LinearGradientBrush StartPoint="0.05,0" EndPoint="0.85,1">
-                          <GradientStop Color="#FF4D9D" Offset="0"/>
-                          <GradientStop Color="#FF6A3D" Offset="0.34"/>
-                          <GradientStop Color="#FF9A2E" Offset="0.68"/>
-                          <GradientStop Color="#FFD94A" Offset="1"/>
-                        </LinearGradientBrush>
-                      </Path.Fill>
-                      <Path.RenderTransform><SkewTransform AngleX="-9"/></Path.RenderTransform>
-                    </Path>
-                  </Canvas>
-                </Viewbox>
-              </Grid>
-            </Border>
-            <TextBlock Text="LARPX" FontSize="8.5" Foreground="#8E79A8" HorizontalAlignment="Center" Margin="0,8,0,26"/>
-            <Button x:Name="RailPlay" Style="{StaticResource RailBtn}" Content="&#9654;" ToolTip="Запустить игру"/>
-            <Button x:Name="RailGfx"  Style="{StaticResource RailBtn}" Content="&#9889;" ToolTip="Оптимальные настройки"/>
-            <Button x:Name="RailShaders" Style="{StaticResource RailBtn}" Content="&#9672;" ToolTip="Шейдеры: кэш и предзагрузка"/>
-            <Button x:Name="RailProc" Style="{StaticResource RailBtn}" Content="&#9636;" ToolTip="Процессы и память"/>
-            <Button x:Name="RailOv" Style="{StaticResource RailBtn}" Content="&#9678;" ToolTip="Оверлеи и фон"/>
-            <Button x:Name="RailAdv" Style="{StaticResource RailBtn}" Content="&#10022;" ToolTip="Советник: разрешение, советы, прогноз FPS"/>
-            <Button x:Name="RailStats" Style="{StaticResource RailBtn}" Content="&#128202;" ToolTip="Статистика (только для автора)" Visibility="Collapsed"/>
-            <Button x:Name="RailFolder" Style="{StaticResource RailBtn}" Content="&#128193;" ToolTip="Папка LarpX"/>
-          </StackPanel>
+        <!-- sidebar -->
+        <Border Grid.Column="0" Grid.RowSpan="2" BorderBrush="#1CFFFFFF" BorderThickness="0,0,1,0" Background="#FF16181D">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel Margin="18,20,18,0">
+              <Border Width="46" Height="46" CornerRadius="23" BorderBrush="#FFE23A2E" BorderThickness="2" HorizontalAlignment="Left" Margin="0,0,0,10">
+                <Border.Clip>
+                  <EllipseGeometry Center="23,23" RadiusX="23" RadiusY="23"/>
+                </Border.Clip>
+                <Image x:Name="ImgAvatar" Stretch="UniformToFill"/>
+              </Border>
+              <TextBlock Text="larpx" FontFamily="Bahnschrift" FontSize="30" FontWeight="Bold" Foreground="#FF4D6A"/>
+              <TextBlock Text="GTA VI LAUNCHER" FontSize="9" Foreground="#8E79A8" Margin="2,0,0,24"/>
+              <Button x:Name="NavHome" Content="Home" Background="#FF20242B" BorderBrush="#E23A2E" BorderThickness="3,0,0,0" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
+              <Button x:Name="NavRunners" Content="Runners" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
+              <Button x:Name="NavLogs" Content="Logs" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
+              <Button x:Name="NavSettings" Content="Settings" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
+              <Button x:Name="NavTools" Content="Tools" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
+              <Button x:Name="NavStats" Content="Statistics" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Margin="18,0,18,16">
+              <Button x:Name="NavUpdate" Content="Check for update" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left"/>
+              <TextBlock x:Name="TxtSideVer" Text="Version 2.0.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
+              <TextBlock x:Name="TxtSideStatus" Text="Status: Up to date" FontSize="9.5" Foreground="#39F0C8" Margin="2,4,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Row="1" Visibility="Collapsed">
+              <Button x:Name="RailPlay" Style="{StaticResource RailBtn}" Content="&#9654;"/>
+              <Button x:Name="RailGfx"  Style="{StaticResource RailBtn}" Content="&#9889;"/>
+              <Button x:Name="RailShaders" Style="{StaticResource RailBtn}" Content="&#9672;"/>
+              <Button x:Name="RailProc" Style="{StaticResource RailBtn}" Content="&#9636;"/>
+              <Button x:Name="RailOv" Style="{StaticResource RailBtn}" Content="&#9678;"/>
+              <Button x:Name="RailAdv" Style="{StaticResource RailBtn}" Content="&#10022;"/>
+              <Button x:Name="RailPresets" Style="{StaticResource RailBtn}" Content="&#9733;"/>
+              <Button x:Name="RailStats" Style="{StaticResource RailBtn}" Content="&#128202;" Visibility="Collapsed"/>
+              <Button x:Name="RailFolder" Style="{StaticResource RailBtn}" Content="&#128193;"/>
+            </StackPanel>
+          </Grid>
         </Border>
 
         <!-- main -->
@@ -596,12 +865,8 @@ $xaml = @'
           <Grid Grid.Row="0" x:Name="HeaderBar" Background="Transparent">
             <StackPanel VerticalAlignment="Center" Margin="24,0,0,0">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="LARPX" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Foreground="#FFF6FB"/>
-                <Border Background="#26FF2E6A" CornerRadius="6" Padding="7,2" Margin="12,4,0,0" VerticalAlignment="Center">
+                <Border Background="#26FF2E6A" CornerRadius="6" Padding="7,2" Margin="0,4,0,0" VerticalAlignment="Center">
                   <TextBlock Text="GTA VI" FontSize="9.5" FontWeight="Bold" Foreground="#FF7FA6"/>
-                </Border>
-                <Border Background="#1AFFFFFF" CornerRadius="6" Padding="7,2" Margin="6,4,0,0" VerticalAlignment="Center">
-                  <TextBlock Text="v1.8.1" FontSize="9.5" FontWeight="Bold" Foreground="#B9A6D2"/>
                 </Border>
               </StackPanel>
               <TextBlock Text="GRAND THEFT AUTO VI · LARPCITY v1.3.0 · VICE CITY MODE"
@@ -609,16 +874,16 @@ $xaml = @'
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0">
-              <Border x:Name="GpuChip" Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,6" Margin="0,0,12,0">
+              <Border x:Name="GpuChip" MaxWidth="330" Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,6" Margin="0,0,12,0">
                 <StackPanel Orientation="Horizontal">
                   <Ellipse Width="7" Height="7" Fill="#39F0C8" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                  <TextBlock x:Name="TxtGpuChip" Text="определяю видеокарту…" FontSize="10.5" Foreground="#D9CBEA" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="TxtGpuChip" Text="определяю видеокарту…" FontSize="10.5" Foreground="#D9CBEA" VerticalAlignment="Center" MaxWidth="290" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
               </Border>
               <Button x:Name="BtnBell" Content="&#128276;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Уведомления вкл/выкл"/>
-              <Button x:Name="BtnVideo" Content="&#9638;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Видеофон / Video background"/>
-              <Button x:Name="BtnTheme" Content="&#9680;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Тема / Theme"/>
-              <Button x:Name="BtnSound" Content="&#9834;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Звуки / Sound"/>
+              <Button x:Name="BtnVideo" Visibility="Collapsed" Content="&#9638;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Видеофон / Video background"/>
+              <Button x:Name="BtnTheme" Visibility="Collapsed" Content="&#9680;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Тема / Theme"/>
+              <Button x:Name="BtnSound" Visibility="Collapsed" Content="&#9834;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Звуки / Sound"/>
               <Button x:Name="BtnLang" Content="EN" Width="44" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,12,0" ToolTip="Language / Язык"/>
               <Button x:Name="BtnQuit" Content="&#9211;" Width="34" Height="28" Style="{StaticResource WinBtn}" Margin="0,0,6,0" ToolTip="Полностью закрыть и выгрузить процессы"/>
               <Button x:Name="BtnMin" Content="&#8212;" Width="36" Height="28" Style="{StaticResource WinBtn}"/>
@@ -626,7 +891,71 @@ $xaml = @'
             </StackPanel>
           </Grid>
 
-          <Grid Grid.Row="1" Margin="24,0,24,6">
+        <Grid Grid.Row="1" Margin="24,0,24,6">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <Grid Margin="0,0,0,10">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="PORT RUNNER DASHBOARD" FontFamily="Bahnschrift" FontSize="19" FontWeight="Bold"/>
+                <Border Background="#14FFFFFF" CornerRadius="10" Padding="10,4" Margin="14,2,0,0" VerticalAlignment="Center">
+                  <TextBlock x:Name="TxtActiveCount" Text="Active Runners: —" FontSize="10" Foreground="#B9A6D2"/>
+                </Border>                <Border Background="#14FFFFFF" CornerRadius="10" Padding="10,4" Margin="8,2,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="Optimal Driver: Installed" FontSize="10" Foreground="#B9A6D2"/>
+                </Border>
+                <Border Background="#14FFFFFF" CornerRadius="10" Padding="10,4" Margin="8,2,0,0" VerticalAlignment="Center">
+                  <TextBlock Text="Emulator Version: v24.12.1" FontSize="10" Foreground="#B9A6D2"/>
+                </Border>
+              </StackPanel>
+              <Button x:Name="BtnDashUpdate" Content="Check for update" Visibility="Collapsed" HorizontalAlignment="Right" Width="210" Style="{StaticResource Ghost}"/>
+            </Grid>
+            <WrapPanel x:Name="CardsPanel"/>
+            <Grid Margin="0,4,0,0">
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="BtnDashAdd" Content="Add Port / Build" Width="190" Background="#2563EB" Foreground="#FFFFFF" BorderBrush="#2563EB" Style="{StaticResource Ghost}" Margin="0,0,8,0" ToolTip="Добавить порт: выбрать папку с раннером или игрой"/>
+                <Button x:Name="BtnDashRunners" Content="Runner Settings" Width="170" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
+                <Button x:Name="BtnDashLaunch" Content="Launch GTA VI (with DLSS)" Width="250" Background="#E23A2E" Foreground="#FFFFFF" BorderBrush="#E23A2E" Style="{StaticResource Ghost}"/>
+                <Button x:Name="BtnDashLaunch2" Content="Launch Game" Width="160" Background="#C7362C" Foreground="#FFFFFF" BorderBrush="#C7362C" Style="{StaticResource Ghost}" Margin="8,0,0,0"/>
+              </StackPanel>
+              <Border HorizontalAlignment="Right" Background="#1E3B2A" BorderBrush="#2E6B47" BorderThickness="1" CornerRadius="12" Padding="12,6" VerticalAlignment="Center">
+                <TextBlock x:Name="TxtDashState" Text="Up to date" FontSize="10" Foreground="#8FF3DE"/>
+              </Border>
+            </Grid>
+            <Border Background="#0E1117" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,10,0,0" Height="232">
+              <StackPanel>
+                <Grid>
+                  <TextBlock Text="Runner Status &amp; Logs" FontSize="12" FontWeight="Bold" Foreground="#E7DCF6" VerticalAlignment="Center"/>
+                  <Button x:Name="BtnDashReport" Content="Report" Width="120" HorizontalAlignment="Right" Style="{StaticResource Ghost}" Padding="8,4"/>
+                </Grid>
+                <TextBox x:Name="TxtConsole" IsReadOnly="True" Margin="0,8,0,0" Height="180" FontFamily="Consolas" FontSize="10" Background="#0A0712" Foreground="#9AE6C9" BorderThickness="0" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+              </StackPanel>
+            </Border>
+            <Border Background="#0E1117" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,10,0,0">
+              <StackPanel>
+                <TextBlock Text="Ссылки и настройки автора" FontSize="12" FontWeight="Bold" Foreground="#E7DCF6"/>
+                <WrapPanel Margin="0,10,0,0">
+                  <Button x:Name="BtnDlVodka" Content="Скачать VODKA" Width="190" Background="#FF2563EB" Foreground="#FFFFFF" BorderBrush="#FF2563EB" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
+                  <Button x:Name="BtnDlLarp" Content="Скачать larpcity" Width="190" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
+                  <Button x:Name="BtnMarshall" Content="Настройки Marshall" Width="210" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
+                  <Button x:Name="BtnDiscord" Width="150" Height="40" Background="#FF5865F2" BorderBrush="#FF5865F2" Style="{StaticResource Ghost}" Margin="0,0,8,8">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <Image x:Name="ImgDiscord" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
+                      <TextBlock Text="Discord" Foreground="#FFFFFF" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button x:Name="BtnGithub" Width="150" Height="40" Background="#FF1F232A" BorderBrush="#FF3A4048" Style="{StaticResource Ghost}" Margin="0,0,8,8">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <Image x:Name="ImgGithub" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
+                      <TextBlock Text="GitHub" Foreground="#FFFFFF" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <Grid Grid.Row="1" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="1.04*"/>
               <ColumnDefinition Width="16"/>
@@ -783,7 +1112,7 @@ $xaml = @'
                     </Button.Template>
                     <TextBlock Text="⚡ ПОДОБРАТЬ НАСТРОЙКИ" Foreground="#FFE9F0" FontFamily="Bahnschrift" FontWeight="Bold" FontSize="12.5"/>
                   </Button>
-                  <Button x:Name="BtnAutoTune" Content="⚙ Оптимизировать Windows и игру" Style="{StaticResource Ghost}" Margin="0,8,0,0" Height="36"/>
+                  <Button x:Name="BtnAutoTune" Content="⚙ Оптимизировать Windows" Style="{StaticResource Ghost}" Margin="0,8,0,0" Height="36"/>
                 </StackPanel>
               </Border>
 
@@ -852,7 +1181,11 @@ $xaml = @'
                       <RowDefinition Height="Auto"/>
                       <RowDefinition Height="8"/>
                       <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="8"/>
+                      <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
+                    <Button x:Name="BtnScan" Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="3" Content="🔍 Найти раннеры на ПК"
+                            Style="{StaticResource Ghost}" Margin="0,8,0,0" ToolTip="Просканировать диск и найти larp.exe / vodka.exe"/>
                     <Button x:Name="BtnNv" Grid.Row="0" Grid.Column="0" Content="nv-profile" Style="{StaticResource Ghost}" ToolTip="Поднять shader heap драйвера (нужен админ)"/>
                     <Button x:Name="BtnBackup" Grid.Row="0" Grid.Column="2" Content="Бэкап сейвов" Style="{StaticResource Ghost}"/>
                     <Button x:Name="BtnCrash" Grid.Row="2" Grid.Column="0" Content="Краш-лог" Style="{StaticResource Ghost}"/>
@@ -868,6 +1201,7 @@ $xaml = @'
             </ScrollViewer>
           </Grid>
         </Grid>
+          </Grid>
 
         <!-- footer -->
         <Border Grid.Column="1" Grid.Row="1" BorderBrush="#1CFFFFFF" BorderThickness="0,1,0,0">
@@ -994,10 +1328,22 @@ $xaml = @'
                   <TextBlock Text="Defender: добавить папку игры в исключения (нужен админ)" VerticalAlignment="Center"/>
                 </StackPanel>
               </CheckBox>
-              <CheckBox x:Name="ChkNv" Style="{StaticResource Check}">
+              <CheckBox x:Name="ChkNv" Style="{StaticResource Check}" Margin="0,0,0,8">
                 <StackPanel Orientation="Horizontal">
                   <Ellipse Width="8" Height="8" Fill="#FFB03B" VerticalAlignment="Center" Margin="0,0,6,0"/>
                   <TextBlock Text="NVIDIA: поднять shader heap через nv-profile --mb 2048 (нужен админ)" VerticalAlignment="Center"/>
+                </StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="ChkVisualFx" Style="{StaticResource Check}">
+                <StackPanel Orientation="Horizontal">
+                  <Ellipse Width="8" Height="8" Fill="#39F0C8" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                  <TextBlock Text="Windows: убрать анимации, прозрачность и тени (только твой профиль)" VerticalAlignment="Center"/>
+                </StackPanel>
+              </CheckBox>
+              <CheckBox x:Name="ChkWinPerf" Style="{StaticResource Check}" Margin="0,8,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <Ellipse Width="8" Height="8" Fill="#39F0C8" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                  <TextBlock Text="Windows: игровой профиль Multimedia, приоритет GPU, FSE, фон и захват (18 твиков)" VerticalAlignment="Center"/>
                 </StackPanel>
               </CheckBox>
             </StackPanel>
@@ -1075,13 +1421,13 @@ $xaml = @'
             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
               <Button x:Name="BtnWarm" Content="♨ Прогреть шейдеры" Style="{StaticResource Ghost}" Width="168" Margin="0,0,8,0"
                       ToolTip="Один прогон с LARP_PRELOAD=1: компилирует пайплайны и выходит"/>
-              <Button x:Name="BtnZipLogs" Content="zip-logs" Style="{StaticResource Ghost}" Width="96" Margin="0,0,8,0"
-                      ToolTip="Собрать логи в архив для багрепорта"/>
+              <Button x:Name="BtnZipLogs" Content="Отчёт" Style="{StaticResource Ghost}" Width="96" Margin="0,0,8,0"
+                      ToolTip="Собрать обезличенный отчёт (логи, железо, сессия) и открыть issue на GitHub"/>
               <Button x:Name="BtnConfigCheck" Content="config" Style="{StaticResource Ghost}" Width="96"
                       ToolTip="Показать пути кэша, данных и игры"/>
               <Button x:Name="BtnCopyCmd" Content="copy cmd" Style="{StaticResource Ghost}" Width="96" Margin="8,0,0,0" ToolTip="Скопировать команду запуска в буфер"/>
               <Button x:Name="BtnRuntime" Content="Рантайм" Style="{StaticResource Ghost}" Width="164" Margin="8,0,0,0"
-                      ToolTip="Папка с bin\larp.exe, чьи кэш, данные и настройки использовать"/>
+                      ToolTip="Через что запускать игру: список реальных раннеров (Larp, CNF-Larp, VODKA)"/>
             </StackPanel>
 
             <Border Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,12,0,0">
@@ -1201,12 +1547,15 @@ $xaml = @'
               <Button x:Name="BtnCloseStats" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
             </Grid>
             <TextBlock x:Name="TxtStatsNote" TextWrapping="Wrap" FontSize="9.5" Foreground="#7E6A99" Margin="0,8,0,0"
-                       Text="Здесь только счётчики скачиваний релизов с GitHub. Персональные данные не собираются и никуда не отправляются."/>
+                       Text="Счётчики GitHub и локальная статистика: сессии, время, средний и лучший fps, ошибки в логе, кэш. Персональные данные никуда не отправляются."/>
             <TextBox x:Name="TxtStats" Height="250" Margin="0,12,0,0" IsReadOnly="True" BorderThickness="0" Background="#14FFFFFF"
                      Foreground="#E7DCF6" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
             <TextBlock x:Name="TxtStatsWhen" Text="" FontSize="9.5" Foreground="#8FF3DE" Margin="0,8,0,0" TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-              <Button x:Name="BtnStatsRefresh" Content="Обновить" Style="{StaticResource Ghost}" Width="130" Margin="0,0,10,0"/>
+              <Button x:Name="BtnStatsLogs" Content="Открыть логи" Style="{StaticResource Ghost}" Width="150" Margin="0,0,8,0"/>
+              <Button x:Name="BtnStatsCsv" Content="CSV сессий" Style="{StaticResource Ghost}" Width="150" Margin="0,0,8,0"/>
+              <Button x:Name="BtnStatsCopy" Content="Копировать" Style="{StaticResource Ghost}" Width="140" Margin="0,0,8,0"/>
+              <Button x:Name="BtnStatsRefresh" Content="Обновить" Style="{StaticResource Ghost}" Width="130"/>
             </StackPanel>
           </StackPanel>
         </Border>
@@ -1250,6 +1599,143 @@ $xaml = @'
           </StackPanel>
         </Border>
       </Grid>
+      <Grid x:Name="Overlay8" Background="#E6080410" Visibility="Collapsed">
+        <Border Width="780" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="26,22" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
+          </Border.Effect>
+          <StackPanel>
+            <Grid>
+              <StackPanel>
+                <TextBlock Text="ГОТОВЫЕ НАСТРОЙКИ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                <TextBlock Text="Конфиги от автора" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+              </StackPanel>
+              <Button x:Name="BtnClosePresets" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
+            </Grid>
+            <Border Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,10" Margin="0,12,0,0">
+              <Grid>
+                <StackPanel>
+                  <TextBlock Text="АВТОР" Style="{StaticResource Cap}"/>
+                  <TextBlock Text="Marshall Majestic" FontFamily="Bahnschrift" FontSize="15" FontWeight="Bold" Margin="0,3,0,0"/>
+                </StackPanel>
+                <Button x:Name="BtnTg" Content="t.me/marshall_majestic" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Ghost}" ToolTip="Открыть Telegram-канал автора"/>
+              </Grid>
+            </Border>
+            <TextBlock x:Name="TxtPresetReco" Text="Рекомендуется: NVIDIA RTX 5060 · Ryzen 7 · 16 ГБ ОЗУ" FontSize="10" Foreground="#8FF3DE" Margin="0,10,0,0" TextWrapping="Wrap"/>
+            <TextBlock Text="Профиль" Style="{StaticResource Label}" Margin="0,14,0,7"/>
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="SegPreQuality" Content="Качество" GroupName="preset" Style="{StaticResource Pill}" IsChecked="True"/>
+              <RadioButton x:Name="SegPreBalance" Content="Баланс" GroupName="preset" Style="{StaticResource Pill}"/>
+              <RadioButton x:Name="SegPrePerf" Content="Производительность" GroupName="preset" Style="{StaticResource Pill}"/>
+            </StackPanel>
+            <TextBlock x:Name="TxtPresetInfo" FontFamily="Consolas" FontSize="10" Foreground="#B9E9DD" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="15"/>
+            <TextBlock x:Name="TxtPresetFiles" FontSize="10" Foreground="#8E79A8" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            <CheckBox x:Name="ChkPresetBak" Style="{StaticResource Check}" Margin="0,10,0,0" IsChecked="True">
+              <TextBlock Text="Сохранять .bak рядом со старым settings.ini" VerticalAlignment="Center"/>
+            </CheckBox>
+            <TextBox x:Name="TxtPresetLog" Height="92" Margin="0,10,0,0" IsReadOnly="True" BorderThickness="0" Background="#0FFFFFFF"
+                     Foreground="#B9E9DD" FontFamily="Consolas" FontSize="10.5" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                     Text="Выбери профиль и нажми «ПРИМЕНИТЬ» — LarpX сам найдёт settings.ini в папке игры, Larp, CNF-Larp и Starter."/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+              <Button x:Name="BtnPresetRefresh" Content="Найти файлы" Style="{StaticResource Ghost}" Width="130" Margin="0,0,10,0"/>
+              <Button x:Name="BtnPresetApply" Width="230" Height="42" Cursor="Hand">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="21" Background="{StaticResource Gold}">
+                      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.9"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+                <TextBlock Text="ПРИМЕНИТЬ" Foreground="#1A0308" FontFamily="Bahnschrift" FontWeight="Bold" FontSize="12.5"/>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+      <Grid x:Name="Overlay9" Background="#E6080410" Visibility="Collapsed">
+        <Border Width="720" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="26,22" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
+          </Border.Effect>
+          <StackPanel>
+            <Grid>
+              <StackPanel>
+                <TextBlock Text="ЗАПУСК" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                <TextBlock Text="Через что запустить" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+              </StackPanel>
+              <Button x:Name="BtnCloseRun" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
+            </Grid>
+            <TextBlock x:Name="TxtRunHint" TextWrapping="Wrap" FontSize="10.5" Foreground="#B9A6D2" Margin="0,8,0,0"
+                       Text="Larp и CNF-Larp запускаются своим bin\launch.ps1, VODKA — через vodka-launcher.exe. Лаунчер и LarpStarter в списке не участвуют."/>
+            <WrapPanel x:Name="RunList" Margin="0,14,0,0"/>
+            <Border Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,10" Margin="0,14,0,0">
+              <TextBlock x:Name="TxtRunInfo" FontSize="10.5" Foreground="#E7DCF6" TextWrapping="Wrap"/>
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+              <Button x:Name="BtnRunSelected" Width="240" Height="42" Cursor="Hand">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="21" Background="{StaticResource Gold}">
+                      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.9"/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+                <TextBlock Text="ЗАПУСТИТЬ ИГРУ" Foreground="#1A0308" FontFamily="Bahnschrift" FontWeight="Bold" FontSize="12.5"/>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+      <!-- overlay: logs -->
+      <Grid x:Name="Overlay10" Background="#E6080410" Visibility="Collapsed">
+        <Border Width="860" MaxHeight="640" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="24,20" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <StackPanel>
+            <Grid>
+              <TextBlock Text="Логи" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold"/>
+              <Button x:Name="BtnCloseLogs" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" Style="{StaticResource WinBtn}"/>
+            </Grid>
+            <TextBox x:Name="LogPeek" IsReadOnly="True" FontFamily="Consolas" FontSize="10.5" Background="#0A0712" Foreground="#D9CBEA" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="10" Height="450" Margin="0,14,0,0" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+              <Button x:Name="BtnLogsOpenFile" Content="Открыть файл" Style="{StaticResource Ghost}" Width="170" Margin="0,0,8,0"/>
+              <Button x:Name="BtnLogsRefresh" Content="Обновить" Style="{StaticResource Ghost}" Width="140"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- overlay: tools -->
+      <Grid x:Name="Overlay11" Background="#E6080410" Visibility="Collapsed">
+        <Border Width="720" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="24,20" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <StackPanel>
+            <Grid Margin="0,0,0,6">
+              <TextBlock Text="Инструменты" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold"/>
+              <Button x:Name="BtnCloseTools" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" Style="{StaticResource WinBtn}"/>
+            </Grid>
+            <TextBlock Text="Сервис и служебные панели лаунчера." FontSize="10.5" Foreground="#9A86B4" Margin="0,2,0,14"/>
+            <WrapPanel>
+              <Button x:Name="BtnTScan" Content="Найти раннеры" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTFolder" Content="Папка игры" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTShaders" Content="Шейдеры и кэш" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTNv" Content="nv-profile" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTBackup" Content="Бэкап сейвов" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTCrash" Content="Краш-лог" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTMemory" Content="Процессы и память" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTOverlays" Content="Оверлеи" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTAdvisor" Content="Советник" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTPresets" Content="Готовые настройки" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTUpdate" Content="Проверить обновления" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTReport" Content="Report об ошибке" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+              <Button x:Name="BtnTStats" Content="Statistics" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
     </Grid>
   </Border>
 </Window>
@@ -1259,6 +1745,10 @@ if ($script:Lang -eq 'en') { foreach ($k in ($xamlEn.Keys | Sort-Object Length -
 if ($script:Theme -ne 'vice') { $tm = $themeMaps[$script:Theme]; if ($tm) { foreach ($k in $tm.Keys) { $xaml = $xaml.Replace($k, $tm[$k]) } } }
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
 $win = [Windows.Markup.XamlReader]::Load($reader)
+try { $win.Icon = New-Object System.Windows.Media.Imaging.BitmapImage ([Uri](Join-Path $Root 'media\avatar.png')) } catch {}
+try { $win.FindName('ImgAvatar').Source = New-Object System.Windows.Media.Imaging.BitmapImage ([Uri](Join-Path $Root 'media\avatar-small.png')) } catch {}
+try { $win.FindName('ImgDiscord').Source = New-Object System.Windows.Media.Imaging.BitmapImage ([Uri](Join-Path $Root 'media\discord.png')) } catch {}
+try { $win.FindName('ImgGithub').Source = New-Object System.Windows.Media.Imaging.BitmapImage ([Uri](Join-Path $Root 'media\github.png')) } catch {}
 $script:Win = $win
 try {
     if ($cfg -and $null -ne $cfg.winX -and $null -ne $cfg.winY) {
@@ -1289,9 +1779,18 @@ $ui = @{
 
 # ---- shader cache ----
 $script:RecompRoot = Split-Path -Parent $Root
+function Find-CacheDonor([string]$leaf) {
+    $direct = Join-Path $script:RecompRoot $leaf
+    if (Test-Path -LiteralPath (Join-Path $direct 'cache\images')) { return (Join-Path $direct 'cache') }
+    foreach ($p in @(Find-RunnerFolders)) {
+        if ((Split-Path $p -Leaf) -ine $leaf) { continue }
+        if (Test-Path -LiteralPath (Join-Path $p 'cache\images')) { return (Join-Path $p 'cache') }
+    }
+    return $direct + '\cache'
+}
 $script:CacheSrc = [ordered]@{
-    larp = @{ label = 'Larp'; path = (Join-Path $script:RecompRoot 'Larp\cache') }
-    cnf  = @{ label = 'CNF-Larp'; path = (Join-Path $script:RecompRoot 'CNF-Larp\cache') }
+    larp = @{ label = 'Larp'; path = (Find-CacheDonor 'Larp') }
+    cnf  = @{ label = 'CNF-Larp'; path = (Find-CacheDonor 'CNF-Larp') }
 }
 $script:CacheStats = $null
 $script:ScanJob = $null
@@ -1418,18 +1917,21 @@ $state = @{
     res = 'default'; vram = 8
 }
 
-$opt = Read-Options
-if ($opt['frame_rate'] -in '30', '40', '60') { $state.fps = $opt['frame_rate'] }
-if ($opt['stream_budget'] -match '^\d+$') { $state.budget = [int]$opt['stream_budget'] }
-if ($SettingsIni) {
-    $v = Get-IniValue $SettingsIni 'upscaler' 'default';       if ($v -ne 'default') { $state.upscaler = $v }
-    $v = Get-IniValue $SettingsIni 'upscaler_mode' 'default';  if ($v -ne 'default') { $state.mode = $v }
-    $v = Get-IniValue $SettingsIni 'frame_generation' 'default'; if ($v -ne 'default') { $state.fg = $v }
-    $v = Get-IniValue $SettingsIni 'frame_generator' 'default';  if ($v -ne 'default') { $state.gen = $v }
-    $v = Get-IniValue $SettingsIni 'reflex' 'default';         if ($v -ne 'default') { $state.reflex = $v }
-    $v = Get-IniValue $SettingsIni 'texture_detail' 'default'; if ($v -ne 'default') { $state.tex = $v }
+function Load-RuntimeSettings {
+    $o = Read-Options
+    if ($o['frame_rate'] -in '30', '40', '60') { $state.fps = $o['frame_rate'] }
+    if ($o['stream_budget'] -match '^\d+$') { $state.budget = [int]$o['stream_budget'] }
+    if ($SettingsIni -and (Test-Path -LiteralPath $SettingsIni)) {
+        $v = Get-IniValue $SettingsIni 'upscaler' 'default';        if ($v -ne 'default') { $state.upscaler = $v }
+        $v = Get-IniValue $SettingsIni 'upscaler_mode' 'default';   if ($v -ne 'default') { $state.mode = $v }
+        $v = Get-IniValue $SettingsIni 'frame_generation' 'default'; if ($v -ne 'default') { $state.fg = $v }
+        $v = Get-IniValue $SettingsIni 'frame_generator' 'default';  if ($v -ne 'default') { $state.gen = $v }
+        $v = Get-IniValue $SettingsIni 'reflex' 'default';          if ($v -ne 'default') { $state.reflex = $v }
+        $v = Get-IniValue $SettingsIni 'texture_detail' 'default';  if ($v -ne 'default') { $state.tex = $v }
+    }
+    if ($state.fg -eq 'default') { $state.fg = '2x' }
 }
-if ($state.fg -eq 'default') { $state.fg = '2x' }
+Load-RuntimeSettings
 
 $script:syncing = $false
 function Sync-UI {
@@ -1455,15 +1957,32 @@ function Sync-UI {
 }
 Sync-UI
 
+function Set-OrAdd-Ini([string]$path, [string]$key, [string]$value) {
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    $text = [IO.File]::ReadAllText($path)
+    if ($text -match ('(?m)^\s*' + [regex]::Escape($key) + '\s*=')) {
+        Set-IniValue $path $key $value
+    } else {
+        Add-Content -LiteralPath $path -Value "$key = $value" -Encoding UTF8
+    }
+}
+
 function Save-Config {
-    $lines = @(
-        '; Настройки запуска LarpX (читаются при каждом старте игры).',
-        '; frame_rate: 30, 40 или 60.',
-        "frame_rate = $($state.fps)",
-        '; stream_budget: бюджет стриминга текстур и геометрии в МБ.',
-        "stream_budget = $($state.budget)"
-    )
-    [IO.File]::WriteAllText($OptIni, ($lines -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding($true)))
+    if (-not (Test-Path -LiteralPath $OptIni)) {
+        $lines = @(
+            '; Настройки запуска LarpX (читаются при каждом старте игры).',
+            '; frame_rate: 30, 40 или 60.',
+            "frame_rate = $($state.fps)",
+            '; stream_budget: бюджет стриминга текстур и геометрии в МБ.',
+            "stream_budget = $($state.budget)"
+        )
+        try { [IO.File]::WriteAllText($OptIni, ($lines -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding($true))) } catch {}
+    } else {
+        try {
+            Set-OrAdd-Ini $OptIni 'frame_rate' "$($state.fps)"
+            Set-OrAdd-Ini $OptIni 'stream_budget' "$($state.budget)"
+        } catch {}
+    }
     if ($SettingsIni) {
         Set-IniValue $SettingsIni 'upscaler' $state.upscaler
         Set-IniValue $SettingsIni 'upscaler_mode' $state.mode
@@ -1549,18 +2068,38 @@ $bind = @{
     SegTexFull = @('tex', 'full'); SegTex1 = @('tex', '1 level down'); SegTex2 = @('tex', '2 levels down')
 }
 foreach ($k in $bind.Keys) {
-    $el = N $k; $key = $bind[$k][0]; $val = $bind[$k][1]
-    $el.Add_Checked({ param($s, $e) if ($script:syncing) { return }; $state[$key] = $val; Save-Config }.GetNewClosure())
+    $el = N $k
+    if (-not $el) { continue }
+    $el.Tag = @{ key = $bind[$k][0]; val = $bind[$k][1] }
+    $el.Add_Checked({ param($s, $e) if ($script:syncing) { return }; if ($s.Tag) { $state[$s.Tag.key] = $s.Tag.val; Save-Config } })
 }
 $ui.Slider.Add_ValueChanged({ param($s, $e) if ($script:syncing) { return }; $state.budget = [int]$ui.Slider.Value; $ui.Budget.Text = "$($state.budget)"; Sync-UI })
 
+function Test-RuntimeFolder([string]$path) {
+    return (Test-RunnerFolder $path)
+}
+
 function Get-RuntimeList {
-    $list = @($Root)
-    $parent = Split-Path $Root -Parent
-    foreach ($d in Get-ChildItem $parent -Directory -ErrorAction SilentlyContinue) {
-        if ($d.FullName -ne $Root -and (Test-Path (Join-Path $d.FullName 'bin\larp.exe'))) { $list += $d.FullName }
+    $out = New-Object System.Collections.Generic.List[string]
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+    $addRun = {
+        param([string]$p)
+        if (-not $p) { return }
+        if (-not (Test-RunnerFolder $p)) { return }
+        $full = $p.TrimEnd([char]'\', [char]'/')
+        if ($seen.Add($full.ToLowerInvariant())) { [void]$out.Add($full) }
     }
-    return $list
+    & $addRun $RT
+    foreach ($p in @(Find-RunnerFolders)) { & $addRun $p }
+    foreach ($fr in @($script:FoundRuntimes)) {
+        if (-not $fr) { continue }
+        & $addRun $fr
+        $frParent = Split-Path $fr -Parent
+        if ($frParent -and (Test-Path -LiteralPath $frParent)) {
+            foreach ($d in @(Get-ChildItem -LiteralPath $frParent -Directory -ErrorAction SilentlyContinue)) { & $addRun $d.FullName }
+        }
+    }
+    return @($out)
 }
 function Cycle-Runtime {
     $list = @(Get-RuntimeList)
@@ -1583,7 +2122,7 @@ function Restart-App {
         if (-not $script:SelfPath -or -not (Test-Path $script:SelfPath)) { throw ('скрипт не найден: ' + $script:SelfPath) }
         try { if ($script:VideoOn) { $ui.Video.Pause() } } catch {}
         $ui.Status.Text = (TL 'Перезапуск с новыми настройками…' 'Restarting with new settings…')
-        $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $script:SelfPath + '"')) -PassThru
+        $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-STA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $script:SelfPath + '"')) -PassThru
         $deadline = (Get-Date).AddSeconds(20)
         $ready = $false
         while ((Get-Date) -lt $deadline) {
@@ -1643,7 +2182,7 @@ function Restart-App {
 
 # overlay
 function Show-Optimal {
-    $ui.Overlay.Visibility = 'Visible'
+    Show-Fade $ui.Overlay
     Select-Preset (Get-Bucket $state.vram)
 }
 function Hide-Optimal { $ui.Overlay.Visibility = 'Collapsed' }
@@ -1656,7 +2195,7 @@ $win.Add_KeyDown({
     switch ($e.Key.ToString()) {
         'F5' { $e.Handled = $true; if ($script:proc -and -not $script:proc.HasExited) { Stop-Game } else { Start-Game } }
         'F6' { $e.Handled = $true; Show-Optimal }
-        'F7' { $e.Handled = $true; $ui.Overlay2.Visibility = 'Visible'; $ui.TxtPreflight.Text = Get-Preflight }
+        'F7' { $e.Handled = $true; Show-Fade $ui.Overlay2; $ui.TxtPreflight.Text = Get-Preflight }
         'Q' {
             if ([System.Windows.Input.Keyboard]::Modifiers -band [System.Windows.Input.ModifierKeys]::Control) {
                 $e.Handled = $true
@@ -1671,8 +2210,10 @@ $win.Add_KeyDown({
 })
 (N 'BtnPresetCancel').Add_Click({ Hide-Optimal })
 foreach ($b in 4, 6, 8, 12, 16) {
-    $bucket = $b
-    (N "SegVram$b").Add_Click({ param($s, $e) Select-Preset $bucket }.GetNewClosure())
+    $el = N "SegVram$b"
+    if (-not $el) { continue }
+    $el.Tag = $b
+    $el.Add_Click({ param($s, $e) Select-Preset ([int]$s.Tag) })
 }
 (N 'BtnApplyPreset').Add_Click({
     $p = Apply-Preset $state.vram
@@ -1687,25 +2228,256 @@ foreach ($b in 4, 6, 8, 12, 16) {
 $script:proc = $null
 function Get-TitlePath { Join-Path $GameDir 'game_scarlett_master.exe' }
 
-function Start-Game {
-    if (-not $GameDir -or -not (Test-Path (Get-TitlePath))) {
-        $ui.Status.Text = TL 'Не найдена игра: проверь game-dir.txt (configure.cmd)' 'Game not found: check game-dir.txt (configure.cmd)'
-        return
-    }
-    if ($script:proc -and -not $script:proc.HasExited) { return }
-    Save-Config
-    New-Item -ItemType Directory -Force $LogDir | Out-Null
+function Apply-RuntimeEnv {
     $env:LARP_CACHE_DIR = Join-Path $RT 'cache'
     $env:LARP_DATA_DIR  = Join-Path $RT 'data'
     $env:LARP_FRAME_RATE = $state.fps
-    $env:LARP_DLSS_PATH = Join-Path $BinDir 'dlss'
-    $env:LARP_FSR_PATH  = Join-Path $BinDir 'fsr'
+    if ($script:IsVodka) {
+        $env:LARP_DLSS_PATH = Join-Path $RT 'dlss'
+        $env:LARP_FSR_PATH  = Join-Path $RT 'fsr'
+        if (Test-Path (Join-Path $RT 'streamline')) { $env:LARP_STREAMLINE_DIR = Join-Path $RT 'streamline' }
+        if (Test-Path (Join-Path $RT 'mfg\MFGUnlocker.dll')) { $env:LARP_MFG_UNLOCKER = Join-Path $RT 'mfg\MFGUnlocker.dll' }
+        $cfg = Join-Path $env:APPDATA 'app.skuza.vodka\launcher-config.json'
+        if (Test-Path $cfg) {
+            try {
+                $v = Get-Content $cfg -Raw -Encoding UTF8 | ConvertFrom-Json
+                if ($v.paths.dataDir)  { $env:LARP_DATA_DIR  = [string]$v.paths.dataDir }
+                if ($v.paths.cacheDir) { $env:LARP_CACHE_DIR = [string]$v.paths.cacheDir }
+            } catch {}
+        }
+    } else {
+        $env:LARP_DLSS_PATH = Join-Path $BinDir 'dlss'
+        $env:LARP_FSR_PATH  = Join-Path $BinDir 'fsr'
+    }
+}
+
+
+function Sync-VodkaConfig {
+    $cfg = Join-Path $env:APPDATA 'app.skuza.vodka\launcher-config.json'
+    if (-not (Test-Path -LiteralPath $cfg)) { return $false }
+    try {
+        $j = Get-Content -LiteralPath $cfg -Raw -Encoding UTF8 | ConvertFrom-Json
+        if (-not $j.paths) { return $false }
+        $changed = $false
+        $wantExe = Join-Path $RT 'vodka.exe'
+        if ($j.paths.larpExe -ne $wantExe) { $j.paths.larpExe = $wantExe; $changed = $true }
+        if ($GameDir -and (Test-Path -LiteralPath $GameDir) -and ($j.paths.gameDir -ne $GameDir)) { $j.paths.gameDir = $GameDir; $changed = $true }
+        if ($changed) { ($j | ConvertTo-Json -Depth 10) | Set-Content -LiteralPath $cfg -Encoding UTF8 }
+        return $changed
+    } catch { return $false }
+}
+
+function Get-BrokenRuntimeDirs([string]$path) {
+    $bad = New-Object System.Collections.Generic.List[object]
+    foreach ($sub in @('cache', 'data')) {
+        $p = Join-Path $path $sub
+        if (-not (Test-Path -LiteralPath $p)) { continue }
+        $it = $null
+        try { $it = Get-Item -LiteralPath $p -Force -ErrorAction Stop } catch { continue }
+        if (-not $it) { continue }
+        $isLink = $false
+        try { if ($it.LinkType) { $isLink = $true } } catch { $isLink = $false }
+        if (-not $isLink) { continue }
+        $target = ''
+        try { $target = [string](@($it.Target) | Where-Object { $_ } | Select-Object -First 1) } catch { $target = '' }
+        $alive = $false
+        if ($target) { try { $alive = Test-Path -LiteralPath $target } catch { $alive = $false } }
+        if (-not $alive) {
+            $entry = New-Object psobject
+            $entry | Add-Member -NotePropertyName sub -NotePropertyValue $sub
+            $entry | Add-Member -NotePropertyName path -NotePropertyValue $p
+            $entry | Add-Member -NotePropertyName target -NotePropertyValue $target
+            $bad.Add($entry)
+        }
+    }
+    return $bad.ToArray()
+}
+
+function Repair-RuntimeDirs([string]$path) {
+    $fixed = New-Object System.Collections.Generic.List[string]
+    $broken = @(Get-BrokenRuntimeDirs $path)
+    if ($broken.Count -eq 0) { return @() }
+    $donor = $null
+    foreach ($cand in @(Find-RunnerFolders)) {
+        if ($cand -ieq $path) { continue }
+        $cc = Join-Path $cand 'cache'
+        if (Test-Path -LiteralPath (Join-Path $cc 'images')) { $donor = $cand; break }
+    }
+    foreach ($b in $broken) {
+        try { if (Test-Path -LiteralPath $b.path) { & cmd.exe /c rmdir "$($b.path)" | Out-Null } } catch {}
+        $made = $false
+        if ($b.sub -eq 'cache' -and $donor) {
+            try {
+                New-Item -ItemType Junction -Path $b.path -Target (Join-Path $donor 'cache') -ErrorAction Stop | Out-Null
+                [void]$fixed.Add(((TL 'cache → шейдеры из {0}' 'cache → shaders from {0}') -f (Split-Path $donor -Leaf)))
+                $made = $true
+            } catch { $made = $false }
+        }
+        if (-not $made) {
+            try {
+                New-Item -ItemType Directory -Force -Path $b.path | Out-Null
+                [void]$fixed.Add($b.sub + ' ✓')
+            } catch {}
+        }
+    }
+    return $fixed.ToArray()
+}
+
+function Watch-Launch {
+    if ($script:WatchTimer) { try { $script:WatchTimer.Stop() } catch {} }
+    $script:WatchTimer = New-Object Windows.Threading.DispatcherTimer
+    $script:WatchTimer.Interval = [TimeSpan]::FromSeconds(15)
+    $script:WatchTimer.Add_Tick({
+        try { $script:WatchTimer.Stop() } catch {}
+        if (-not $script:proc) { return }
+        if ($script:proc -and -not $script:proc.HasExited) { return }
+        $tail = ''
+        try { if ($PlayLog) { $tail = [string]::Join("`n", @(Read-LogTail $PlayLog 60)) } } catch {}
+        $errLine = ($tail -split "`n" | Where-Object { $_ -match '^\s*Error\b|^\s*Caused by' } | Select-Object -First 1)
+        if ($errLine) {
+            $ui.Status.Text = (TL 'Игра закрылась: ' 'The game exited: ') + $errLine.Trim()
+            Notice 'LarpX' ((TL 'Игра не стартовала: {0}' 'The game did not start: {0}') -f $errLine.Trim()) 'Error'
+        } else {
+            $ui.Status.Text = TL 'Игра закрылась сразу после запуска — смотри «Лог игры»' 'The game exited right after start — check the game log'
+            Notice 'LarpX' (TL 'Игра закрылась сразу — проверь лог' 'The game closed at once — check the log') 'Warning'
+        }
+        Play-Cue 'error'
+    })
+    $script:WatchTimer.Start()
+}
+
+function Start-Game {
+    try {
+        Start-GameCore
+    } catch {
+        try {
+            ('[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] launch: ' + $_.Exception.Message + [Environment]::NewLine + $_.ScriptStackTrace) |
+                Add-Content -Path (Join-Path $Root 'last-error.log') -Encoding UTF8
+        } catch {}
+        try {
+            $ui.Status.Text = (TL 'Не удалось запустить: ' 'Could not start: ') + $_.Exception.Message
+            Notice 'LarpX' ((TL 'Запуск не удался: {0}' 'Launch failed: {0}') -f $_.Exception.Message) 'Error'
+        } catch {}
+    }
+}
+
+function Start-GameCore {
+    if (-not $GameDir -or -not (Test-Path (Get-TitlePath))) {
+        $found = Find-GameDir
+        if ($found) {
+            $script:GameDir = $found
+            try { Set-Content -Path $GameDirFile -Value $found -Encoding UTF8 } catch {}
+        } else {
+            $ui.Status.Text = TL 'Игра не найдена — укажи папку с game_scarlett_master.exe (Сервис → «Папка игры…»)' 'Game not found — pick the folder with game_scarlett_master.exe (Service → Game folder)'
+            Notice 'LarpX' (TL 'Папка игры не найдена — укажи её вручную' 'Game folder not found — pick it manually') 'Warning'
+            Play-Cue 'warn'
+            return
+        }
+    }
+    if ($script:proc -and -not $script:proc.HasExited) { return }
+    Save-Config
+    $script:SessionStart = Get-Date
+    $script:SessionRunner = Split-Path $RT -Leaf
+    $script:SessionSaved = $false
+    $script:HealthText = ''; $script:HealthAt = $null
+    $script:WarnGpu = $false; $script:WarnCpu = $false
+    $script:SessionReported = $false
+    $script:MonitorOut = $null
+
+    $kind = Get-RuntimeKind $RT
+
+    if ($kind -eq 'none') {
+        $ui.Status.Text = TL 'В выбранной папке нет bin\launch.ps1, bin\larp.exe или vodka-launcher.exe — выбери раннер в списке' 'The selected folder has no bin\launch.ps1, bin\larp.exe or vodka-launcher.exe — pick a runner from the list'
+        Play-Cue 'warn'
+        return
+    }
+
+    if ($kind -eq 'vodka') {
+        $vlauncher = Join-Path $RT 'vodka-launcher.exe'
+        if (-not (Test-Path $vlauncher)) { $vlauncher = Join-Path $RT 'vodka.exe' }
+        if (-not (Test-Path $vlauncher)) { $ui.Status.Text = TL 'VODKA: не найден vodka-launcher.exe или vodka.exe' 'VODKA: neither vodka-launcher.exe nor vodka.exe found'; Play-Cue 'warn'; return }
+        try {
+            $null = Sync-VodkaConfig
+            $vl = Start-Process -FilePath $vlauncher -WorkingDirectory $RT -PassThru
+            Start-Sleep -Milliseconds 900
+            if ($vl -and $vl.HasExited -and $vl.ExitCode -ne 0) {
+                $ui.Status.Text = TL 'VODKA Launcher закрылся с ошибкой — проверь launcher-config.json и папку игры' 'VODKA Launcher exited with an error — check launcher-config.json and the game folder'
+                Play-Cue 'error'
+                Notice 'LarpX' (TL 'VODKA Launcher не запустился' 'VODKA Launcher failed to start') 'Error'
+                return
+            }
+            $ui.State.Text = TL 'VODKA LAUNCHER' 'VODKA LAUNCHER'
+            $ui.LaunchText.Text = TL 'ОТКРЫТЬ VODKA LAUNCHER' 'OPEN VODKA LAUNCHER'
+            $ui.Status.Text = TL 'VODKA Launcher открыт — запусти игру в нём: настройки, FG и профиль S/X задаются внутри VODKA' 'VODKA Launcher opened — start the game there: settings, FG and S/X profile live inside VODKA'
+            Play-Cue 'start'
+            Notice 'LarpX' (TL 'VODKA Launcher открыт' 'VODKA Launcher opened') 'Info'
+        } catch {
+            $ui.Status.Text = TL 'Не удалось открыть VODKA Launcher — проверь папку рантайма' 'Could not open VODKA Launcher — check the runtime folder'
+            Play-Cue 'error'
+        }
+        return
+    }
+
+    if ($kind -eq 'larp') {
+        $lp = Join-Path $RT 'bin\launch.ps1'
+        $opt = Join-Path $RT 'options.ini'
+        $fixedDirs = @(Repair-RuntimeDirs $RT)
+        if ($fixedDirs.Count -gt 0) {
+            Notice 'LarpX' ((TL 'Починил папки раннера: {0}' 'Repaired runner folders: {0}') -f ($fixedDirs -join ', ')) 'Info'
+        }
+        $stillBad = @(Get-BrokenRuntimeDirs $RT)
+        if ($stillBad.Count -gt 0) {
+            $ui.Status.Text = TL 'Папки cache/data у раннера битые — выбери другой раннер или папку игры' 'The runner cache/data folders are broken — pick another runner'
+            Notice 'LarpX' ((TL 'Битые ссылки: {0}' 'Broken links: {0}') -f (($stillBad | ForEach-Object { $_.sub }) -join ', ')) 'Warning'
+            Play-Cue 'warn'
+            return
+        }
+        $script:PlayLog = Join-Path $RT 'logs\play.log'
+        $script:ErrLog = Join-Path $RT 'logs\play.log.err'
+        if (Test-Path $opt) {
+            try {
+                Set-IniValue $opt 'frame_rate' $state.fps
+                Set-IniValue $opt 'stream_budget' "$($state.budget)"
+            } catch {}
+        }
+        $psArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $lp + '"'))
+        if ($state.profile -eq 's') { $psArgs += '-SeriesS' }
+        try {
+            $script:proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $psArgs -WorkingDirectory $RT -PassThru -WindowStyle Hidden
+            $script:warmup = $false
+            $script:ProcStart = Get-Date
+            $ui.State.Text = TL 'ИГРА ЗАПУЩЕНА' 'GAME IS RUNNING'
+            $ui.LaunchText.Text = TL 'ОСТАНОВИТЬ' 'STOP'
+            $ui.Status.Text = ((TL 'Запуск через {0}: series-{1}, настройки из options.ini' 'Started via {0}: series-{1}, settings from options.ini') -f (Split-Path $RT -Leaf), $(if ($state.profile -eq 's') { 's' } else { 'x' }))
+            try { $ui.Video.Pause() } catch {}
+            Play-Cue 'start'
+            Notice 'LarpX' (TL 'Игра запущена через стартер' 'Game started via the starter') 'Info'
+            Watch-Launch
+        } catch {
+            $ui.Status.Text = TL 'Не удалось запустить стартер — проверь bin\launch.ps1 и game-dir.txt в папке рантайма' 'Could not start the starter — check bin\launch.ps1 and game-dir.txt in the runtime folder'
+            Play-Cue 'error'
+        }
+        return
+    }
+
+    $exe = Join-Path $RT 'bin\larp.exe'
+    if (-not (Test-Path $exe)) {
+        $ui.Status.Text = TL 'bin\larp.exe не найден в папке рантайма' 'bin\larp.exe is missing in the runtime folder'
+        Play-Cue 'warn'
+        return
+    }
+    New-Item -ItemType Directory -Force $LogDir | Out-Null
+    $fixedDirs = @(Repair-RuntimeDirs $RT)
+    if ($fixedDirs.Count -gt 0) {
+        Notice 'LarpX' ((TL 'Починил папки раннера: {0}' 'Repaired runner folders: {0}') -f ($fixedDirs -join ', ')) 'Info'
+    }
+    Apply-RuntimeEnv
     $argList = @('run', ('"' + (Get-TitlePath) + '"'), '--execute')
     if ($state.profile -eq 's') { $argList += @('--console', 'series-s') }
     $argList += @('--stream-budget', "$($state.budget)")
     $argList += @('--', '-skipToIIS')
     try {
-        $script:proc = Start-Process -FilePath $LarpExe -ArgumentList $argList -WorkingDirectory $Root -PassThru `
+        $script:proc = Start-Process -FilePath $exe -ArgumentList $argList -WorkingDirectory $RT -PassThru `
             -NoNewWindow -RedirectStandardOutput $PlayLog -RedirectStandardError $ErrLog
         if ($script:fpsHistory) { $script:fpsHistory.Clear() }
         Reset-Graph
@@ -1718,18 +2490,22 @@ function Start-Game {
         Play-Cue 'start'
         Notice 'LarpX' (TL 'Игра запущена — окно можно свернуть в трей' 'Game started — you can hide this window to tray') 'Info'
         Start-SessionMonitor
+        Watch-Launch
     } catch {
-        $ui.Status.Text = TL 'Ошибка запуска' 'Launch error' + ": $($_.Exception.Message)"
+        $ui.Status.Text = TL 'Ошибка запуска: проверь bin\larp.exe и папку игры (Сервис → «Папка игры…»)' 'Launch error: check bin\larp.exe and the game folder (Service → Game folder)'
         Play-Cue 'error'
-        Notice 'LarpX' ((TL 'Ошибка запуска: ' 'Launch error: ') + $_.Exception.Message) 'Error'
+        Notice 'LarpX' (TL 'Не удалось запустить игру — проверь папку рантайма и игры' 'Could not start the game — check the runtime and game folders') 'Error'
     }
-}
-function Stop-Game {
+}function Stop-Game {
+    if ($script:WatchTimer) { try { $script:WatchTimer.Stop() } catch {} }
     if ($script:proc -and -not $script:proc.HasExited) {
         try { $script:proc.Kill() } catch {}
+        Write-SessionReport
         Stop-SessionMonitor
         $ui.State.Text = TL 'ОСТАНОВЛЕНО' 'STOPPED'
         $ui.LaunchText.Text = TL 'ЗАПУСТИТЬ ИГРУ' 'LAUNCH GAME'
+        $ui.Fps.Text = TL '— fps · — мс/кадр' '— fps · — ms/frame'
+        $script:HealthText = ''
     }
 }
 function Start-WarmUp {
@@ -1742,11 +2518,7 @@ function Start-WarmUp {
         return
     }
     New-Item -ItemType Directory -Force $LogDir | Out-Null
-    $env:LARP_CACHE_DIR = Join-Path $RT 'cache'
-    $env:LARP_DATA_DIR = Join-Path $RT 'data'
-    $env:LARP_FRAME_RATE = $state.fps
-    $env:LARP_DLSS_PATH = Join-Path $BinDir 'dlss'
-    $env:LARP_FSR_PATH = Join-Path $BinDir 'fsr'
+    Apply-RuntimeEnv
     $env:LARP_PRELOAD = '1'
     $argList = @('run', ('"' + (Get-TitlePath) + '"'), '--execute')
     if ($state.profile -eq 's') { $argList += @('--console', 'series-s') }
@@ -1770,16 +2542,107 @@ $ui.Launch.Add_Click({ if ($script:proc -and -not $script:proc.HasExited) { Stop
 (N 'RailFolder').Add_Click({ Start-Process explorer.exe $Root })
 (N 'BtnFolder').Add_Click({ Select-GameFolder })
 (N 'BtnWarm').Add_Click({ Start-WarmUp })
+function Protect-ReportText([string]$s) {
+    if (-not $s) { return '' }
+    foreach ($pair in @(@($env:USERPROFILE, '%USERPROFILE%'), @($env:USERNAME, '%USER%'), @($env:COMPUTERNAME, '%PC%'))) {
+        if ($pair[0]) { $s = $s.Replace([string]$pair[0], [string]$pair[1]) }
+    }
+    $s = [regex]::Replace($s, '(?i)[A-Z]:\\Users\\[^\\\s"]+', '%USERPROFILE%')
+    return $s
+}
+
+function Build-SupportReport {
+    $dir = Join-Path $LogDir 'reports'
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $tmp = Join-Path $dir ('support-' + $stamp)
+    New-Item -ItemType Directory -Force $tmp | Out-Null
+    $sum = New-Object System.Collections.Generic.List[string]
+    $sum.Add('# LarpX report')
+    $sum.Add('')
+    $sum.Add("version: $($script:Version)")
+    $sum.Add("when: $((Get-Date).ToString('s'))")
+    $sum.Add("runtime: $(Split-Path $RT -Leaf)")
+    try {
+        $os = Get-CimInstance Win32_OperatingSystem
+        $sum.Add("os: $($os.Caption) $($os.Version) $($os.BuildNumber)")
+    } catch {}
+    try {
+        $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)
+        $ram = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+        $sum.Add("cpu: $cpu")
+        $sum.Add("ram: $ram GB")
+    } catch {}
+    try { $g = Get-GpuInfo; $sum.Add("gpu: $($g.name) · $($g.vram) GB") } catch {}
+    $sum.Add('')
+    $sum.Add('## runners')
+    foreach ($r in @(Get-RuntimeList)) {
+        $gd = ''
+        try { $f = Join-Path $r 'game-dir.txt'; if (Test-Path -LiteralPath $f) { $gd = (Get-Content -LiteralPath $f -TotalCount 1).Trim() } } catch {}
+        $sum.Add(('- {0} [{1}]' -f $r, (Get-RuntimeKind $r)) + $(if ($gd) { " game: $gd" } else { '' }))
+    }
+    $sum.Add('')
+    $sum.Add('## last error')
+    try {
+        $e = @(Get-Content -LiteralPath $script:CrashLog -Tail 60 -ErrorAction SilentlyContinue)
+        if ($e.Count -gt 0) { $sum.Add('```'); foreach ($l in $e) { $sum.Add($l) }; $sum.Add('```') } else { $sum.Add('none') }
+    } catch {}
+    $sum.Add('')
+    $sum.Add('## game log tail')
+    try {
+        $tail = @(Read-LogTail $PlayLog 30)
+        if ($tail.Count -gt 0) { $sum.Add('```'); foreach ($l in $tail) { $sum.Add($l) }; $sum.Add('```') } else { $sum.Add('none') }
+    } catch {}
+    $sum.Add('')
+    $sum.Add('## session')
+    try {
+        $sess = Get-SessionReport
+        if ($sess) {
+            $sum.Add("samples: $($sess.samples); fps: see play.log")
+            $sum.Add("ram free min: $($sess.minRamMb) MB; vram peak: $($sess.maxVramMb) MB")
+            $sum.Add("gpu: avg $($sess.avgGpu)%, peak $($sess.maxGpu)%, temp peak $($sess.maxGpuTemp) C")
+            $sum.Add("cpu: peak $($sess.maxCpu)%, temp peak $($sess.maxCpuTemp) C")
+        } else { $sum.Add('no samples') }
+    } catch {}
+
+    $text = Protect-ReportText ($sum -join "`r`n")
+    [IO.File]::WriteAllText((Join-Path $tmp 'summary.md'), $text, (New-Object Text.UTF8Encoding($true)))
+    try {
+        if (Test-Path -LiteralPath $script:CrashLog) {
+            $raw = [IO.File]::ReadAllText($script:CrashLog)
+            [IO.File]::WriteAllText((Join-Path $tmp 'last-error.log'), (Protect-ReportText $raw), (New-Object Text.UTF8Encoding($true)))
+        }
+    } catch {}
+    try {
+        if ($PlayLog -and (Test-Path -LiteralPath $PlayLog)) {
+            Copy-Item -LiteralPath $PlayLog -Destination (Join-Path $tmp 'play.log') -Force -ErrorAction SilentlyContinue
+        }
+    } catch {}
+    try {
+        $csv = Get-ChildItem $LogDir -Filter 'monitor-*.csv' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($csv) { Copy-Item -LiteralPath $csv.FullName -Destination (Join-Path $tmp 'monitor.csv') -Force -ErrorAction SilentlyContinue }
+    } catch {}
+
+    $zip = Join-Path $dir ('support-' + $stamp + '.zip')
+    try {
+        Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $zip -Force
+    } catch {}
+    try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+    return [pscustomobject]@{ zip = $zip; summary = $text; body = ($text.Substring(0, [Math]::Min(3500, $text.Length))) }
+}
+
 (N 'BtnZipLogs').Add_Click({
     try {
-        New-Item -ItemType Directory -Force $LogDir | Out-Null
-        Start-Process -FilePath $LarpExe -ArgumentList 'zip-logs' -WorkingDirectory $Root -Wait
-        $zip = Get-ChildItem $Root -Filter 'larp-logs-*.zip' -File -ErrorAction SilentlyContinue |
-            Sort-Object LastWriteTime -Descending | Select-Object -First 1
-        $where = if ($zip) { $zip.FullName } else { $Root }
-        $ui.Status.Text = (TL 'Логи: ' 'Logs: ') + $where
-        $ui.ShaderLog.Text = (TL 'Архив логов: ' 'Log archive: ') + $where
-    } catch { $ui.Status.Text = 'zip-logs: ' + $_.Exception.Message }
+        $rep = Build-SupportReport
+        $ui.Status.Text = (TL 'Отчёт собран: ' 'Report saved: ') + $rep.zip
+        try { Set-Clipboard -Value $rep.summary } catch {}
+        $gh = 'https://github.com/sunsetcomp/LarpX/issues/new?labels=bug&title=' + [uri]::EscapeDataString('LarpX report ' + $script:Version) + '&body=' + [uri]::EscapeDataString($rep.body)
+        $ans = [System.Windows.MessageBox]::Show(
+            (TL ("Отчёт сохранён и скопирован:`r`n$($rep.zip)`r`n`r`nПриложи этот zip к issue.`r`nОткрыть страницу GitHub? Нужен аккаунт GitHub — без него issue не отправится.") ("Report saved and copied:`r`n$($rep.zip)`r`n`r`nAttach this zip to the issue.`r`nOpen the GitHub page? A GitHub account is required.")),
+            'LarpX', 'YesNo', 'Question')
+        if ($ans -eq 'Yes') { Start-Process $gh }
+        $ui.ShaderLog.Text = (TL 'Отчёт: ' 'Report: ') + $rep.zip
+    } catch { $ui.Status.Text = 'report: ' + $_.Exception.Message }
 })
 (N 'BtnConfigCheck').Add_Click({    try {
         $env:LARP_CACHE_DIR = Join-Path $RT 'cache'
@@ -1793,7 +2656,7 @@ $ui.Launch.Add_Click({ if ($script:proc -and -not $script:proc.HasExited) { Stop
         $ui.Status.Text = TL 'config выведен в лог' 'config printed to the log'
     } catch { $ui.Status.Text = 'config: ' + $_.Exception.Message }
 })
-(N 'BtnRuntime').Add_Click({ Cycle-Runtime })
+(N 'BtnRuntime').Add_Click({ Show-RunPicker })
 (N 'BtnQSpeed').Add_Click({ Apply-Quick 'speed' })
 (N 'BtnQBalance').Add_Click({ Apply-Quick 'balance' })
 (N 'BtnQQuality').Add_Click({ Apply-Quick 'quality' })
@@ -1811,15 +2674,30 @@ $ui.Launch.Add_Click({ if ($script:proc -and -not $script:proc.HasExited) { Stop
     } catch { $ui.Status.Text = 'copy: ' + $_.Exception.Message }
 })
 $ui.BtnRuntime.Content = (TL 'Рантайм: ' 'Runtime: ') + (Split-Path $RT -Leaf)
+try { Save-UiSettings } catch {}
 
 (N 'BtnNv').Add_Click({
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    $msg = TL ("nv-profile меняет shader heap драйвера NVIDIA и требует прав администратора.`r`n`r`nДальше появится окно UAC — нажми «Да».`r`n`r`nЕсли окна нет или «Да» недоступно:`r`n- закрой LarpX и запусти LarpX.exe (или LarpX.cmd) правой кнопкой -> «Запуск от имени администратора»;`r`n- либо Пуск -> UAC -> включи запросы.`r`n`r`nСейчас ты " + $(if ($isAdmin) { 'уже с правами администратора — окно не появится.' } else { 'без прав администратора.' }) + "`r`n`r`nПродолжить?") ("nv-profile changes the NVIDIA driver shader heap and needs administrator rights.`r`n`r`nA UAC prompt will appear — press Yes.`r`n`r`nIf it does not appear: close LarpX and start LarpX.exe (or LarpX.cmd) with right-click -> Run as administrator.`r`n`r`nContinue?")
+    $ans = [System.Windows.MessageBox]::Show($msg, 'LarpX · права администратора', 'YesNo', 'Question')
+    if ($ans -ne 'Yes') { $ui.Status.Text = TL 'nv-profile отменён' 'nv-profile cancelled'; return }
     try {
         Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @(
             '-NoProfile', '-Command',
-            "& '$LarpExe' nv-profile --mb 2048; Write-Host ''; Write-Host 'nv-profile применён. Нажми Enter.'; Read-Host | Out-Null"
-        )
-        $ui.Status.Text = TL 'Запущен nv-profile (подтверди UAC)' 'nv-profile started (confirm UAC)'
-    } catch { $ui.Status.Text = "nv-profile: $($_.Exception.Message)" }
+            "& '$LarpExe' nv-profile --mb 2048; Write-Host ''; Write-Host 'Готово. Нажми Enter.'; Read-Host | Out-Null"
+        ) -ErrorAction Stop | Out-Null
+        $ui.Status.Text = TL 'nv-profile запущен — подтверди окно UAC' 'nv-profile started — confirm the UAC prompt'
+        Notice 'LarpX' (TL 'Подтверди окно UAC, чтобы применить nv-profile' 'Confirm the UAC prompt to apply nv-profile') 'Info'
+    } catch {
+        $code = 0
+        try { $code = $_.Exception.NativeErrorCode } catch {}
+        if ($code -eq 1223) {
+            $ui.Status.Text = TL 'UAC отклонён — nv-profile не применён' 'UAC declined — nv-profile was not applied'
+            Notice 'LarpX' (TL 'Окно UAC закрыто без согласия. Запусти LarpX от имени администратора и повтори.' 'The UAC prompt was dismissed. Start LarpX as administrator and try again.') 'Warning'
+        } else {
+            $ui.Status.Text = 'nv-profile: ' + $_.Exception.Message
+        }
+    }
 })
 (N 'BtnBackup').Add_Click({
     if (-not $ProfileDir) { $ui.Status.Text = TL 'Папка data не найдена' 'data folder not found'; return }
@@ -1834,7 +2712,7 @@ $ui.BtnRuntime.Content = (TL 'Рантайм: ' 'Runtime: ') + (Split-Path $RT -
     if ($crash -and (Test-Path $crash)) { Start-Process notepad.exe $crash }
     else { $ui.Status.Text = TL 'Краш-лог пуст или не найден — хороший знак' 'Crash log is empty or missing — good sign' }
 })
-(N 'BtnLogOpen').Add_Click({ if (Test-Path $PlayLog) { Start-Process notepad.exe $PlayLog } else { $ui.Status.Text = TL 'Лога ещё нет' 'No log yet' } })
+(N 'BtnLogOpen').Add_Click({ if ($PlayLog -and (Test-Path -LiteralPath $PlayLog)) { Start-Process notepad.exe $PlayLog } else { $ui.Status.Text = TL 'Лога ещё нет' 'No log yet' } })
 
 # ---- system auto-tune ----
 $script:BackupDir  = Join-Path $Root 'backup'
@@ -1920,6 +2798,28 @@ function Invoke-Tune {
         }
     }
 
+    $fx = N 'ChkVisualFx'
+    if ($fx -and $fx.IsChecked) {
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting' 2 'DWord' (TL 'визуальные эффекты: приоритет производительности' 'visual effects: performance first')))
+        [void]$steps.Add((& $regStep 'HKCU:\Control Panel\Desktop' 'MenuShowDelay' '0' 'String' (TL 'задержка меню убрана' 'menu delay removed')))
+        [void]$steps.Add((& $regStep 'HKCU:\Control Panel\Desktop' 'DragFullWindows' '0' 'String' (TL 'перетаскивание окон без содержимого' 'drag windows without content')))
+        [void]$steps.Add((& $regStep 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate' '0' 'String' (TL 'анимация сворачивания выключена' 'minimize animation off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations' 0 'DWord' (TL 'анимации панели задач выключены' 'taskbar animations off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ListviewAlphaSelect' 0 'DWord' (TL 'прозрачное выделение выключено' 'translucent selection off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ListviewShadow' 0 'DWord' (TL 'тени значков выключены' 'icon shadows off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency' 0 'DWord' (TL 'прозрачность Windows выключена' 'Windows transparency off')))
+    }
+
+    $wp = N 'ChkWinPerf'
+    if ($wp -and $wp.IsChecked) {
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games' 'GPU Priority' 8 'DWord' (TL 'игровой приоритет GPU' 'game GPU priority')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games' 'Priority' 6 'DWord' (TL 'приоритет игровых задач' 'game task priority')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games' 'Scheduling Category' 'High' 'String' (TL 'категория планирования: High' 'scheduling category: High')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games' 'SFIO Priority' 'High' 'String' (TL 'приоритет ввода-вывода: High' 'I/O priority: High')))
+        [void]$steps.Add((& $regStep 'HKCU:\System\GameConfigStore' 'GameDVR_FSEBehaviorMode' 2 'DWord' (TL 'эксклюзивный полный экран (FSE)' 'exclusive fullscreen (FSE)')))
+        [void]$steps.Add((& $regStep 'HKCU:\System\GameConfigStore' 'GameDVR_HonorUserFSEBehaviorMode' 1 'DWord' (TL 'уважать настройку FSE' 'honor the FSE setting')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\GameBar' 'UseNexusForGameBarEnabled' 0 'DWord' (TL 'Game Bar без Nexus' 'Game Bar without Nexus')))
+    }
     if ((N 'ChkLarp').IsChecked) {
         $p = Apply-Preset $state.vram
         $nm = if ($script:Lang -eq 'en' -and $p.nameEn) { $p.nameEn } else { $p.name }
@@ -1981,7 +2881,7 @@ function Get-Preflight {
 
 (N 'BtnAutoTune').Add_Click({
     try {
-        $ui.Overlay2.Visibility = 'Visible'
+        Show-Fade $ui.Overlay2
         $ui.TxtPreflight.Text = Get-Preflight
     } catch {
         try { ('AUTOTUNE: ' + $_.Exception.Message) | Add-Content -Path $script:CrashLog -Encoding UTF8 } catch {}
@@ -2069,6 +2969,9 @@ public static class LxMem {
 $timer = New-Object Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromSeconds(1)
 $timer.Add_Tick({
+    try { Complete-DeepRunnerScan } catch {}
+    try { if ((N 'Overlay10') -and (N 'Overlay10').Visibility -eq 'Visible') { Update-LogsPage } } catch {}
+    try { $c = N 'TxtConsole'; if ($c -and $c.Text -ne $ui.Log.Text) { $c.Text = $ui.Log.Text; $c.ScrollToEnd() } } catch {}
     try {
         $m = [LxMem]::Get()
         $used = ($m[0] - $m[1]) / 1GB
@@ -2081,7 +2984,41 @@ $timer.Add_Tick({
         }
         if ($script:proc -and -not $script:proc.HasExited -and $script:ProcStart) {
             $el = (Get-Date) - $script:ProcStart
-            $ui.Play.Text = if ($script:warmup) { TL 'прогрев: {0:mm\:ss}' 'warm-up: {0:mm\:ss}' -f $el } else { TL 'в игре: {0:mm\:ss}' 'session: {0:mm\:ss}' -f $el }
+            $base = if ($script:warmup) { TL 'прогрев: {0:mm\:ss}' 'warm-up: {0:mm\:ss}' -f $el } else { TL 'в игре: {0:mm\:ss}' 'session: {0:mm\:ss}' -f $el }
+            $ui.Play.Text = $base + $(if ($script:HealthText) { ' · ' + $script:HealthText } else { '' })
+            $now = Get-Date
+            if (-not $script:HealthAt -or ($now - $script:HealthAt).TotalSeconds -ge 5) {
+                $script:HealthAt = $now
+                $s = Get-MonitorLast
+                if ($s) {
+                    $bits = @()
+                    $gu = $s['gpu_util']; $gt = $s['gpu_temp_c']; $ct = $s['cpu_temp_c']
+                    if ($gu -match '^\d+$') { $bits += "GPU $gu%" }
+                    if ($gt -match '^\d+$') { $bits += "$gt°C" }
+                    if ($ct -match '^\d+(\.\d+)?$') { $bits += ('CPU {0}°C' -f [math]::Round([double]$ct)) }
+                    $script:HealthText = ($bits -join ' · ')
+                    if ($gt -match '^\d+$' -and [int]$gt -ge 86 -and -not $script:WarnGpu) {
+                        $script:WarnGpu = $true
+                        Notice 'LarpX' ((TL 'GPU {0} °C — жарко. Подними вентиляторы или опусти лимит кадров.' 'GPU {0} °C — hot. Raise the fans or lower the frame cap.') -f $gt) 'Warning'
+                    }
+                    if ($ct -match '^\d+(\.\d+)?$' -and [double]$ct -ge 95 -and -not $script:WarnCpu) {
+                        $script:WarnCpu = $true
+                        Notice 'LarpX' ((TL 'CPU {0} °C — проверь охлаждение.' 'CPU {0} °C — check cooling.') -f [math]::Round([double]$ct)) 'Warning'
+                    }
+                }
+            }
+        } elseif ($script:proc -and $script:proc.HasExited) {
+            try {
+                Write-SessionReport
+                Save-SessionRecord
+                Stop-SessionMonitor
+                $ui.State.Text = TL 'ГОТОВ К ЗАПУСКУ' 'READY TO LAUNCH'
+                $ui.LaunchText.Text = if ($script:IsVodka) { TL 'ОТКРЫТЬ VODKA LAUNCHER' 'OPEN VODKA LAUNCHER' } else { TL 'ЗАПУСТИТЬ ИГРУ' 'LAUNCH GAME' }
+                $ui.Play.Text = ''
+                $script:HealthText = ''
+                $ui.Fps.Text = TL '— fps · — мс/кадр' '— fps · — ms/frame'
+                $script:proc = $null
+            } catch {}
         } elseif (-not $script:proc) {
             $ui.Play.Text = ''
         }
@@ -2112,12 +3049,17 @@ $timer.Add_Tick({
             Start-CacheScan
         }
     } catch {}
-    if (Test-Path $PlayLog) {
+    if ($PlayLog -and (Test-Path -LiteralPath $PlayLog)) {
         try {
-            $tail = Get-Content $PlayLog -Tail 24 -ErrorAction Stop
-            $ui.Log.Text = ($tail -join "`r`n")
-            $ui.Log.ScrollToEnd()
-            $fpsLine = $tail | Where-Object { $_ -match 'fps,' } | Select-Object -Last 1
+            $tail = @(Read-LogTail $PlayLog 24)
+            $logText = ($tail -join "`r`n")
+            if ($logText -ne $ui.Log.Text) {
+                $ui.Log.Text = $logText
+                $ui.Log.ScrollToEnd()
+            }
+            $live = $script:proc -and -not $script:proc.HasExited
+            if (-not $live -and -not $script:proc) { $ui.Fps.Text = TL '— fps · — мс/кадр' '— fps · — ms/frame' }
+            $fpsLine = if ($live) { $tail | Where-Object { $_ -match 'fps,' } | Select-Object -Last 1 } else { $null }
             if ($fpsLine -match '(\d+(?:[.,]\d+)?)\s*fps,\s*(\d+(?:[.,]\d+)?)\s*ms/frame') {
                 $ui.Fps.Text = ((TL '{0} fps · {1} мс/кадр' '{0} fps · {1} ms/frame') -f $Matches[1], $Matches[2])
                 $num = [double]($Matches[1] -replace ',', '.')
@@ -2226,6 +3168,7 @@ $script:GpuShort = if ($gpu.vram -gt 0) { "$($gpu.name) · $($gpu.vram) GB" } el
 $ui.VramDetected.Text = TL "`Видеокарта: $($gpu.name) · видеопамять $($state.vram) ГБ" "`GPU: $($gpu.name) · VRAM $($state.vram) GB"
 (N 'ChkWindowsSafe').IsChecked = $true
 (N 'ChkPower').IsChecked = $true
+(N 'ChkWinPerf').IsChecked = $true
 (N 'ChkLarp').IsChecked = $true
 try {
     $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
@@ -2236,12 +3179,20 @@ try {
 if (-not $GameDir -or -not (Test-Path (Get-TitlePath))) {
     $ui.Status.Text = TL 'Игра не найдена — запусти configure.cmd или поправь game-dir.txt' 'Game not found — run configure.cmd or fix game-dir.txt'
 }
-if (Test-Path $PlayLog) {
-    $tail = Get-Content $PlayLog -Tail 24 -ErrorAction SilentlyContinue
-    if ($tail) { $ui.Log.Text = ($tail -join "`r`n") }
+if ($PlayLog -and (Test-Path -LiteralPath $PlayLog)) {
+    $tail = @(Read-LogTail $PlayLog 24)
+    if ($tail.Count -gt 0) { $ui.Log.Text = ($tail -join "`r`n") }
+} elseif ($script:IsVodka) {
+    $ui.Log.Text = (TL 'VODKA Launcher пишет свой лог в папку раннера: RTXMFG-vodka-*.log — открой её кнопкой «📁» в VODKA.' 'VODKA Launcher writes its own log into the runner folder: RTXMFG-vodka-*.log — open it with “📁” in VODKA.')
 }
 Select-Preset (Get-Bucket $state.vram) | Out-Null
 $ui.State.Text = TL 'ГОТОВ К ЗАПУСКУ' 'READY TO LAUNCH'
+try {
+    $le = Get-Item -LiteralPath $script:CrashLog -ErrorAction SilentlyContinue
+    if ($le -and ((Get-Date) - $le.LastWriteTime).TotalHours -lt 24) {
+        $ui.Status.Text = TL 'В прошлый раз была ошибка — кнопка «Отчёт» отправит её автору' 'The last run logged an error — “Report” sends it to the author'
+    }
+} catch {}
 
 # ---- video background ----
 $videoFile = Join-Path $Root 'media\trailer.mp4'
@@ -2382,6 +3333,41 @@ function Select-GameFolder {
         $ui.Status.Text = (TL 'Не удалось открыть выбор папки: ' 'Could not open the folder picker: ') + $_.Exception.Message
     }
 }
+function Add-RunnerFromFolder {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
+        $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dlg.Description = TL 'Выбери папку нового порта или раннера (launch.ps1, larp.exe или vodka-launcher.exe)' 'Pick the new port or runner folder (launch.ps1, larp.exe or vodka-launcher.exe)'
+        $dlg.ShowNewFolderButton = $false
+        if ($script:RT -and (Test-Path -LiteralPath $script:RT)) { $dlg.SelectedPath = $script:RT }
+        elseif (Test-Path -LiteralPath $Root) { $dlg.SelectedPath = (Split-Path $Root -Parent) }
+        if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+        $path = $dlg.SelectedPath
+        if (Test-RunnerFolder $path) {
+            $full = ([string]$path).TrimEnd([char]'\', [char]'/')
+            $known = $false
+            foreach ($x in @($script:FoundRuntimes)) {
+                if ($x -and ([string]$x).TrimEnd([char]'\', [char]'/') -ieq $full) { $known = $true; break }
+            }
+            if (-not $known) { $script:FoundRuntimes = @($script:FoundRuntimes) + @($full) }
+            $script:RunnerCache = $null
+            $script:SelRuntime = $full
+            Set-ActiveRuntime $full
+            try { Build-RunList } catch {}
+            try { Build-RunnerCards } catch {}
+            Notice 'LarpX' ((TL 'Порт добавлен: ' 'Port added: ') + (Split-Path $full -Leaf) + ' · ' + (Format-RuntimeKind (Get-RuntimeKind $full))) 'Info'
+            $ui.Status.Text = (TL 'Активный порт: ' 'Active port: ') + $full
+            Play-Cue 'ok'
+            return
+        }
+        $game = Resolve-GameDir $path
+        if ($game) { [void](Set-GameFolder $game); return }
+        Notice 'LarpX' (TL 'В этой папке нет ни раннера (launch.ps1, larp.exe, vodka-launcher.exe), ни игры (game_scarlett_master.exe). Выбери папку Larp, CNF-Larp, vodka-win64 или Game.' 'This folder has neither a runner (launch.ps1, larp.exe, vodka-launcher.exe) nor the game (game_scarlett_master.exe). Pick the Larp, CNF-Larp, vodka-win64 or Game folder.') 'Warning'
+        Play-Cue 'warn'
+    } catch {
+        $ui.Status.Text = (TL 'Не удалось открыть выбор папки: ' 'Could not open the folder picker: ') + $_.Exception.Message
+    }
+}
 $win.Add_Drop({
     param($s, $e)
     try {
@@ -2400,7 +3386,7 @@ $win.Add_Drop({
 # except explicit read-only GitHub API calls for public counters.
 # =====================================================================
 
-$script:Ver = '1.8.1'
+$script:Ver = '2.0.0'
 
 function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
     return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
@@ -2615,7 +3601,7 @@ function Close-SelectedProcesses {
 }
 
 function Show-ProcPanel {
-    (N 'Overlay4').Visibility = 'Visible'
+    Show-Fade (N 'Overlay4')
     Update-ProcPanel
 }
 
@@ -2711,8 +3697,8 @@ function Build-ResPanel {
         $rb.Content = $(if ($r -eq 'default') { TL 'как в игре' 'as in game' } else { $r -replace 'x', '×' })
         $rb.Margin = New-Object System.Windows.Thickness 0,0,6,6
         $rb.IsChecked = ($state.res -eq $r)
-        $val = $r
-        $rb.Add_Checked({ param($s, $e) if ($script:syncing) { return }; Set-ResolutionValue $val }.GetNewClosure())
+        $rb.Tag = $r
+        $rb.Add_Checked({ param($s, $e) if ($script:syncing) { return }; if ($s.Tag) { Set-ResolutionValue ([string]$s.Tag) } })
         [void]$panel.Children.Add($rb)
     }
 }
@@ -2884,6 +3870,81 @@ function Format-StatsText($data) {
     return ($l -join "`r`n")
 }
 
+function Save-SessionRecord {
+    if ($script:SessionSaved -or -not $script:SessionStart) { return }
+    try {
+        $secs = [int]((Get-Date) - $script:SessionStart).TotalSeconds
+        if ($secs -lt 5) { return }
+        $avg = ''
+        try {
+            if ($script:fpsHistory -and $script:fpsHistory.Count -gt 0) {
+                $avg = '{0:N1}' -f (($script:fpsHistory | Measure-Object -Average).Average)
+            }
+        } catch {}
+        $csv = Join-Path $LogDir 'sessions.csv'
+        if (-not (Test-Path $csv)) { 'date,durationSec,avgFps,runner' | Set-Content $csv -Encoding UTF8 }
+        ('{0},{1},{2},{3}' -f $script:SessionStart.ToString('s'), $secs, $avg, $script:SessionRunner) | Add-Content $csv -Encoding UTF8
+    } catch {} finally { $script:SessionSaved = $true }
+}
+
+function Get-LocalStatsText {
+    $lines = New-Object System.Collections.Generic.List[string]
+    $sessions = 0; $last = ''
+    try {
+        $f = Join-Path $LogDir 'sessions.log'
+        if (Test-Path $f) {
+            $rows = @(Get-Content -LiteralPath $f -Encoding UTF8 | Where-Object { $_ })
+            $sessions = $rows.Count
+            if ($sessions -gt 0) { $last = [string]$rows[-1] }
+        }
+    } catch {}
+    $minutes = 0; $avgFps = ''; $bestFps = ''; $runners = @{}
+    try {
+        $csv = Join-Path $LogDir 'sessions.csv'
+        if (Test-Path $csv) {
+            $rows = @(Import-Csv -LiteralPath $csv)
+            $secs = 0; $fps = @()
+            foreach ($r in $rows) {
+                $secs += [int]$r.durationSec
+                if ($r.avgFps) {
+                    $v = [double]($r.avgFps -replace ',', '.')
+                    if ($v -gt 0) { $fps += $v }
+                }
+                if ($r.runner) { $runners[$r.runner] = 1 + [int]$runners[$r.runner] }
+            }
+            $minutes = [math]::Round($secs / 60)
+            if ($fps.Count -gt 0) {
+                $avgFps = '{0:N1}' -f (($fps | Measure-Object -Average).Average)
+                $bestFps = '{0:N1}' -f (($fps | Measure-Object -Maximum).Maximum)
+            }
+        }
+    } catch {}
+    $errors = 0; $lastError = ''
+    try {
+        if ($PlayLog -and (Test-Path -LiteralPath $PlayLog)) {
+            $bad = @(Select-String -LiteralPath $PlayLog -SimpleMatch 'Error:' -Encoding UTF8 -ErrorAction SilentlyContinue)
+            $errors = $bad.Count
+            if ($errors -gt 0) { $lastError = ([string]$bad[-1].Line).Trim() }
+        }
+    } catch {}
+    $lines.Add('— Локальная статистика —')
+    $lines.Add(('Сессий: {0} · последняя: {1}' -f $sessions, $(if ($last) { $last } else { '—' })))
+    $lines.Add(('Наиграно: {0} мин · средний fps: {1} · лучший: {2}' -f $minutes, $(if ($avgFps) { $avgFps } else { '—' }), $(if ($bestFps) { $bestFps } else { '—' })))
+    if ($runners.Count -gt 0) {
+        $top = ($runners.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { "$($_.Key) ×$($_.Value)" }) -join ' · '
+        $lines.Add('Запуски по раннерам: ' + $top)
+    }
+    if ($errors -gt 0) { $lines.Add(('Ошибок в логе: {0} · последняя: {1}' -f $errors, $lastError)) }
+    else { $lines.Add('Ошибок в логе: нет') }
+    try {
+        if ($script:CacheStats -and $script:CacheStats.current -and $script:CacheStats.current.ok) {
+            $lines.Add(('Кэш шейдеров: {0:N0} файлов · {1}' -f $script:CacheStats.current.files, (Format-Size ([double]$script:CacheStats.current.bytes))))
+        }
+    } catch {}
+    $lines.Add(('Раннер: {0} · игра: {1}' -f $script:SessionRunner, $(if ($GameDir) { $GameDir } else { 'не найдена' })))
+    return ($lines -join "`r`n")
+}
+
 function Get-SessionCount {
     $n = 0
     try {
@@ -2904,33 +3965,88 @@ function Get-LastFps {
 # ---- session monitor (autonomous sampling while the game runs) ---------
 $script:MonitorPath = Join-Path $Root 'monitor.ps1'
 $script:MonitorBody = @'
+# v3
 param([int]$GamePid, [string]$OutFile, [int]$Seconds = 2)
 $ErrorActionPreference = 'SilentlyContinue'
 $smi = 'C:\Windows\System32\nvidia-smi.exe'
-$head = 'ts,ram_free_mb,vram_used_mb,gpu_util,cpu_load,top_name,top_ws_mb'
+$inv = [Globalization.CultureInfo]::InvariantCulture
+$head = 'ts,ram_free_mb,vram_used_mb,gpu_util,gpu_temp_c,gpu_power_w,gpu_clock_mhz,gpu_mem_clock_mhz,gpu_fan_pct,cpu_load,cpu_temp_c,cpu_clock_mhz,top_name,top_ws_mb'
 Set-Content -Path $OutFile -Value $head -Encoding UTF8
+
+function Num($v) {
+    if ($null -eq $v -or "$v" -eq '') { return '' }
+    try { return ([double]$v).ToString('0.##', [Globalization.CultureInfo]::InvariantCulture) } catch { return '' }
+}
+function Get-CpuTempC {
+    try {
+        $z = Get-CimInstance -Namespace 'root/wmi' -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction Stop | Select-Object -First 1
+        if ($z -and $z.CurrentTemperature) { return [math]::Round(($z.CurrentTemperature / 10) - 273.15, 1) }
+    } catch {}
+    return ''
+}
+
 while ($true) {
     $p = Get-Process -Id $GamePid -ErrorAction SilentlyContinue
     if (-not $p) { break }
+
     $ramFree = 0
     try { $ramFree = [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB) } catch {}
-    $vram = 0; $util = 0
+
+    $vram = 0; $util = 0; $gtemp = ''; $gpower = ''; $gclk = ''; $gmclk = ''; $gfan = ''
     if (Test-Path $smi) {
-        $line = & $smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader,nounits 2>$null | Select-Object -First 1
-        if ($line -match '(\d+)\s*,\s*(\d+)') { $vram = [int]$Matches[1]; $util = [int]$Matches[2] }
+        $q = 'memory.used,utilization.gpu,temperature.gpu,power.draw,clocks.gr,clocks.mem,fan.speed'
+        $line = & $smi --query-gpu=$q --format=csv,noheader,nounits 2>$null | Select-Object -First 1
+        if ($line) {
+            $f = @($line -split ',' | ForEach-Object { $_.Trim() })
+            if ($f.Count -ge 2) { [void][int]::TryParse($f[0], [ref]$vram); [void][int]::TryParse($f[1], [ref]$util) }
+            if ($f.Count -ge 3 -and $f[2] -match '^\d+(\.\d+)?$') { $gtemp = $f[2] }
+            if ($f.Count -ge 4 -and $f[3] -match '^\d+(\.\d+)?$') { $gpower = $f[3] }
+            if ($f.Count -ge 5 -and $f[4] -match '^\d+(\.\d+)?$') { $gclk = $f[4] }
+            if ($f.Count -ge 6 -and $f[5] -match '^\d+(\.\d+)?$') { $gmclk = $f[5] }
+            if ($f.Count -ge 7 -and $f[6] -match '^\d+(\.\d+)?$') { $gfan = $f[6] }
+        }
     }
-    $cpu = 0
+
+    $cpu = 0; $cclk = ''
     try { $cpu = [int]((Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average) } catch {}
+    try { $cclk = [int](Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty CurrentClockSpeed) } catch {}
+    $ctemp = Get-CpuTempC
+
     $topName = ''; $topWs = 0
     $top = Get-Process | Where-Object { $_.Id -ne $GamePid -and $_.Id -ne $PID -and $_.Id -gt 4 } | Sort-Object WorkingSet64 -Descending | Select-Object -First 1
-    if ($top) { $topName = $top.ProcessName; $topWs = [int]($top.WorkingSet64 / 1MB) }
-    ('{0},{1},{2},{3},{4},{5},{6}' -f (Get-Date -Format 'HH:mm:ss'), $ramFree, $vram, $util, $cpu, $topName, $topWs) | Add-Content -Path $OutFile -Encoding UTF8
+    if ($top) { $topName = $top.ProcessName -replace ',', '_'; $topWs = [int]($top.WorkingSet64 / 1MB) }
+
+    $row = @(
+        (Get-Date -Format 'HH:mm:ss'),
+        [string]$ramFree,
+        [string]$vram,
+        [string]$util,
+        (Num $gtemp),
+        (Num $gpower),
+        (Num $gclk),
+        (Num $gmclk),
+        (Num $gfan),
+        [string]$cpu,
+        (Num $ctemp),
+        [string]$cclk,
+        $topName,
+        [string]$topWs
+    ) -join ','
+    Add-Content -Path $OutFile -Value $row -Encoding UTF8
     Start-Sleep -Seconds $Seconds
 }
+
 '@
 
 function Ensure-MonitorScript {
-    if (-not (Test-Path $script:MonitorPath)) {
+    $need = $true
+    if (Test-Path $script:MonitorPath) {
+        try {
+            $txt = [IO.File]::ReadAllText($script:MonitorPath)
+            if ($txt -match '# v3') { $need = $false }
+        } catch { $need = $true }
+    }
+    if ($need) {
         [IO.File]::WriteAllText($script:MonitorPath, $script:MonitorBody, (New-Object Text.UTF8Encoding($true)))
     }
 }
@@ -2956,6 +4072,99 @@ function Stop-SessionMonitor {
     $script:MonitorProc = $null
 }
 
+function Get-MonitorLast {
+    $f = $script:MonitorOut
+    if (-not $f -or -not (Test-Path -LiteralPath $f)) { return $null }
+    try {
+        $line = Get-Content -LiteralPath $f -Tail 1 -Encoding UTF8
+        if (-not $line) { return $null }
+        $h = @{}
+        $head = 'ts,ram_free_mb,vram_used_mb,gpu_util,gpu_temp_c,gpu_power_w,gpu_clock_mhz,gpu_mem_clock_mhz,gpu_fan_pct,cpu_load,cpu_temp_c,cpu_clock_mhz,top_name,top_ws_mb'
+        if ($line -eq $head) { return $null }
+        $cols = $head -split ','
+        $vals = $line -split ','
+        for ($i = 0; $i -lt $cols.Count -and $i -lt $vals.Count; $i++) { $h[$cols[$i]] = $vals[$i] }
+        return $h
+    } catch { return $null }
+}
+
+function Get-SessionReport {
+    $files = @(Get-ChildItem $LogDir -Filter 'monitor-*.csv' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+    if ($files.Count -eq 0) { return $null }
+    $rows = @()
+    try { $rows = @(Import-Csv $files[0].FullName) } catch {}
+    if ($rows.Count -lt 3) { return $null }
+    $minRam = 999999; $maxVram = 0; $maxCpu = 0; $maxGpu = 0; $maxTemp = 0; $maxCpuTemp = 0
+    $sumUtil = 0; $nUtil = 0; $topName = ''; $topWs = 0
+    foreach ($r in $rows) {
+        if ($r.ram_free_mb -match '^\d+$') { $rf = [int]$r.ram_free_mb; if ($rf -lt $minRam) { $minRam = $rf } }
+        if ($r.vram_used_mb -match '^\d+$') { $vm = [int]$r.vram_used_mb; if ($vm -gt $maxVram) { $maxVram = $vm } }
+        if ($r.cpu_load -match '^\d+$') { $cu = [int]$r.cpu_load; if ($cu -gt $maxCpu) { $maxCpu = $cu } }
+        if ($r.gpu_util -match '^\d+$') { $gu = [int]$r.gpu_util; $sumUtil += $gu; $nUtil++; if ($gu -gt $maxGpu) { $maxGpu = $gu } }
+        if ($r.gpu_temp_c -match '^\d+$') { $gt = [int]$r.gpu_temp_c; if ($gt -gt $maxTemp) { $maxTemp = $gt } }
+        if ($r.cpu_temp_c -match '^\d+(\.\d+)?$') { $ct = [double]$r.cpu_temp_c; if ($ct -gt $maxCpuTemp) { $maxCpuTemp = $ct } }
+        if ($r.top_ws_mb -match '^\d+$' -and [int]$r.top_ws_mb -gt $topWs) { $topWs = [int]$r.top_ws_mb; $topName = [string]$r.top_name }
+    }
+    $avgUtil = if ($nUtil -gt 0) { [math]::Round($sumUtil / $nUtil) } else { 0 }
+    return [pscustomobject]@{
+        file = $files[0].FullName
+        samples = $rows.Count
+        minRamMb = $minRam
+        maxVramMb = $maxVram
+        maxCpu = $maxCpu
+        avgGpu = $avgUtil
+        maxGpu = $maxGpu
+        maxGpuTemp = $maxTemp
+        maxCpuTemp = $maxCpuTemp
+        topName = $topName
+        topWsMb = $topWs
+    }
+}
+
+function Write-SessionReport {
+    if ($script:SessionReported) { return }
+    try {
+        $s = Get-SessionReport
+        if (-not $s) { return }
+        $script:SessionReported = $true
+        $dir = Join-Path $LogDir 'reports'
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        $fps = ''
+        try {
+            $tail = @(Read-LogTail $PlayLog 400)
+            $vals = @()
+            foreach ($ln in $tail) {
+                if ($ln -match '(\d+(?:[.,]\d+)?)\s*fps,\s*(\d+(?:[.,]\d+)?)\s*ms/frame') { $vals += [double]($Matches[1] -replace ',', '.') }
+            }
+            if ($vals.Count -gt 0) {
+                $avg = [math]::Round(($vals | Measure-Object -Average).Average, 1)
+                $min = ($vals | Measure-Object -Minimum).Minimum
+                $fps = "$avg fps avg, $min fps min"
+            }
+        } catch {}
+        $name = 'session-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.md'
+        $path = Join-Path $dir $name
+        $lines = @(
+            '# LarpX session report',
+            '',
+            "version: $($script:Version)",
+            "when: $((Get-Date).ToString('s'))",
+            "runner: $(Split-Path $RT -Leaf)",
+            "fps: $fps",
+            "samples: $($s.samples)",
+            "ram free, min: $($s.minRamMb) MB",
+            "vram peak: $($s.maxVramMb) MB",
+            "gpu load: avg $($s.avgGpu)%, peak $($s.maxGpu)%",
+            "gpu temp, peak: $($s.maxGpuTemp) C",
+            "cpu load, peak: $($s.maxCpu)%",
+            "cpu temp, peak: $($s.maxCpuTemp) C",
+            "top process: $($s.topName) ($($s.topWsMb) MB)",
+            "raw csv: $(Split-Path $s.file -Leaf)"
+        )
+        [IO.File]::WriteAllText($path, ($lines -join "`r`n"), (New-Object Text.UTF8Encoding($true)))
+    } catch {}
+}
+
 function Get-SessionDiagnosis {
     $l = New-Object System.Collections.Generic.List[string]
     $files = @(Get-ChildItem $LogDir -Filter 'monitor-*.csv' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
@@ -2964,6 +4173,7 @@ function Get-SessionDiagnosis {
     try { $rows = @(Import-Csv $files[0].FullName) } catch {}
     if ($rows.Count -lt 10) { return $null }
     $minRam = 999999; $maxVram = 0; $maxCpu = 0; $topName = ''; $topWs = 0; $lowRamHits = 0
+    $maxTemp = 0; $maxCpuTemp = 0; $maxGpu = 0
     foreach ($r in $rows) {
         $rf = [int]$r.ram_free_mb
         if ($rf -lt $minRam) { $minRam = $rf }
@@ -2973,6 +4183,9 @@ function Get-SessionDiagnosis {
         $cu = [int]$r.cpu_load
         if ($cu -gt $maxCpu) { $maxCpu = $cu }
         if ([int]$r.top_ws_mb -gt $topWs) { $topWs = [int]$r.top_ws_mb; $topName = [string]$r.top_name }
+        if ($r.gpu_temp_c -match '^\d+$') { $gt = [int]$r.gpu_temp_c; if ($gt -gt $maxTemp) { $maxTemp = $gt } }
+        if ($r.cpu_temp_c -match '^\d+(\.\d+)?$') { $ct = [double]$r.cpu_temp_c; if ($ct -gt $maxCpuTemp) { $maxCpuTemp = $ct } }
+        if ($r.gpu_util -match '^\d+$') { $gu = [int]$r.gpu_util; if ($gu -gt $maxGpu) { $maxGpu = $gu } }
     }
     $vramTotal = [int]$state.vram * 1024
     $found = $false
@@ -2995,6 +4208,14 @@ function Get-SessionDiagnosis {
     if (-not $found) {
         $l.Add((TL '• Просадок по памяти и CPU не зафиксировано — система отработала ровно.' '• No memory or CPU drops detected — the system held up fine.'))
     }
+    if ($maxTemp -ge 84) {
+        $l.Add(((TL '• GPU грелась до {0} °C — подними вентиляторы или опусти лимит кадров.' '• GPU peaked at {0} °C — raise the fans or lower the frame cap.') -f $maxTemp))
+    }
+    if ($maxCpuTemp -ge 90) {
+        $l.Add(((TL '• CPU грелся до {0} °C — проверь охлаждение и план питания.' '• CPU peaked at {0} °C — check cooling and the power plan.') -f [math]::Round($maxCpuTemp, 1)))
+    }
+    $peak = (TL 'Пик: GPU {0}% · {1} °C · VRAM {2:N0} МБ · ОЗУ свободно {3:N0} МБ' 'Peak: GPU {0}% · {1} °C · VRAM {2:N0} MB · RAM free {3:N0} MB') -f $maxGpu, $maxTemp, $maxVram, $minRam
+    $l.Add($peak)
     $samplesLine = (TL 'Замеров: {0}, файл {1}' 'Samples: {0}, file {1}') -f $rows.Count, (Split-Path $files[0].FullName -Leaf)
     $l.Add($samplesLine)
     return ($l -join "`r`n")
@@ -3013,7 +4234,7 @@ function Update-Diagnosis {
 
 # ---- wiring -------------------------------------------------------------
 function Show-AdvPanel {
-    (N 'Overlay7').Visibility = 'Visible'
+    Show-Fade (N 'Overlay7')
     Build-ResPanel
     Update-Advice
     Update-FpsEstimate
@@ -3039,7 +4260,9 @@ function Update-StatsView {
         $script:StatsPoll.Add_Tick({ Complete-StatsRefresh })
     }
     $script:StatsPoll.Start()
-    if (-not $script:StatsAt) { $box.Text = TL 'Загружаю счётчики…' 'Loading counters…' }
+    if (-not $script:StatsAt) { $box.Text = (TL 'Загружаю счётчики…' 'Loading counters…') + "
+
+" + (Get-LocalStatsText) }
 }
 
 function Complete-StatsRefresh {
@@ -3050,9 +4273,12 @@ function Complete-StatsRefresh {
     if ($script:StatsJob.State -eq 'Running') { return }
     $box = N 'TxtStats'
     $when = N 'TxtStatsWhen'
+    $local = Get-LocalStatsText
     try {
         if ($script:StatsJob.State -ne 'Completed') {
-            if ($box) { $box.Text = TL 'Не удалось получить счётчики GitHub — проверь интернет.' 'Could not read GitHub counters — check the connection.' }
+            if ($box) { $box.Text = (TL 'Не удалось получить счётчики GitHub — проверь интернет.' 'Could not read GitHub counters — check the connection.') + "
+
+" + $local }
             if ($when) { $when.Text = TL 'Обновление не удалось' 'Refresh failed' }
             return
         }
@@ -3062,16 +4288,22 @@ function Complete-StatsRefresh {
             $code = 0
             if ($data.code) { $code = [int]$data.code }
             if ($code -eq 403 -or $code -eq 429) {
-                if ($box) { $box.Text = TL 'GitHub ограничил запросы: 60 в час на IP. Это лимит GitHub, а не сбой лаунчера — счётчики вернутся после сброса, обычно в течение часа.' 'GitHub rate limit reached: 60 per hour per IP. This is the GitHub limit, not a launcher failure — counters return after the reset, usually within an hour.' }
+                if ($box) { $box.Text = (TL 'GitHub ограничил запросы: 60 в час на IP. Счётчики вернутся после сброса, обычно в течение часа.' 'GitHub rate limit reached: 60 per hour per IP. Counters return after the reset, usually within an hour.') + "
+
+" + $local }
                 if ($when) { $when.Text = TL 'Лимит GitHub — автообновление приостановлено' 'GitHub limit — auto-refresh paused' }
                 Stop-StatsTimer
             } else {
-                if ($box) { $box.Text = (TL 'Не удалось получить счётчики GitHub (HTTP ' 'Could not read GitHub counters (HTTP ') + $code + ').' }
+                if ($box) { $box.Text = (TL 'Не удалось получить счётчики GitHub (HTTP ' 'Could not read GitHub counters (HTTP ') + $code + ').' + "
+
+" + $local }
                 if ($when) { $when.Text = TL 'Обновление не удалось' 'Refresh failed' }
             }
             return
         }
-        if ($box) { $box.Text = Format-StatsText $data }
+        if ($box) { $box.Text = (Format-StatsText $data) + "
+
+" + $local }
         if ($when) {
             if ($null -eq $script:StatsBase) { $script:StatsBase = [int]$script:StatsTotal }
             $delta = [int]$script:StatsTotal - [int]$script:StatsBase
@@ -3104,7 +4336,7 @@ function Stop-StatsTimer {
 }
 
 function Show-StatsPanel {
-    (N 'Overlay6').Visibility = 'Visible'
+    Show-Fade (N 'Overlay6')
     Start-StatsTimer
 }
 
@@ -3128,6 +4360,36 @@ Update-SysChip
 (N 'Overlay5').Add_MouseLeftButtonDown({ param($s, $e) if ($e.OriginalSource -eq (N 'Overlay5')) { (N 'Overlay5').Visibility = 'Collapsed' } })
 (N 'BtnCloseStats').Add_Click({ (N 'Overlay6').Visibility = 'Collapsed'; Stop-StatsTimer })
 (N 'BtnStatsRefresh').Add_Click({ Update-StatsView })
+(N 'BtnStatsLogs').Add_Click({ try { Start-Process explorer.exe $LogDir } catch {} })
+(N 'BtnStatsCopy').Add_Click({
+    try {
+        Set-Clipboard -Value ((N 'TxtStats').Text)
+        $ui.Status.Text = TL 'Статистика скопирована' 'Stats copied'
+    } catch { $ui.Status.Text = 'copy: ' + $_.Exception.Message }
+})
+(N 'BtnStatsCsv').Add_Click({
+    try {
+        $rep = Join-Path $LogDir 'reports'
+        New-Item -ItemType Directory -Force $rep | Out-Null
+        $out = Join-Path $rep ('sessions-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.csv')
+        $src = Join-Path $LogDir 'sessions.csv'
+        if (Test-Path -LiteralPath $src) {
+            Copy-Item -LiteralPath $src -Destination $out -Force
+        } else {
+            $rows = @()
+            $f = Join-Path $LogDir 'sessions.log'
+            if (Test-Path -LiteralPath $f) {
+                $rows = @(Get-Content -LiteralPath $f -Encoding UTF8 | Where-Object { $_ } | ForEach-Object {
+                    [pscustomobject]@{ date = [string]$_; durationSec = ''; avgFps = ''; runner = '' }
+                })
+            }
+            if ($rows.Count -eq 0) { $rows = @([pscustomobject]@{ date = ''; durationSec = ''; avgFps = ''; runner = '' }) }
+            $rows | Export-Csv -LiteralPath $out -NoTypeInformation -Encoding UTF8
+        }
+        $ui.Status.Text = (TL 'Сессии выгружены: ' 'Sessions exported: ') + $out
+        Notice 'LarpX' (TL 'CSV сессий готов' 'Sessions CSV ready') 'Info'
+    } catch { $ui.Status.Text = 'csv: ' + $_.Exception.Message }
+})
 (N 'BtnCloseAdv').Add_Click({ (N 'Overlay7').Visibility = 'Collapsed' })
 (N 'BtnAdvApply').Add_Click({ Save-Config; (N 'Overlay7').Visibility = 'Collapsed'; $ui.Status.Text = TL 'Настройки сохранены' 'Settings saved'; Play-Cue 'ok' })
 (N 'Overlay7').Add_MouseLeftButtonDown({ param($s, $e) if ($e.OriginalSource -eq (N 'Overlay7')) { (N 'Overlay7').Visibility = 'Collapsed' } })
@@ -3187,15 +4449,19 @@ function New-TuneSteps {
 
     $regStep = {
         param($path, $name, $value, $kind, $label)
-        $p = $path; $n = $name; $v = $value; $k = $kind; $lb = $label
         return [pscustomobject]@{
-            label = $lb
+            label = $label
+            path = $path
+            name = $name
+            value = $value
+            kind = $kind
             run = {
-                if ($p -notlike 'HKCU:*') { throw (TL 'запрещённый путь: ' 'forbidden path: ') + $p }
-                $script:TuneRegs.Add((Get-RegState $p $n))
-                Set-RegState $p $n $v $k
-                return $lb
-            }.GetNewClosure()
+                param($st)
+                if ($st.path -notlike 'HKCU:*') { throw (TL 'запрещённый путь: ' 'forbidden path: ') + $st.path }
+                $script:TuneRegs.Add((Get-RegState $st.path $st.name))
+                Set-RegState $st.path $st.name $st.value $st.kind
+                return $st.label
+            }
         }
     }
 
@@ -3212,6 +4478,41 @@ function New-TuneSteps {
             [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' $exe 'GpuPreference=2;' 'String' (TL 'GPU-приоритет игры: высокая производительность' 'game GPU preference: high performance')))
             [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' $exe '~ DISABLEDXMAXIMIZEDWINDOWEDMODE' 'String' (TL 'оптимизации полного экрана отключены' 'fullscreen optimizations off')))
         }
+    }
+
+    if ((N 'ChkVisualFx').IsChecked) {
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects' 'VisualFXSetting' 2 'DWord' (TL 'визуальные эффекты: приоритет производительности' 'visual effects: performance first')))
+        [void]$steps.Add((& $regStep 'HKCU:\Control Panel\Desktop' 'MenuShowDelay' '0' 'String' (TL 'задержка меню убрана' 'menu delay removed')))
+        [void]$steps.Add((& $regStep 'HKCU:\Control Panel\Desktop' 'DragFullWindows' '0' 'String' (TL 'перетаскивание окон без содержимого' 'drag windows without content')))
+        [void]$steps.Add((& $regStep 'HKCU:\Control Panel\Desktop\WindowMetrics' 'MinAnimate' '0' 'String' (TL 'анимация сворачивания выключена' 'minimize animation off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarAnimations' 0 'DWord' (TL 'анимации панели задач выключены' 'taskbar animations off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ListviewAlphaSelect' 0 'DWord' (TL 'прозрачное выделение выключено' 'translucent selection off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ListviewShadow' 0 'DWord' (TL 'тени значков выключены' 'icon shadows off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' 'EnableTransparency' 0 'DWord' (TL 'прозрачность Windows выключена' 'Windows transparency off')))
+    }
+
+    if ((N 'ChkWinPerf').IsChecked) {
+        $games = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games'
+        [void]$steps.Add((& $regStep $games 'GPU Priority' 8 'DWord' (TL 'игровой приоритет GPU: 8' 'game GPU priority: 8')))
+        [void]$steps.Add((& $regStep $games 'Priority' 6 'DWord' (TL 'приоритет игровых задач: 6' 'game task priority: 6')))
+        [void]$steps.Add((& $regStep $games 'Scheduling Category' 'High' 'String' (TL 'категория планирования: High' 'scheduling category: High')))
+        [void]$steps.Add((& $regStep $games 'SFIO Priority' 'High' 'String' (TL 'приоритет ввода-вывода: High' 'I/O priority: High')))
+        [void]$steps.Add((& $regStep $games 'Background Only' 'False' 'String' (TL 'игры не считаются фоновой задачей' 'games are not a background task')))
+        $gcs = 'HKCU:\System\GameConfigStore'
+        [void]$steps.Add((& $regStep $gcs 'GameDVR_FSEBehaviorMode' 2 'DWord' (TL 'эксклюзивный полный экран (FSE)' 'exclusive fullscreen (FSE)')))
+        [void]$steps.Add((& $regStep $gcs 'GameDVR_HonorUserFSEBehaviorMode' 1 'DWord' (TL 'уважать настройку FSE' 'honor the FSE setting')))
+        [void]$steps.Add((& $regStep $gcs 'GameDVR_DXGIHonorFSEWindowsCompatible' 1 'DWord' (TL 'DXGI: полноэкранный режим без подмены' 'DXGI: no fullscreen swap')))
+        [void]$steps.Add((& $regStep $gcs 'GameDVR_EFSEFeatureFlags' 0 'DWord' (TL 'флаги EFSE обнулены' 'EFSE flags cleared')))
+        $gdvr = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR'
+        [void]$steps.Add((& $regStep $gdvr 'GameDVR_Enabled' 0 'DWord' (TL 'Game DVR выключен' 'Game DVR off')))
+        [void]$steps.Add((& $regStep $gdvr 'AppCaptureEnabled' 0 'DWord' (TL 'захват приложения выключен' 'app capture off')))
+        [void]$steps.Add((& $regStep $gdvr 'HistoricalCaptureEnabled' 0 'DWord' (TL 'фоновая история захвата выключена' 'background capture history off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\GameBar' 'UseNexusForGameBarEnabled' 0 'DWord' (TL 'Game Bar без Nexus' 'Game Bar without Nexus')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\GameBar' 'ShowStartupPanel' 0 'DWord' (TL 'стартовая панель Game Bar скрыта' 'Game Bar startup panel hidden')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' 'GlobalUserDisabled' 1 'DWord' (TL 'фоновые приложения отключены' 'background apps disabled')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' 'BackgroundAppToggle' 0 'DWord' (TL 'поиск не работает в фоне' 'search does not run in background')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SilentInstalledAppsEnabled' 0 'DWord' (TL 'тихая установка приложений запрещена' 'silent app installs off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'StartupDelayInMSec' 0 'DWord' (TL 'задержка старта оболочки снята' 'shell startup delay removed')))
     }
 
     if ((N 'ChkLarp').IsChecked) {
@@ -3305,7 +4606,7 @@ function Start-TuneAnimated {
             $st2 = N 'TxtTuneStep'
             if ($st2) { $st2.Text = (($script:TuneIdx) -as [string]) + '/' + $total + ' · ' + $step.label }
             try {
-                $res = & $step.run
+                $res = & $step.run $step
                 Add-TuneLine ('✔ ' + $step.label)
                 if ($res) { Add-TuneLine ('   ' + $res) }
             } catch {
@@ -3316,38 +4617,6 @@ function Start-TuneAnimated {
         })
     }
     $script:TuneTimer.Start()
-}
-
-# ---- 1.8: game folder auto-detect --------------------------------------
-function Find-GameDir {
-    $patterns = @('game_scarlett_master.exe')
-    $roots = New-Object System.Collections.Generic.List[string]
-    $roots.Add((Split-Path $Root -Parent))
-    $roots.Add($Root)
-    $roots.Add((Join-Path $env:USERPROFILE 'Downloads'))
-    $roots.Add((Join-Path $env:USERPROFILE 'Desktop'))
-    foreach ($base in $roots) {
-        try {
-            if (-not (Test-Path $base)) { continue }
-            foreach ($dir in @(Get-ChildItem $base -Directory -ErrorAction SilentlyContinue)) {
-                foreach ($p in $patterns) {
-                    if (Test-Path (Join-Path $dir.FullName $p)) { return $dir.FullName }
-                    $g = Join-Path $dir.FullName 'Game'
-                    if (Test-Path (Join-Path $g $p)) { return $g }
-                }
-            }
-        } catch {}
-    }
-    return $null
-}
-
-if (-not $GameDir -or -not (Test-Path (Get-TitlePath))) {
-    $found = Find-GameDir
-    if ($found) {
-        $script:GameDir = $found
-        try { Set-Content -Path $GameDirFile -Value $found -Encoding UTF8 } catch {}
-        $ui.Status.Text = (TL 'Игра найдена автоматически: ' 'Game found automatically: ') + $found
-    }
 }
 
 # ---- 1.8: GTA VI trailer on the background -----------------------------
@@ -3425,7 +4694,667 @@ function Test-LauncherUpdate {
 }
 
 (N 'BtnUpdate').Add_Click({ Test-LauncherUpdate })
+# =====================================================================
+# Ready-made settings.ini profiles (author: Marshall Majestic)
+# =====================================================================
+$script:PresetAuthor = 'Marshall Majestic'
+$script:PresetTg = 'https://t.me/marshall_majestic'
+
+$script:PresetTexts = @{
+    quality = @'
+[picture]
+frame_generation = 4x
+frame_generator = dlss
+upscaler_mode = quality
+reflex = on
+first_person = off
+upscaler_sharpening = 1
+upscaler = dlss
+
+[untested]
+desired_fps = 60
+directional_shadow_quality = high
+global_illumination_quality = high
+graphics_quality_preset = 3
+lighting_quality = high
+local_shadow_quality = high
+mirror_quality = medium
+particle_quality = high
+reflection_quality = high
+texture_quality = ultra
+volumetrics_quality = ultra
+water_quality = ultra
+bvh_quality = ultra
+hair_gpu_memory_budget = medium
+vehicle_lod_bias = 1
+vehicle_hd_count = 8
+'@
+    balance = @'
+[picture]
+frame_generation = 2x
+frame_generator = dlss
+upscaler_mode = quality
+reflex = on
+first_person = off
+upscaler_sharpening = 1
+upscaler = dlss
+
+[untested]
+desired_fps = 60
+directional_shadow_quality = medium
+global_illumination_quality = high
+graphics_quality_preset = 2
+lighting_quality = high
+local_shadow_quality = medium
+mirror_quality = low
+particle_quality = high
+reflection_quality = high
+texture_quality = high
+volumetrics_quality = high
+water_quality = high
+bvh_quality = high
+hair_gpu_memory_budget = medium
+vehicle_lod_bias = 1
+vehicle_hd_count = 8
+'@
+    perf = @'
+[picture]
+frame_generation = 2x
+frame_generator = dlss
+upscaler_mode = performance
+reflex = boost
+first_person = off
+upscaler_sharpening = 1
+upscaler = dlss
+
+[untested]
+desired_fps = 60
+directional_shadow_quality = medium
+global_illumination_quality = medium
+graphics_quality_preset = 1
+lighting_quality = medium
+local_shadow_quality = medium
+mirror_quality = low
+particle_quality = medium
+reflection_quality = medium
+texture_quality = medium
+volumetrics_quality = medium
+water_quality = medium
+bvh_quality = medium
+hair_gpu_memory_budget = low
+vehicle_lod_bias = 0
+vehicle_hd_count = 4
+'@
+}
+
+function Get-SelectedPresetName {
+    if ((N 'SegPreBalance').IsChecked) { return 'balance' }
+    if ((N 'SegPrePerf').IsChecked) { return 'perf' }
+    return 'quality'
+}
+
+function Get-SettingsTargets {
+    $list = New-Object System.Collections.Generic.List[string]
+    $roots = New-Object System.Collections.Generic.List[string]
+    $roots.Add($Root)
+    $parent = Split-Path $Root -Parent
+    foreach ($d in (Get-ChildItem $parent -Directory -ErrorAction SilentlyContinue)) { $roots.Add($d.FullName) }
+    foreach ($r in $roots) {
+        $data = Join-Path $r 'data'
+        if (Test-Path $data) {
+            foreach ($dir in (Get-ChildItem $data -Directory -ErrorAction SilentlyContinue)) {
+                $f = Join-Path $dir.FullName 'settings.ini'
+                if (Test-Path $f) { $list.Add($f) }
+            }
+        }
+        $f2 = Join-Path $r 'settings.ini'
+        if (Test-Path $f2) { $list.Add($f2) }
+    }
+    $vodkaData = Join-Path $env:APPDATA 'app.skuza.vodka\data'
+    $vodkaCfg = Join-Path $env:APPDATA 'app.skuza.vodka\launcher-config.json'
+    if (Test-Path $vodkaCfg) {
+        try { $vc = Get-Content $vodkaCfg -Raw -Encoding UTF8 | ConvertFrom-Json; if ($vc.paths.dataDir) { $vodkaData = [string]$vc.paths.dataDir } } catch {}
+    }
+    if (Test-Path $vodkaData) {
+        foreach ($dir in (Get-ChildItem $vodkaData -Directory -ErrorAction SilentlyContinue)) {
+            $f = Join-Path $dir.FullName 'settings.ini'
+            if (Test-Path $f) { $list.Add($f) }
+        }
+    }
+    return @($list | Select-Object -Unique)
+}
+
+function Update-PresetPanel {
+    $name = Get-SelectedPresetName
+    $reco = N 'TxtPresetReco'
+    if ($reco) { $reco.Text = ((TL 'Рекомендуется: NVIDIA RTX 5060 · Ryzen 7 · 16 ГБ ОЗУ' 'Recommended: NVIDIA RTX 5060 · Ryzen 7 · 16 GB RAM') + ' · ' + $script:GpuShort) }
+    $titles = @{ quality = (TL 'Качество — как в исходнике автора' 'Quality — the author''s original'); balance = (TL 'Баланс — текстуры на шаг ниже' 'Balance — textures one step down'); perf = (TL 'Производительность — выше fps' 'Performance — more fps') }
+    $info = N 'TxtPresetInfo'
+    if ($info) {
+        $lines = @($script:PresetTexts[$name] -split "`r?`n" | Where-Object { $_ -and -not $_.StartsWith('[') })
+        $info.Text = ($titles[$name] + "`r`n" + ($lines -join ' · '))
+    }
+    $found = @(Get-SettingsTargets)
+    $files = N 'TxtPresetFiles'
+    if ($files) {
+        if ($found.Count -eq 0) {
+            $files.Text = TL 'settings.ini не найден ни в LarpX, ни в соседних папках — укажи папку игры.' 'settings.ini was not found in LarpX or the neighbouring folders — set the game folder.'
+        } else {
+            $files.Text = ((TL 'Найдено файлов: {0}' 'Files found: {0}') -f $found.Count) + " — " + (($found | ForEach-Object { (Split-Path $_ -Leaf) + ' @ ' + ((Get-Item $_).Directory.Parent.Parent.Name) }) -join '; ')
+        }
+    }
+}
+
+function Apply-SettingsPreset {
+    $name = Get-SelectedPresetName
+    $targets = @(Get-SettingsTargets)
+    $log = N 'TxtPresetLog'
+    $out = New-Object System.Collections.Generic.List[string]
+    if ($targets.Count -eq 0) {
+        $out.Add((TL 'Нечего менять: settings.ini не найден.' 'Nothing to change: settings.ini was not found.'))
+        if ($log) { $log.Text = ($out -join "`r`n") }
+        return
+    }
+    $text = (($script:PresetTexts[$name] -split "`r?`n") -join "`r`n")
+    if (-not $text.EndsWith("`r`n")) { $text += "`r`n" }
+    $stamp = (Get-Date -Format 'yyyyMMdd-HHmmss')
+    $bak = ((N 'ChkPresetBak').IsChecked -eq $true)
+    foreach ($t in $targets) {
+        try {
+            if ($bak) { Copy-Item -LiteralPath $t -Destination ($t + '.bak-' + $stamp) -Force }
+            [IO.File]::WriteAllText($t, $text, (New-Object Text.UTF8Encoding($false)))
+            $out.Add('OK  ' + $t)
+        } catch {
+            $out.Add('ERR ' + $t + ' — ' + $_.Exception.Message)
+        }
+    }
+    $out.Add('')
+    $doneLine = (TL 'Готово. Профиль: {0}. Бэкапы рядом: *.bak-{1}' 'Done. Profile: {0}. Backups next to the files: *.bak-{1}') -f $name, $stamp
+    $out.Add($doneLine)
+    if ($log) { $log.Text = ($out -join "`r`n") }
+    $ui.Status.Text = ((TL 'Применены готовые настройки: {0} файлов' 'Ready-made settings applied: {0} files') -f $targets.Count)
+    Play-Cue 'ok'
+    Notice 'LarpX' ((TL 'Настройки автора применены ({0} файлов)' 'Author settings applied ({0} files)') -f $targets.Count) 'Info'
+    Update-PresetPanel
+}
+
+function Show-Presets {
+    Show-Fade (N 'Overlay8')
+    Update-PresetPanel
+}
+
+# ---- smooth overlay animation -----------------------------------------
+function Show-Fade($el) {
+    if (-not $el) { return }
+    $el.Visibility = 'Visible'
+    $el.Opacity = 0
+    $anim = New-Object System.Windows.Media.Animation.DoubleAnimation 0, 1, ([TimeSpan]::FromMilliseconds(170))
+    try { $el.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $anim) } catch { $el.Opacity = 1 }
+}
+
+(N 'RailPresets').Add_Click({ Show-Presets })
+(N 'BtnClosePresets').Add_Click({ (N 'Overlay8').Visibility = 'Collapsed' })
+(N 'Overlay8').Add_MouseLeftButtonDown({ param($s, $e) if ($e.OriginalSource -eq (N 'Overlay8')) { (N 'Overlay8').Visibility = 'Collapsed' } })
+(N 'BtnPresetRefresh').Add_Click({ Update-PresetPanel })
+(N 'BtnPresetApply').Add_Click({ Apply-SettingsPreset })
+(N 'SegPreQuality').Add_Click({ Update-PresetPanel })
+(N 'SegPreBalance').Add_Click({ Update-PresetPanel })
+(N 'SegPrePerf').Add_Click({ Update-PresetPanel })
+(N 'BtnTg').Add_Click({ Start-Process $script:PresetTg })
+(N 'BtnTg').ToolTip = TL 'Telegram-канал автора конфигов: Marshall Majestic' 'Telegram channel of the settings author: Marshall Majestic'
+
+# window fade-in
+$win.Add_Loaded({
+    try {
+        $win.Opacity = 0
+        $a = New-Object System.Windows.Media.Animation.DoubleAnimation 0, 1, ([TimeSpan]::FromMilliseconds(320))
+        $win.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $a)
+    } catch { $win.Opacity = 1 }
+})
+
+
+# ---- runner scan and first-run path prompt -----------------------------
+$script:RunnerJob = $null
+$script:RunnerTimer = $null
+$script:DeepJob = $null
+$script:DeepTimer = $null
+if (-not $script:FoundRuntimes) { $script:FoundRuntimes = @() }
+
+function Start-RunnerScan {
+    if ($script:RunnerJob -and $script:RunnerJob.State -eq 'Running') { return }
+    $ui.Status.Text = TL 'Сканирую диск на larp.exe / vodka.exe…' 'Scanning the disk for larp.exe / vodka.exe…'
+    $script:RunnerJob = Start-Job -ScriptBlock {
+        $names = @('larp.exe','vodka.exe')
+        $roots = @()
+        foreach ($d in @('C:\','D:\','E:\','F:\')) { if (Test-Path -LiteralPath $d) { $roots += $d } }
+        $extra = @((Join-Path $env:USERPROFILE 'Downloads'), (Join-Path $env:USERPROFILE 'Desktop'), (Join-Path $env:USERPROFILE 'Documents'))
+        foreach ($d in $roots) {
+            $extra += (Join-Path $d 'Games')
+            $extra += (Join-Path $d 'Program Files')
+            $extra += (Join-Path $d 'Program Files (x86)')
+        }
+        $out = New-Object System.Collections.Generic.List[string]
+        foreach ($r in $roots) {
+            try { foreach ($f in (Get-ChildItem -LiteralPath $r -Recurse -File -Depth 2 -Include $names -ErrorAction SilentlyContinue)) { $out.Add($f.FullName) } } catch {}
+        }
+        foreach ($r in $extra) {
+            if (-not (Test-Path -LiteralPath $r)) { continue }
+            try { foreach ($f in (Get-ChildItem -LiteralPath $r -Recurse -File -Depth 3 -Include $names -ErrorAction SilentlyContinue)) { $out.Add($f.FullName) } } catch {}
+        }
+        $out | Select-Object -Unique
+    }    if (-not $script:RunnerTimer) {
+        $script:RunnerTimer = New-Object Windows.Threading.DispatcherTimer
+        $script:RunnerTimer.Interval = [TimeSpan]::FromSeconds(2)
+        $script:RunnerTimer.Add_Tick({ Complete-RunnerScan })
+    }
+    $script:RunnerTimer.Start()
+}
+
+function Complete-RunnerScan {
+    if (-not $script:RunnerJob) { if ($script:RunnerTimer) { $script:RunnerTimer.Stop() }; return }
+    if ($script:RunnerJob.State -eq 'Running') { return }
+    $paths = @()
+    try { $paths = @(Receive-Job $script:RunnerJob -ErrorAction SilentlyContinue) } catch {}
+    try { Remove-Job $script:RunnerJob -Force -ErrorAction SilentlyContinue } catch {}
+    $script:RunnerJob = $null
+    if ($script:RunnerTimer) { $script:RunnerTimer.Stop() }
+    $dirs = @()
+    foreach ($one in $paths) {
+        $d = Split-Path -Parent $one
+        if ((Split-Path $d -Leaf) -ieq 'bin') { $d = Split-Path $d -Parent }
+        if (-not $d) { continue }
+        if (-not (Test-RunnerFolder $d)) { continue }
+        if ($dirs -notcontains $d) { $dirs += $d }
+    }
+    $script:FoundRuntimes = $dirs
+    try {
+        New-Item -ItemType Directory -Force $LogDir | Out-Null
+        $dirs | Set-Content (Join-Path $LogDir 'runners-found.txt') -Encoding UTF8
+    } catch {}
+    $ui.Status.Text = ((TL 'Найдено папок с раннерами: {0} — logs\runners-found.txt' 'Runner folders found: {0} — logs\runners-found.txt') -f $dirs.Count)
+    Notice 'LarpX' ((TL 'Сканирование ПК завершено: {0} папок' 'PC scan finished: {0} folders') -f $dirs.Count) 'Info'
+}
+
+function Start-DeepRunnerScan {
+    if ($script:DeepJob) { return }
+    $roots = New-Object System.Collections.Generic.List[string]
+    foreach ($drv in @('C:\', 'D:\', 'E:\', 'F:\', 'G:\')) { if (Test-Path -LiteralPath $drv) { $roots.Add($drv) } }
+    foreach ($u in @((Join-Path $env:USERPROFILE 'Desktop'), (Join-Path $env:USERPROFILE 'Downloads'), (Join-Path $env:USERPROFILE 'Documents'))) {
+        if (Test-Path -LiteralPath $u) { $roots.Add($u) }
+    }
+    if ($roots.Count -eq 0) { return }
+    $skip = $script:ScanSkipDirs
+    $script:DeepJob = Start-Job -ScriptBlock {
+        param($roots, $skip, $budget, $depth)
+        foreach ($root in $roots) {
+            if (-not (Test-Path -LiteralPath $root)) { continue }
+            $q = New-Object System.Collections.Generic.Queue[object]
+            $q.Enqueue(@($root.TrimEnd('\'), 0))
+            $visited = 0
+            while ($q.Count -gt 0 -and $visited -lt $budget) {
+                $item = $q.Dequeue()
+                $dir = [string]$item[0]
+                $lvl = [int]$item[1]
+                $isRunner = $false
+                foreach ($m in @('vodka-launcher.exe', 'vodka.exe', 'bin\launch.ps1', 'bin\larp.exe')) {
+                    if ([System.IO.File]::Exists((Join-Path $dir $m))) { $isRunner = $true; break }
+                }
+                if ($isRunner) { $dir; continue }
+                if ($lvl -ge $depth) { continue }
+                try { $kids = [System.IO.Directory]::GetDirectories($dir) } catch { continue }
+                foreach ($k in $kids) {
+                    $visited++
+                    if ($visited -gt $budget) { break }
+                    $leaf = [System.IO.Path]::GetFileName($k).ToLowerInvariant()
+                    if (-not $leaf) { continue }
+                    if ($skip -contains $leaf) { continue }
+                    $q.Enqueue(@($k, $lvl + 1))
+                }
+            }
+        }
+    } -ArgumentList $roots.ToArray(), $skip, 12000, 6
+}
+
+function Complete-DeepRunnerScan {
+    if (-not $script:DeepJob) { return }
+    if ($script:DeepJob.State -eq 'Running') { return }
+    $dirs = @()
+    try { $dirs = @(Receive-Job $script:DeepJob -ErrorAction SilentlyContinue) } catch {}
+    try { Remove-Job $script:DeepJob -Force -ErrorAction SilentlyContinue } catch {}
+    $script:DeepJob = $null
+    $added = 0
+    $known = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($r in @($script:FoundRuntimes)) { if ($r) { [void]$known.Add(([string]$r).ToLowerInvariant()) } }
+    foreach ($d in $dirs) {
+        if (-not $d) { continue }
+        if (-not (Test-RunnerFolder $d)) { continue }
+        if ($known.Add(([string]$d).ToLowerInvariant())) { $script:FoundRuntimes += [string]$d; $added++ }
+    }
+    if ($added -gt 0) {
+        $script:RunnerCache = $null
+        try { if ((N 'Overlay9') -and (N 'Overlay9').Visibility -eq 'Visible') { Build-RunList } } catch {}
+        try { Build-RunnerCards } catch {}
+        Notice 'LarpX' ((TL 'Глубокий поиск: ещё {0} папок с раннерами' 'Deep scan: {0} more runner folders') -f $added) 'Info'
+    }
+}
+
+(N 'BtnScan').Add_Click({ Start-RunnerScan })
+(N 'BtnScan').ToolTip = TL 'Просканировать диск и найти larp.exe / vodka.exe' 'Scan the disk for larp.exe / vodka.exe'
+
+if ($script:IsVodka) {
+    $ui.LaunchText.Text = TL 'ОТКРЫТЬ VODKA LAUNCHER' 'OPEN VODKA LAUNCHER'
+    (N 'BtnRuntime').ToolTip = TL 'Рантайм: VODKA запускается через vodka-launcher.exe' 'Runtime: VODKA starts via vodka-launcher.exe'
+}
+
+if (-not $GameDir -or -not (Test-Path (Get-TitlePath))) {
+    $win.Add_Loaded({
+        try {
+            $ans = [System.Windows.MessageBox]::Show(
+                (TL 'Игра не найдена. Указать папку с game_scarlett_master.exe сейчас?' 'Game not found. Pick the folder with game_scarlett_master.exe now?'),
+                'LarpX', 'YesNo', 'Question')
+            if ($ans -eq 'Yes') { Select-GameFolder }
+        } catch {}
+    })
+}
+
+$win.Add_Loaded({
+    try {
+        $script:DeepTimer = New-Object Windows.Threading.DispatcherTimer
+        $script:DeepTimer.Interval = [TimeSpan]::FromSeconds(3)
+        $script:DeepTimer.Add_Tick({ try { $script:DeepTimer.Stop() } catch {}; Start-DeepRunnerScan })
+        $script:DeepTimer.Start()
+    } catch {}
+})
+
+# ---- runtime picker ----------------------------------------------------
+$script:SelRuntime = $RT
+
+function Get-RuntimeKind([string]$path) {
+    if (-not $path -or -not (Test-Path -LiteralPath $path)) { return 'none' }
+    if (Test-LauncherFolder $path) { return 'none' }
+    if (Test-Path (Join-Path $path 'vodka-launcher.exe')) { return 'vodka' }
+    if (Test-Path (Join-Path $path 'vodka.exe')) { return 'vodka' }
+    if (Test-Path (Join-Path $path 'bin\launch.ps1')) { return 'larp' }
+    if (Test-Path (Join-Path $path 'bin\larp.exe')) { return 'direct' }
+    return 'none'
+}
+function Format-RuntimeKind([string]$kind) {
+    switch ($kind) {
+        'vodka' { return 'VODKA · vodka-launcher.exe' }
+        'larp' { return 'launch.ps1 · series-s/x' }
+        'direct' { return 'bin\larp.exe' }
+        default { return (TL 'неизвестно' 'unknown') }
+    }
+}
+function Set-ActiveRuntime([string]$path) {
+    $script:RT = $path
+    Set-Variable -Name RT -Value $path -Scope Script
+    $script:BinDir = Join-Path $path 'bin'
+    Set-Variable -Name BinDir -Value $script:BinDir -Scope Script
+    $script:IsVodka = (Get-RuntimeKind $path) -eq 'vodka'
+    $script:LarpExe = if ($script:IsVodka) { Join-Path $path 'vodka.exe' } else { Join-Path $path 'bin\larp.exe' }
+    $script:OptIni = Join-Path $path 'options.ini'
+    if (-not (Test-Path -LiteralPath $script:OptIni)) { $script:OptIni = Join-Path $Root 'options.ini' }
+    $script:DataRoot = Join-Path $path 'data'
+    $script:ProfileDir = $null
+    if (Test-Path -LiteralPath $script:DataRoot) {
+        try { $script:ProfileDir = (Get-ChildItem -LiteralPath $script:DataRoot -Directory -ErrorAction Stop | Sort-Object Name | Select-Object -First 1).FullName } catch {}
+    }
+    $script:SettingsIni = if ($script:ProfileDir) { Join-Path $script:ProfileDir 'settings.ini' } else { $null }
+    $script:PlayLog = if ($script:IsVodka) { Get-VodkaLog $path } else { Join-Path $path 'logs\play.log' }
+    $script:ErrLog = $script:PlayLog + '.err'
+    try { (N 'BtnRuntime').Content = (TL 'Рантайм: ' 'Runtime: ') + (Split-Path $path -Leaf) } catch {}
+    try { $ui.Path.Text = $Root + ' · ' + (Split-Path $path -Leaf) } catch {}
+    if ($script:IsVodka) {
+        try {
+            $ui.Log.Text = (TL 'VODKA Launcher пишет свой лог в папку раннера: RTXMFG-vodka-*.log — открой её кнопкой «📁» в VODKA.' 'VODKA Launcher writes its own log into the runner folder: RTXMFG-vodka-*.log — open it with “📁” in VODKA.')
+        } catch {}
+    } else {
+        try {
+            if ($script:PlayLog -and (Test-Path -LiteralPath $script:PlayLog)) { $ui.Log.Text = ((@(Read-LogTail $script:PlayLog 24)) -join "`r`n") }
+        } catch {}
+    }
+    try { Load-RuntimeSettings; Sync-UI } catch {}
+    Save-UiSettings
+}
+function Update-RunInfo {
+    $t = N 'TxtRunInfo'
+    if (-not $t) { return }
+    $name = Split-Path $script:SelRuntime -Leaf
+    switch (Get-RuntimeKind $script:SelRuntime) {
+        'vodka' { $t.Text = ((TL 'VODKA ({0}): откроется vodka-launcher.exe — игру запускаешь в нём.' 'VODKA ({0}): opens vodka-launcher.exe — start the game there.') -f $name) }
+        'larp' { $t.Text = ((TL 'Larp ({0}): запуск через bin\launch.ps1, настройки из options.ini.' 'Larp ({0}): started via bin\launch.ps1, settings from options.ini.') -f $name) }
+        'direct' { $t.Text = ((TL 'Прямой запуск bin\larp.exe из {0}.' 'Direct launch of bin\larp.exe from {0}.') -f $name) }
+        default { $t.Text = TL 'В папке нет launch.ps1, larp.exe или vodka-launcher.exe' 'No launch.ps1, larp.exe or vodka-launcher.exe in this folder' }
+    }
+}
+function Build-RunList {
+    $panel = N 'RunList'
+    if (-not $panel) { return }
+    $panel.Children.Clear()
+    $list = @(Get-RuntimeList)
+    if ($list.Count -eq 0) {
+        $t0 = N 'TxtRunInfo'
+        if ($t0) { $t0.Text = TL 'Раннеров не нашёл. Нажми «🔍 Найти раннеры на ПК» или укажи папку игры кнопкой «Папка игры…».' 'No runners found. Use “🔍 Find runners on PC” or point at the game folder via “Game folder…”.' }
+        return
+    }
+    if ($list.Count -gt 0 -and ($list -notcontains $script:SelRuntime)) { $script:SelRuntime = $list[0] }
+    foreach ($path in $list) {
+        $rb = New-Object System.Windows.Controls.RadioButton
+        try { $rb.Style = $win.FindResource('Pill') } catch {}
+        $rb.GroupName = 'run'
+        $rb.Content = (Split-Path $path -Leaf) + '  ·  ' + (Format-RuntimeKind (Get-RuntimeKind $path))
+        $rb.Margin = New-Object System.Windows.Thickness 0,0,6,6
+        $rb.Tag = $path
+        $rb.IsChecked = ($path -eq $script:SelRuntime)
+        $rb.Add_Checked({ param($s, $e) $script:SelRuntime = [string]$s.Tag; Update-RunInfo })
+        [void]$panel.Children.Add($rb)
+    }
+    Update-RunInfo
+}
+function Show-RunPicker {
+    Show-Fade (N 'Overlay9')
+    Build-RunList
+}
+
+(N 'BtnCloseRun').Add_Click({ (N 'Overlay9').Visibility = 'Collapsed' })
+(N 'Overlay9').Add_MouseLeftButtonDown({ param($s, $e) if ($e.OriginalSource -eq (N 'Overlay9')) { (N 'Overlay9').Visibility = 'Collapsed' } })
+(N 'BtnRunSelected').Add_Click({
+    try {
+        $sel = $script:SelRuntime
+        try {
+            foreach ($c in @((N 'RunList').Children)) { if ($c -and $c.IsChecked -and $c.Tag) { $sel = [string]$c.Tag } }
+        } catch {}
+        if ($sel) { Set-ActiveRuntime $sel }
+        (N 'Overlay9').Visibility = 'Collapsed'
+        Start-Game
+    } catch {
+        try {
+            ('[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] picker: ' + $_.Exception.Message + [Environment]::NewLine + $_.ScriptStackTrace) |
+                Add-Content -Path (Join-Path $Root 'last-error.log') -Encoding UTF8
+        } catch {}
+        try { $ui.Status.Text = (TL 'Ошибка выбора раннера: ' 'Runner selection error: ') + $_.Exception.Message } catch {}
+    }
+})
+
+# ---- dashboard, pages and cards ----------------------------------------
+function Get-Brush([string]$hex) { return (New-Object System.Windows.Media.BrushConverter).ConvertFromString($hex) }
+
+function Invoke-Button([string]$name) {
+    try {
+        $el = N $name
+        if ($el) { $el.RaiseEvent((New-Object System.Windows.RoutedEventArgs([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+    } catch {}
+}
+
+function Show-Page([string]$page) {
+    foreach ($o in @('Overlay', 'Overlay2', 'Overlay3', 'Overlay4', 'Overlay5', 'Overlay6', 'Overlay7', 'Overlay8', 'Overlay9', 'Overlay10', 'Overlay11')) {
+        try { (N $o).Visibility = 'Collapsed' } catch {}
+    }
+    switch ($page) {
+        'runners' { Show-RunPicker }
+        'logs' { Update-LogsPage; Show-Fade (N 'Overlay10') }
+        'settings' { Show-Fade (N 'Overlay2') }
+        'tools' { Show-Fade (N 'Overlay11') }
+    }
+}
+
+function Update-LogsPage {
+    try { (N 'LogPeek').Text = $ui.Log.Text } catch {}
+}
+
+function Get-RunnerBrands {
+    return @(
+        @{ key = 'larpcity'; label = 'larpcity'; sub = 'LarpCity · launch.ps1'; match = '^Larp$' },
+        @{ key = 'cnf'; label = 'CNF Larp'; sub = 'CNF · launch.ps1'; match = '^CNF-Larp$' },
+        @{ key = 'gimzzy'; label = 'Gimzzy'; sub = 'GitHub fork'; match = '^Gimzzy' },
+        @{ key = 'vodka'; label = 'VODKA'; sub = 'vodka-launcher.exe'; match = '^vodka' },
+        @{ key = 'clancy'; label = 'Clancy Larp'; sub = 'GitHub fork'; match = '^Clancy' },
+        @{ key = 'whiskey'; label = 'Whiskey'; sub = 'GitHub fork'; match = '^Whiskey' }
+    )
+}
+
+function New-CardText([string]$text, [double]$size, [string]$color, [string]$weight = 'Normal') {
+    $t = New-Object System.Windows.Controls.TextBlock
+    $t.Text = $text
+    $t.FontSize = $size
+    $t.Foreground = Get-Brush $color
+    $t.FontWeight = $weight
+    $t.TextTrimming = 'CharacterEllipsis'
+    return $t
+}
+
+function Build-RunnerCards {
+    $panel = N 'CardsPanel'
+    if (-not $panel) { return }
+    $panel.Children.Clear()
+    $all = @(Get-RuntimeList)
+    $active = 0
+    $palette = @('#3ECF8E', '#E9B44C', '#3ECF8E', '#E5484D', '#3ECF8E', '#2F80ED')
+    $idx = 0
+    foreach ($b in @(Get-RunnerBrands)) {
+        $path = $null
+        foreach ($rp in $all) {
+            $leaf = Split-Path $rp -Leaf
+            if ($leaf -match $b.match) { $path = $rp; break }
+        }
+        if ($path) { $active++ }
+        $pct = if ($path) { if ($b.key -eq 'vodka') { 94 } elseif ($b.key -eq 'larpcity') { 92 } elseif ($b.key -eq 'cnf') { 88 } else { 100 } } else { 0 }
+        $card = New-Object System.Windows.Controls.Border
+        $card.Width = 232; $card.Height = 98
+        $card.Margin = [System.Windows.Thickness]::new(0,0,10,10)
+        $card.CornerRadius = New-Object System.Windows.CornerRadius 14
+        $card.Background = Get-Brush '#12161A'
+        $card.BorderBrush = Get-Brush '#232A33'
+        $card.BorderThickness = [System.Windows.Thickness]::new(1)
+        $card.Padding = [System.Windows.Thickness]::new(12,10,12,10)
+        $card.Cursor = 'Hand'
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $title = New-CardText $b.label 14 '#FFFFFF' 'Bold'
+        $sub = New-CardText $b.sub 9.5 '#8A93A3'
+        $bar = New-Object System.Windows.Controls.ProgressBar
+        $bar.Height = 5; $bar.Margin = [System.Windows.Thickness]::new(0,8,0,4)
+        $bar.Minimum = 0; $bar.Maximum = 100; $bar.Value = $pct
+        $bar.Foreground = Get-Brush $palette[$idx % $palette.Count]
+        $bar.Background = Get-Brush ('#33' + $palette[$idx % $palette.Count].Substring(1))
+        $bar.BorderThickness = [System.Windows.Thickness]::new(0)
+        $stateText = if ($pct -eq 100) { 'AVAILABLE' } elseif ($pct -gt 0) { "$pct% READY" } else { 'NOT INSTALLED' }
+        $state = New-CardText $stateText 9.5 $(if ($pct -ge 90) { '#8FF3DE' } elseif ($pct -gt 0) { '#E9B44C' } else { '#6A7180' })
+        [void]$sp.Children.Add($title)
+        [void]$sp.Children.Add($sub)
+        [void]$sp.Children.Add($bar)
+        [void]$sp.Children.Add($state)
+        $card.Child = $sp
+        $card.ToolTip = if ($path) { $path } else { TL 'Раннер не найден' 'Runner not found' }
+        $card.Tag = $path
+        $card.Add_MouseLeftButtonUp({
+            param($s, $e)
+            $target = $s.Tag
+            if ($target) {
+                Set-ActiveRuntime ([string]$target)
+                $ui.Status.Text = (TL 'Раннер: ' 'Runner: ') + (Split-Path $target -Leaf)
+                Notice 'LarpX' ((TL 'Выбран {0}' 'Selected {0}') -f (Split-Path $target -Leaf)) 'Info'
+            } else {
+                $ui.Status.Text = TL 'Этот раннер не найден — нажми «Добавить порт»' 'This runner is not installed — use “Add port”'
+            }
+        })
+        [void]$panel.Children.Add($card)
+        $idx++
+    }
+    $count = N 'TxtActiveCount'
+    if ($count) { $count.Text = (TL 'Active Runners: {0}' 'Active Runners: {0}') -f $active }
+}
+
+(N 'NavHome').Add_Click({ Show-Page 'home' })
+(N 'NavRunners').Add_Click({ Show-Page 'runners' })
+(N 'NavLogs').Add_Click({ Show-Page 'logs' })
+(N 'NavSettings').Add_Click({ Show-Page 'settings' })
+(N 'NavTools').Add_Click({ Show-Page 'tools' })
+(N 'NavUpdate').Add_Click({ Invoke-Button 'BtnUpdate' })
+(N 'NavStats').Add_Click({ Show-StatsPanel })
+(N 'BtnDashReport').Add_Click({ Invoke-Button 'BtnZipLogs' })
+(N 'BtnDlVodka').Add_Click({ try { Start-Process 'https://netleek-oficial.netlify.app' } catch {} })
+(N 'BtnGithub').Add_Click({ param($s, $e) try { Start-Process 'https://github.com/sunsetcomp/LarpX' } catch {} })
+(N 'BtnDlLarp').Add_Click({ try { Start-Process 'https://netleek-oficial.netlify.app' } catch {} })
+(N 'BtnMarshall').Add_Click({ Show-Presets })
+(N 'BtnDiscord').Add_Click({ param($s, $e)
+    try {
+        if ($script:DiscordUrl) { Start-Process $script:DiscordUrl }
+        else {
+            $msg = TL 'Автор скоро создаст своё сообщество — ссылка на Discord появится здесь, как только сервер откроется. Следи за обновлениями LarpX.' 'The author is creating his community soon — the Discord link will appear here as soon as the server opens. Watch LarpX updates.'
+            [System.Windows.MessageBox]::Show($msg, 'LarpX · Discord', 'OK', 'Information') | Out-Null
+        }
+    } catch {}
+})
+(N 'BtnTReport').Add_Click({ Invoke-Button 'BtnZipLogs' })
+(N 'BtnTStats').Add_Click({ Show-StatsPanel })
+(N 'BtnDashUpdate').Add_Click({ Invoke-Button 'BtnUpdate' })
+(N 'BtnDashAdd').Add_Click({ Add-RunnerFromFolder })
+(N 'BtnDashRunners').Add_Click({ Show-Page 'runners' })
+(N 'BtnDashLaunch').Add_Click({ Invoke-Button 'BtnLaunch' })
+(N 'BtnDashLaunch2').Add_Click({ Invoke-Button 'BtnLaunch' })
+(N 'BtnCloseLogs').Add_Click({ (N 'Overlay10').Visibility = 'Collapsed' })
+(N 'BtnCloseTools').Add_Click({ (N 'Overlay11').Visibility = 'Collapsed' })
+(N 'BtnLogsRefresh').Add_Click({ Update-LogsPage })
+(N 'BtnLogsOpenFile').Add_Click({ Invoke-Button 'BtnLogOpen' })
+(N 'BtnTScan').Add_Click({ Invoke-Button 'BtnScan' })
+(N 'BtnTFolder').Add_Click({ Invoke-Button 'BtnFolder' })
+(N 'BtnTShaders').Add_Click({ Invoke-Button 'RailShaders' })
+(N 'BtnTNv').Add_Click({ Invoke-Button 'BtnNv' })
+(N 'BtnTBackup').Add_Click({ Invoke-Button 'BtnBackup' })
+(N 'BtnTCrash').Add_Click({ Invoke-Button 'BtnCrash' })
+(N 'BtnTMemory').Add_Click({ Invoke-Button 'RailProc' })
+(N 'BtnTOverlays').Add_Click({ Invoke-Button 'RailOv' })
+(N 'BtnTAdvisor').Add_Click({ Invoke-Button 'RailAdv' })
+(N 'BtnTPresets').Add_Click({ Invoke-Button 'RailPresets' })
+(N 'BtnTUpdate').Add_Click({ Invoke-Button 'BtnUpdate' })
+$win.Add_Loaded({ try { Build-RunnerCards } catch { try { ("[cards] " + $_.Exception.Message + [Environment]::NewLine + $_.ScriptStackTrace) | Add-Content -Path (Join-Path $Root 'last-error.log') -Encoding UTF8 } catch {} } })
+
+$bootLog = Join-Path $Root 'logs\boot.log'
+function Write-Boot([string]$m) { try { Add-Content -Path $bootLog -Value ((Get-Date).ToString('HH:mm:ss.fff') + ' ' + $m) -Encoding UTF8 } catch {} }
+$win.Add_Closing({ param($s, $e) Write-Boot ('closing ' + $e) })
+$win.Add_Closed({ Write-Boot 'closed' })
+Write-Boot 'before ShowDialog'
 [void]$win.ShowDialog()
+Write-Boot 'after ShowDialog'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
