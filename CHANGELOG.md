@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 2.2.0
+- New: two more port cards — SHADDER (93% ready, violet) and Kelvaroq (coming soon, orange).
+- New: the trailer background is back — its clip rectangle was stuck at 1200×880 and now covers the whole window.
+- New: 13 more per-user Windows tweaks: network throttling off, SystemResponsiveness 10, Aero Shake off, taskbar widgets and news off, Bing/Cortana off, tips and promotional offers off (31 tweaks in total).
+- New: richer statistics — launcher launches, uptime, last four sessions, crash-log state, free disk space, active profile and runtime, plus a “Report” button right in Statistics.
+- Fixed: the launcher now remembers its own launch counter in `ui.json`.
+
 ## 2.1.0
 - New: every tab now follows the Home dashboard style — Tools with four cards, Logs with search and an “errors only” filter, Runners and Statistics with card layouts and captions, Settings with a “what to enable” card.
 - New: low-overhead live monitoring — CPU and VRAM come from native performance counters every 2 s, RAM from a single API call, and GPU utilisation is sampled every 12 s in a background runspace, so the window never freezes. Monitoring pauses while the window is minimised and updates the label only when the numbers change.
