@@ -210,7 +210,7 @@ if ($ScanOnly) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $found = @(Find-RunnerFolders)
     $sw.Stop()
-    "version   = 2.1.0"
+    "version   = 2.2.0"
     "launcher  = $Root"
     "runners   = $($found.Count)"
     "scan-ms   = $($sw.ElapsedMilliseconds)"
@@ -241,7 +241,7 @@ if ($ScanOnly) {
 
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.1.0'; $script:DiscordUrl = ''
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.2.0'; $script:DiscordUrl = ''
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
@@ -260,6 +260,10 @@ if (Test-Path $LangFile) {
     } catch {}
 }
 $RT        = $script:RT
+$script:LxStarted = Get-Date
+$script:Launches = 0
+try { if ($cfg -and $null -ne $cfg.launches) { $script:Launches = [int]$cfg.launches } } catch {}
+$script:Launches++
 if (-not (Test-RunnerFolder $RT)) {
     $found = @(Find-RunnerFolders)
     $starter = @($found | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'bin\launch.ps1') })
@@ -324,7 +328,7 @@ function Save-UiSettings {
     try { if ($script:Win) { $wx = [int]$script:Win.Left; $wy = [int]$script:Win.Top } } catch {}
     @{ lang = $script:Lang; theme = $script:Theme; sound = $script:SoundOn; video = $script:VideoOn
        notify = $script:NotifyOn; owner = $script:OwnerMode; discord = $script:DiscordUrl
-       runtime = $script:RT; winX = $wx; winY = $wy } |
+       runtime = $script:RT; winX = $wx; winY = $wy; launches = $script:Launches } |
         ConvertTo-Json | Set-Content -Path $LangFile -Encoding UTF8
 }
 $themeMaps = @{
@@ -766,7 +770,7 @@ $xaml = @'
       <!-- video background -->
       <Grid x:Name="VideoLayer" IsHitTestVisible="False" ClipToBounds="True">
         <Grid.Clip>
-          <RectangleGeometry Rect="0,0,1200,880" RadiusX="22" RadiusY="22"/>
+          <RectangleGeometry Rect="0,0,1800,1463" RadiusX="22" RadiusY="22"/>
         </Grid.Clip>
         <MediaElement x:Name="BgVideo" Stretch="UniformToFill" IsMuted="True" Volume="0"
                       LoadedBehavior="Manual" UnloadedBehavior="Manual" Opacity="0.75"/>
@@ -850,7 +854,7 @@ $xaml = @'
                 </StackPanel>
               </Button>
               <Button x:Name="NavUpdate" Content="Check for update" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left"/>
-              <TextBlock x:Name="TxtSideVer" Text="Version 2.1.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
+              <TextBlock x:Name="TxtSideVer" Text="Version 2.2.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
               <TextBlock x:Name="TxtSideStatus" Text="Status: Up to date" FontSize="9.5" Foreground="#39F0C8" Margin="2,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Visibility="Collapsed">
@@ -1350,7 +1354,7 @@ $xaml = @'
               <CheckBox x:Name="ChkWinPerf" Style="{StaticResource Check}" Margin="0,8,0,0">
                 <StackPanel Orientation="Horizontal">
                   <Ellipse Width="8" Height="8" Fill="#39F0C8" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                  <TextBlock Text="Windows: игровой профиль Multimedia, приоритет GPU, FSE, фон и захват (18 твиков)" VerticalAlignment="Center"/>
+                  <TextBlock Text="Windows: игровой профиль Multimedia, приоритет GPU, FSE, сеть, поиск, виджеты (31 твик)" VerticalAlignment="Center"/>
                 </StackPanel>
               </CheckBox>
             </StackPanel>
@@ -1563,6 +1567,7 @@ $xaml = @'
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
               <Button x:Name="BtnStatsLogs" Content="Открыть логи" Style="{StaticResource Ghost}" Width="150" Margin="0,0,8,0"/>
               <Button x:Name="BtnStatsCsv" Content="CSV сессий" Style="{StaticResource Ghost}" Width="150" Margin="0,0,8,0"/>
+              <Button x:Name="BtnStatsReport" Content="Отчёт" Style="{StaticResource Ghost}" Width="120" Margin="0,0,8,0"/>
               <Button x:Name="BtnStatsCopy" Content="Копировать" Style="{StaticResource Ghost}" Width="140" Margin="0,0,8,0"/>
               <Button x:Name="BtnStatsRefresh" Content="Обновить" Style="{StaticResource Ghost}" Width="130"/>
             </StackPanel>
@@ -3570,7 +3575,7 @@ $win.Add_Drop({
 # except explicit read-only GitHub API calls for public counters.
 # =====================================================================
 
-$script:Ver = '2.1.0'
+$script:Ver = '2.2.0'
 
 function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
     return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
@@ -4125,6 +4130,38 @@ function Get-LocalStatsText {
             $lines.Add(('Кэш шейдеров: {0:N0} файлов · {1}' -f $script:CacheStats.current.files, (Format-Size ([double]$script:CacheStats.current.bytes))))
         }
     } catch {}
+    try {
+        $up = '—'
+        if ($script:LxStarted) {
+            $ts = (Get-Date) - $script:LxStarted
+            $up = '{0:00}:{1:00}' -f [int]$ts.TotalHours, $ts.Minutes
+        }
+        $disk = ''
+        try { $disk = '{0:N0} GB' -f ((Get-PSDrive C).Free / 1GB) } catch {}
+        $lines.Add('')
+        $lines.Add('— Лаунчер —')
+        $lines.Add(('Версия: {0} · запусков: {1} · аптайм: {2}' -f $script:Version, $script:Launches, $up))
+        $lines.Add(('Рантайм: {0} · профиль: {1} fps, бюджет {2} MB · диск C: {3}' -f (Split-Path $script:RT -Leaf), $state.fps, $state.budget, $disk))
+        $recent = @()
+        try {
+            $csv = Join-Path $LogDir 'sessions.csv'
+            if (Test-Path $csv) { $recent = @(Import-Csv -LiteralPath $csv | Select-Object -Last 4) }
+        } catch {}
+        if ($recent.Count -gt 0) {
+            $lines.Add('Последние сессии:')
+            foreach ($r in $recent) {
+                $mins = [math]::Round(([int]$r.durationSec) / 60)
+                $lines.Add(('  {0} · {1} мин · {2} fps · {3}' -f $r.date, $mins, $r.avgFps, $r.runner))
+            }
+        }
+        $crashSize = 0; $crashDate = ''
+        if (Test-Path -LiteralPath $script:CrashLog) {
+            $fi = Get-Item -LiteralPath $script:CrashLog -ErrorAction SilentlyContinue
+            if ($fi -and $fi.Length -gt 0) { $crashSize = $fi.Length; $crashDate = $fi.LastWriteTime.ToString('dd.MM HH:mm') }
+        }
+        if ($crashSize -gt 0) { $lines.Add(('Краш-лог: {0:0} КБ · {1}' -f ($crashSize / 1KB), $crashDate)) }
+        else { $lines.Add('Краш-лог: чистый') }
+    } catch {}
     $lines.Add(('Раннер: {0} · игра: {1}' -f $script:SessionRunner, $(if ($GameDir) { $GameDir } else { 'не найдена' })))
     return ($lines -join "`r`n")
 }
@@ -4652,6 +4689,7 @@ Update-SysChip
 (N 'BtnCloseStats').Add_Click({ (N 'Overlay6').Visibility = 'Collapsed'; Stop-StatsTimer })
 (N 'BtnStatsRefresh').Add_Click({ Update-StatsView })
 (N 'BtnStatsLogs').Add_Click({ try { Start-Process explorer.exe $LogDir } catch {} })
+(N 'BtnStatsReport').Add_Click({ Invoke-Button 'BtnZipLogs' })
 (N 'BtnStatsCopy').Add_Click({
     try {
         Set-Clipboard -Value ((N 'TxtStats').Text)
@@ -4804,6 +4842,20 @@ function New-TuneSteps {
         [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' 'BackgroundAppToggle' 0 'DWord' (TL 'поиск не работает в фоне' 'search does not run in background')))
         [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' 'SilentInstalledAppsEnabled' 0 'DWord' (TL 'тихая установка приложений запрещена' 'silent app installs off')))
         [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'StartupDelayInMSec' 0 'DWord' (TL 'задержка старта оболочки снята' 'shell startup delay removed')))
+        $sp = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile'
+        [void]$steps.Add((& $regStep $sp 'NetworkThrottlingIndex' 4294967295 'DWord' (TL 'сетевой троттлинг снят' 'network throttling removed')))
+        [void]$steps.Add((& $regStep $sp 'SystemResponsiveness' 10 'DWord' (TL 'CPU отдан играм (10%)' 'CPU reserved for games (10%)')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'DisallowShaking' 1 'DWord' (TL 'встряхивание окон (Aero Shake) выключено' 'Aero Shake off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarDa' 0 'DWord' (TL 'виджеты панели задач выключены' 'taskbar widgets off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'TaskbarMn' 0 'DWord' (TL 'новости панели задач выключены' 'taskbar news off')))
+        [void]$steps.Add((& $regStep 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' 'ShowSyncProviderNotifications' 0 'DWord' (TL 'уведомления синхронизации выключены' 'sync notifications off')))
+        $search = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search'
+        [void]$steps.Add((& $regStep $search 'BingSearchEnabled' 0 'DWord' (TL 'поиск Bing в меню Пуск выключен' 'Bing search in Start off')))
+        [void]$steps.Add((& $regStep $search 'CortanaConsent' 0 'DWord' (TL 'Cortana отключена' 'Cortana off')))
+        $cdm = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
+        [void]$steps.Add((& $regStep $cdm 'SubscribedContent-338388Enabled' 0 'DWord' (TL 'советы Windows выключены' 'Windows tips off')))
+        [void]$steps.Add((& $regStep $cdm 'SubscribedContent-338389Enabled' 0 'DWord' (TL 'рекламные предложения выключены' 'promotional offers off')))
+        [void]$steps.Add((& $regStep $cdm 'SystemPaneSuggestionsEnabled' 0 'DWord' (TL 'подсказки в параметрах выключены' 'settings suggestions off')))
     }
 
     if ((N 'ChkLarp').IsChecked) {
@@ -5518,7 +5570,9 @@ function Get-RunnerBrands {
         @{ key = 'gimzzy'; label = 'Gimzzy'; sub = 'GitHub fork'; match = '^Gimzzy' },
         @{ key = 'vodka'; label = 'VODKA'; sub = 'vodka-launcher.exe'; match = '^vodka' },
         @{ key = 'clancy'; label = 'Clancy Larp'; sub = 'GitHub fork'; match = '^Clancy' },
-        @{ key = 'whiskey'; label = 'Whiskey'; sub = 'GitHub fork'; match = '^Whiskey' }
+        @{ key = 'whiskey'; label = 'Whiskey'; sub = 'GitHub fork'; match = '^Whiskey' },
+        @{ key = 'shadder'; label = 'SHADDER'; sub = 'Larp fork'; match = '^Shadder' },
+        @{ key = 'kelvaroq'; label = 'Kelvaroq'; sub = 'Community port'; match = '^Kelvaroq' }
     )
 }
 
@@ -5538,7 +5592,7 @@ function Build-RunnerCards {
     $panel.Children.Clear()
     $all = @(Get-RuntimeList)
     $active = 0
-    $palette = @('#3ECF8E', '#E9B44C', '#3ECF8E', '#E5484D', '#FF5C86', '#2F80ED')
+    $palette = @('#3ECF8E', '#E9B44C', '#3ECF8E', '#E5484D', '#FF5C86', '#2F80ED', '#A855F7', '#F97316')
     $idx = 0
     foreach ($b in @(Get-RunnerBrands)) {
         $path = $null
@@ -5553,6 +5607,8 @@ function Build-RunnerCards {
             'cnf' { 88 }
             'clancy' { 92 }
             'whiskey' { 93 }
+            'shadder' { 93 }
+            'kelvaroq' { 0 }
             default { if ($path) { 100 } else { 0 } }
         }
         $card = New-Object System.Windows.Controls.Border
@@ -5573,8 +5629,8 @@ function Build-RunnerCards {
         $bar.Foreground = Get-Brush $palette[$idx % $palette.Count]
         $bar.Background = Get-Brush ('#33' + $palette[$idx % $palette.Count].Substring(1))
         $bar.BorderThickness = [System.Windows.Thickness]::new(0)
-        $stateText = if ($pct -eq 100) { 'AVAILABLE' } elseif ($pct -gt 0) { "$pct% READY" } else { 'NOT INSTALLED' }
-        $state = New-CardText $stateText 9.5 $(if ($pct -ge 90) { '#8FF3DE' } elseif ($pct -gt 0) { '#E9B44C' } else { '#6A7180' })
+        $stateText = if ($b.key -eq 'kelvaroq') { 'COMING SOON' } elseif ($pct -eq 100) { 'AVAILABLE' } elseif ($pct -gt 0) { "$pct% READY" } else { 'NOT INSTALLED' }
+        $state = New-CardText $stateText 9.5 $(if ($b.key -eq 'kelvaroq') { '#F97316' } elseif ($pct -ge 90) { '#8FF3DE' } elseif ($pct -gt 0) { '#E9B44C' } else { '#6A7180' })
         [void]$sp.Children.Add($title)
         [void]$sp.Children.Add($sub)
         [void]$sp.Children.Add($bar)
@@ -5660,6 +5716,9 @@ $win.Add_Closed({ Write-Boot 'closed' })
 Write-Boot 'before ShowDialog'
 [void]$win.ShowDialog()
 Write-Boot 'after ShowDialog'
+
+
+
 
 
 
