@@ -1,5 +1,10 @@
 ﻿# Changelog
 
+## 2.2.1
+- New: the Discord button now opens the community server — https://discord.gg/rnX4stanG (built into the launcher and `ui.json`).
+- New: a clickable Discord promo toast appears 15 seconds after launch and repeats every 30 minutes; clicking it opens the server.
+- Fixed: the promo respects the notification toggle (🔔).
+
 ## 2.2.0
 - New: two more port cards — SHADDER (93% ready, violet) and Kelvaroq (coming soon, orange).
 - New: the trailer background is back — its clip rectangle was stuck at 1200×880 and now covers the whole window.
