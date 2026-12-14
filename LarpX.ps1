@@ -212,7 +212,7 @@ if ($ScanOnly) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $found = @(Find-RunnerFolders)
     $sw.Stop()
-    "version   = 2.3.0"
+    "version   = 2.4.0"
     "launcher  = $Root"
     "runners   = $($found.Count)"
     "scan-ms   = $($sw.ElapsedMilliseconds)"
@@ -243,7 +243,7 @@ if ($ScanOnly) {
 
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.3.0'; $script:DiscordUrl = 'https://discord.gg/rnX4stanG'
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.4.0'; $script:DiscordUrl = 'https://discord.gg/rnX4stanG'
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
@@ -857,7 +857,7 @@ $xaml = @'
                 </StackPanel>
               </Button>
               <Button x:Name="NavUpdate" Content="Check for update" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left"/>
-              <TextBlock x:Name="TxtSideVer" Text="Version 2.3.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
+              <TextBlock x:Name="TxtSideVer" Text="Version 2.4.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
               <TextBlock x:Name="TxtSideStatus" Text="Status: Up to date" FontSize="9.5" Foreground="#39F0C8" Margin="2,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Visibility="Collapsed">
@@ -1794,7 +1794,9 @@ $xaml = @'
                       <TextBlock Text="Профиль NVIDIA, бэкапы и краш-логи." FontSize="9.5" Foreground="#8A93A3" Margin="0,3,0,10"/>
                       <Button x:Name="BtnTNv" Content="⚡  nv-profile" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
                       <Button x:Name="BtnTBackup" Content="💾  Бэкап сейвов" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
-                      <Button x:Name="BtnTCrash" Content="🧾  Краш-лог" Style="{StaticResource Ghost}"/>
+                      <Button x:Name="BtnTCrash" Content="🧾  Краш-лог" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTService" Content="🛠  Обслуживание" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTOverlay" Content="🖥  Оверлей в игре" Style="{StaticResource Ghost}"/>
                     </StackPanel>
                   </Border>
                   <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,12,0,0">
@@ -1832,7 +1834,68 @@ $xaml = @'
           </ScrollViewer>
         </Border>
       </Grid>
-      <!-- overlay: setups & tweaks -->
+      <!-- overlay: service (integrity & disk) -->
+      <Grid x:Name="Overlay13" Background="#E6080410" Visibility="Collapsed">
+        <Border Width="1000" MaxHeight="740" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="24,20" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
+          </Border.Effect>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <Grid>
+                <StackPanel>
+                  <TextBlock Text="ОБСЛУЖИВАНИЕ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                  <TextBlock Text="Целостность и диск" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+                  <TextBlock Text="Проверь файлы игры и раннера, освободи место и почини junction-ы одним кликом." FontSize="10.5" Foreground="#9A86B4" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Button x:Name="BtnCloseService" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
+              </Grid>
+              <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="12"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                  <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12">
+                    <StackPanel>
+                      <TextBlock Text="ЦЕЛОСТНОСТЬ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                      <TextBlock x:Name="TxtIntegrityHint" Text="Проверка игры, DLL и junction-ов." FontSize="9.5" Foreground="#8A93A3" Margin="0,3,0,10"/>
+                      <Border Background="#0A0712" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10" Padding="8">
+                        <ScrollViewer Height="330" VerticalScrollBarVisibility="Auto">
+                          <StackPanel x:Name="IntegrityList"/>
+                        </ScrollViewer>
+                      </Border>
+                      <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="BtnIntegrityCheck" Content="Проверить" Style="{StaticResource Ghost}" Width="120" Margin="0,0,6,0"/>
+                        <Button x:Name="BtnIntegrityFix" Content="Починить" Style="{StaticResource Ghost}" Width="120" Margin="0,0,6,0"/>
+                        <Button x:Name="BtnIntegrityBin" Content="bin" Style="{StaticResource Ghost}" Width="80"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12">
+                    <StackPanel>
+                      <TextBlock Text="ДИСК" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                      <TextBlock x:Name="TxtDiskHint" Text="Кэш, логи, отчёты и бэкапы." FontSize="9.5" Foreground="#8A93A3" Margin="0,3,0,10"/>
+                      <Border Background="#0A0712" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10" Padding="8">
+                        <StackPanel x:Name="DiskList"/>
+                      </Border>
+                      <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="BtnDiskLogs" Content="Логи" Style="{StaticResource Ghost}" Width="90" Margin="0,0,6,0"/>
+                        <Button x:Name="BtnDiskReports" Content="Отчёты" Style="{StaticResource Ghost}" Width="96" Margin="0,0,6,0"/>
+                        <Button x:Name="BtnDiskCache" Content="Кэш шейдеров" Style="{StaticResource Ghost}" Width="150" Margin="0,0,6,0"/>
+                        <Button x:Name="BtnDiskOpen" Content="Открыть" Style="{StaticResource Ghost}" Width="90"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>      <!-- overlay: setups & tweaks -->
       <Grid x:Name="Overlay12" Background="#E6080410" Visibility="Collapsed">
         <Border Width="1040" MaxHeight="780" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="24,20" VerticalAlignment="Center" HorizontalAlignment="Center">
           <Border.Effect>
@@ -3149,6 +3212,7 @@ $timer.Add_Tick({
             $ui.GpuChip.Text = "$($script:GpuShort) · $cs · RAM {0:0.0}/{1:0.0} GB" -f $used, $total
         }
         if ($script:proc -and -not $script:proc.HasExited -and $script:ProcStart) {
+            if ($script:OverlayOn -and -not $script:OvWin) { try { Start-GameOverlay } catch {} }
             $el = (Get-Date) - $script:ProcStart
             $base = if ($script:warmup) { TL 'прогрев: {0:mm\:ss}' 'warm-up: {0:mm\:ss}' -f $el } else { TL 'в игре: {0:mm\:ss}' 'session: {0:mm\:ss}' -f $el }
             $ui.Play.Text = $base + $(if ($script:HealthText) { ' · ' + $script:HealthText } else { '' })
@@ -3178,6 +3242,7 @@ $timer.Add_Tick({
                 Write-SessionReport
                 Save-SessionRecord
                 Stop-SessionMonitor
+                try { Stop-GameOverlay } catch {}
                 try { Show-CrashDiagnosis } catch {}
                 $ui.State.Text = TL 'ГОТОВ К ЗАПУСКУ' 'READY TO LAUNCH'
                 $ui.LaunchText.Text = if ($script:IsVodka) { TL 'ОТКРЫТЬ VODKA LAUNCHER' 'OPEN VODKA LAUNCHER' } else { TL 'ЗАПУСТИТЬ ИГРУ' 'LAUNCH GAME' }
@@ -3648,7 +3713,7 @@ $win.Add_Drop({
 # except explicit read-only GitHub API calls for public counters.
 # =====================================================================
 
-$script:Ver = '2.3.0'
+$script:Ver = '2.4.0'
 
 function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
     return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
@@ -4596,10 +4661,45 @@ function Get-CrashDiagnosis {
     $drv   = Get-CrashLine $errs @('tdr','device hung','0x887a0006','0x887a0007','display driver','driver.*(crash|reset|timeout)')
     $cache = Get-CrashLine $errs @('os error 183','junction','shader cache','pipeline.*(fail|error)','cache.*(fail|error|open)','0x80070003')
     $disk  = Get-CrashLine $errs @('os error 2\b','os error 3\b','no such file','path not found','cannot find the path')
+    $ovl   = Get-CrashLine $errs @('rtss','rivatuner','overlay.*(hook|inject)','afterburner','mangohud','discord overlay','gfe.*overlay','0xc0000142')
+
+    $heat = $null
+    try {
+        $mf = @(Get-ChildItem $LogDir -Filter 'monitor-*.csv' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1)
+        if ($mf.Count -gt 0) {
+            $gtMax = 0; $ctMax = 0
+            foreach ($r in @(Get-Content -LiteralPath $mf[0].FullName -Tail 240 -Encoding UTF8)) {
+                $p = ([string]$r).Split(',')
+                if ($p.Count -ge 11) {
+                    $a = 0; if ([int]::TryParse($p[4], [ref]$a) -and $a -gt $gtMax) { $gtMax = $a }
+                    $b = 0; if ([int]::TryParse($p[10], [ref]$b) -and $b -gt $ctMax) { $ctMax = $b }
+                }
+            }
+            if ($gtMax -ge 86) { $heat = ('GPU ' + $gtMax + ' °C') }
+            elseif ($ctMax -ge 95) { $heat = ('CPU ' + $ctMax + ' °C') }
+        }
+    } catch {}
+
+    $missing = $null
+    try {
+        $t = Get-TitlePath
+        if (-not $t -or -not (Test-Path -LiteralPath $t)) {
+            $missing = TL 'game_scarlett_master.exe не найден в папке игры' 'game_scarlett_master.exe is missing from the game folder'
+        } else {
+            $b = Join-Path $RT 'bin'
+            if (Test-Path -LiteralPath $b) {
+                $need = @(Get-ChildItem -LiteralPath $b -Filter '*.dll' -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -lt 1024 })
+                if ($need.Count -gt 0) { $missing = (TL 'подозрительные (пустые) DLL в bin: ' 'suspicious (empty) DLLs in bin: ') + (($need | ForEach-Object { $_.Name }) -join ', ') }
+            }
+        }
+    } catch {}
 
     if ($vram) { $cause = 'vram'; $line = $vram }
+    elseif ($missing) { $cause = 'files'; $line = $missing }
+    elseif ($heat) { $cause = 'heat'; $line = $heat + ' — ' + (TL 'перегрев во время сессии' 'overheated during the session') }
     elseif ($dll) { $cause = 'dll'; $line = $dll }
     elseif ($drv) { $cause = 'driver'; $line = $drv }
+    elseif ($ovl) { $cause = 'overlay'; $line = $ovl }
     elseif ($cache) { $cause = 'cache'; $line = $cache }
     elseif ($disk) { $cause = 'disk'; $line = $disk }
     else { $cause = 'unknown'; $line = $errs[$errs.Count - 1] }
@@ -4611,6 +4711,9 @@ function Get-CrashDiagnosis {
         'driver' { $title = TL 'Похоже на сбой драйвера (TDR / device hung).' 'Looks like a driver reset (TDR / device hung).'; $action = TL 'Отключить оверлеи и проверить драйвер' 'Disable overlays and check the driver' }
         'cache'  { $title = TL 'Похоже на битый кэш шейдеров или пайплайнов.' 'Looks like a broken shader/pipeline cache.'; $action = TL 'Пересоздать папки кэша и открыть панель шейдеров' 'Recreate cache folders and open the shader panel' }
         'disk'   { $title = TL 'Игра не нашла файл — проверь пути и папку игры.' 'The game could not find a file — check paths and the game folder.'; $action = TL 'Починить пути раннера и папку игры' 'Repair runner paths and the game folder' }
+        'files'  { $title = TL 'Файлы игры или раннера не на месте — игра не может их прочитать.' 'Game or runner files are missing — the game cannot read them.'; $action = TL 'Открыть проверку целостности' 'Open the integrity check' }
+        'heat'   { $title = TL 'Перегрев: температура дошла до предела, драйвер сбросил устройство.' 'Overheating: the temperature hit the limit and the driver reset the device.'; $action = TL 'Открыть оверлей и снизить настройки' 'Open the overlay and lower settings' }
+        'overlay'{ $title = TL 'Конфликт со сторонним оверлеем (RTSS/Afterburner/Discord).' 'Conflict with a third-party overlay (RTSS/Afterburner/Discord).'; $action = TL 'Отключить оверлеи и запустить снова' 'Disable overlays and launch again' }
         default  { $title = TL 'В логе есть ошибка, но причина не распознана — отправь отчёт автору.' 'The log has an error, but the cause is not recognised — send a report.'; $action = TL 'Открыть краш-лог' 'Open the crash log' }
     }
     return [pscustomobject]@{ cause = $cause; title = $title; line = $line; text = ($title + [Environment]::NewLine + (TL 'Лог: ' 'Log: ') + $line); action = $action }
@@ -4654,6 +4757,19 @@ function Invoke-CrashFix {
                 try { Repair-RuntimeDirs $RT } catch {}
                 try { if ($GameDir -and (Test-Path -LiteralPath $GameDir)) { [void](Set-GameFolder $GameDir) } } catch {}
                 Notice 'LarpX' (TL 'Пути проверены. Если игра не находится — укажи папку игры кнопкой «Папка игры…».' 'Paths checked. If the game is not found, point at it with “Game folder…”.') 'Info'
+            }
+            'files' {
+                try { Show-Page 'service' } catch {}
+                Notice 'LarpX' (TL 'Открыл обслуживание: проверь игру, DLL и junction, при проблемах нажми «Исправить».' 'Opened maintenance: check the game, DLLs and junctions, press “Fix” if needed.') 'Warning'
+            }
+            'heat' {
+                try { if (-not $script:OverlayOn) { Toggle-GameOverlay } } catch {}
+                try { Apply-Quick 'speed' } catch {}
+                Notice 'LarpX' (TL 'Температуры у предела: включил оверлей и снизил настройки. Проверь охлаждение и пыль.' 'Temperatures at the limit: overlay on and settings lowered. Check cooling and dust.') 'Warning'
+            }
+            'overlay' {
+                try { if ($script:OverlayOn) { Toggle-GameOverlay } } catch {}
+                Notice 'LarpX' (TL 'Отключил свой оверлей. Закрой RTSS, MSI Afterburner и Discord overlay перед запуском.' 'Turned off our overlay. Close RTSS, MSI Afterburner and Discord overlay before launching.') 'Warning'
             }
             default { try { Invoke-Button 'BtnCrash' } catch {} }
         }
@@ -5632,7 +5748,7 @@ function Invoke-Button([string]$name) {
 }
 
 function Show-Page([string]$page) {
-    foreach ($o in @('Overlay', 'Overlay2', 'Overlay3', 'Overlay4', 'Overlay5', 'Overlay6', 'Overlay7', 'Overlay8', 'Overlay9', 'Overlay10', 'Overlay11', 'Overlay12')) {
+    foreach ($o in @('Overlay', 'Overlay2', 'Overlay3', 'Overlay4', 'Overlay5', 'Overlay6', 'Overlay7', 'Overlay8', 'Overlay9', 'Overlay10', 'Overlay11', 'Overlay12', 'Overlay13')) {
         try { (N $o).Visibility = 'Collapsed' } catch {}
     }
     switch ($page) {
@@ -5641,6 +5757,7 @@ function Show-Page([string]$page) {
         'settings' { Show-Fade (N 'Overlay2') }
         'tools' { Show-Fade (N 'Overlay11') }
         'setups' { Build-SetupsList; Build-TweaksList; Show-Fade (N 'Overlay12') }
+        'service' { Show-Integrity; Show-DiskReport; Show-Fade (N 'Overlay13') }
     }
 }
 
@@ -5930,6 +6047,220 @@ function Remove-SelectedSetup {
     try { Remove-Item (Join-Path $script:SetupsDir $name) -Force; Build-SetupsList } catch {}
 }
 
+# ---- service: integrity, disk, overlay ---------------------------------
+function Test-GameIntegrity {
+    $out = New-Object System.Collections.Generic.List[object]
+    $add = { param($ok, $name, $detail, $fix) $out.Add([pscustomobject]@{ ok = [bool]$ok; name = $name; detail = $detail; fix = $fix }) }
+    try {
+        $title = Get-TitlePath
+        if ($title -and (Test-Path -LiteralPath $title)) { & $add $true 'Игра' ('game_scarlett_master.exe · ' + (Split-Path $title -Parent)) 'file' }
+        else { & $add $false 'Игра' 'game_scarlett_master.exe не найден' 'game' }
+    } catch { & $add $false 'Игра' 'ошибка проверки' 'game' }
+    try {
+        $kind = Get-RuntimeKind $RT
+        if ($kind -eq 'none') { & $add $false 'Раннер' ('в ' + (Split-Path $RT -Leaf) + ' нет launch.ps1/larp.exe/vodka') 'runner' }
+        else { & $add $true 'Раннер' ((Split-Path $RT -Leaf) + ' · ' + (Format-RuntimeKind $kind)) 'runner' }
+    } catch { & $add $false 'Раннер' 'ошибка проверки' 'runner' }
+    try {
+        $bin = Join-Path $RT 'bin'
+        if (Test-Path -LiteralPath $bin) {
+            $hasExe = (Test-Path -LiteralPath (Join-Path $bin 'larp.exe')) -or (Test-Path -LiteralPath (Join-Path $bin 'launch.ps1'))
+            $dlss = 0
+            foreach ($dd in @($bin, (Join-Path $bin 'dlss'))) {
+                if (Test-Path -LiteralPath $dd) { $dlss += @(Get-ChildItem -LiteralPath $dd -File -Filter 'nvngx_dlss*.dll' -ErrorAction SilentlyContinue).Count }
+            }
+            if (-not $hasExe) { & $add $false 'Раннер в bin' 'нет ни larp.exe, ни launch.ps1' 'bin' }
+            elseif ($dlss -gt 0) { & $add $true 'DLL и DLSS' ('bin в порядке · DLSS-файлов: ' + $dlss) 'bin' }
+            else { & $add $true 'DLL' 'bin в порядке, DLSS-файлов нет — игра пойдёт без DLSS' 'bin' }
+        } else { & $add $true 'DLL' 'папка bin не используется (VODKA)' 'bin' }
+    } catch {}
+    try {
+        $broken = @(Get-BrokenRuntimeDirs $RT)
+        if ($broken.Count -eq 0) { & $add $true 'Junction' 'cache и data в порядке' 'repair' }
+        else { & $add $false ('Junction: ' + (($broken | ForEach-Object { $_.sub }) -join ', ')) 'битые ссылки' 'repair' }
+    } catch {}
+    try {
+        if ($GameDir -and (Test-Path -LiteralPath $GameDir)) { & $add $true 'Папка игры' $GameDir 'file' }
+        else { & $add $false 'Папка игры' 'не указана' 'game' }
+    } catch {}
+    return $out.ToArray()
+}
+function Show-Integrity {
+    $panel = N 'IntegrityList'; if (-not $panel) { return }
+    $panel.Children.Clear()
+    $res = @(Test-GameIntegrity)
+    foreach ($r in $res) {
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.Margin = [System.Windows.Thickness]::new(0,0,0,6)
+        $tb.TextWrapping = 'Wrap'
+        $tb.FontSize = 11
+        $tb.Foreground = Get-Brush $(if ($r.ok) { '#8FF3DE' } else { '#FF8FA3' })
+        $tb.Text = (($(if ($r.ok) { '✓' } else { '✗' })) + '  ' + $r.name + ' — ' + $r.detail)
+        [void]$panel.Children.Add($tb)
+    }
+    $bad = @($res | Where-Object { -not $_.ok }).Count
+    $h = N 'TxtIntegrityHint'
+    if ($h) { $h.Text = if ($bad -eq 0) { (TL 'Всё на месте: проверок {0}' 'All good: {0} checks') -f $res.Count } else { (TL 'Проблем: {0} из {1}' 'Problems: {0} of {1}') -f $bad, $res.Count } }
+}
+function Invoke-IntegrityFix {
+    try {
+        $fixed = @(Repair-RuntimeDirs $RT)
+        Show-Integrity
+        if ($fixed.Count -gt 0) { Notice 'LarpX' ((TL 'Починено: {0}' 'Fixed: {0}') -f ($fixed -join ', ')) 'Info' }
+        else { Notice 'LarpX' (TL 'Битых junction не найдено' 'No broken junctions') 'Info' }
+    } catch { Notice 'LarpX' ('fix: ' + $_.Exception.Message) 'Error' }
+}
+function Get-DirSize([string]$dir) {
+    $size = 0; $count = 0
+    if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { return @{ size = 0; count = 0 } }
+    try { foreach ($f in @(Get-ChildItem -LiteralPath $dir -Recurse -File -ErrorAction SilentlyContinue)) { $size += $f.Length; $count++ } } catch {}
+    return @{ size = $size; count = $count }
+}
+function Show-DiskReport {
+    $panel = N 'DiskList'; if (-not $panel) { return }
+    $panel.Children.Clear()
+    $items = @(
+        @{ name = (TL 'Кэш шейдеров' 'Shader cache'); dir = (Join-Path $RT 'cache') },
+        @{ name = (TL 'Логи и отчёты' 'Logs & reports'); dir = $LogDir },
+        @{ name = (TL 'Бэкапы' 'Backups'); dir = (Join-Path $Root 'backup') },
+        @{ name = (TL 'Сетапы' 'Setups'); dir = (Join-Path $Root 'setups') }
+    )
+    foreach ($it in $items) {
+        $s = Get-DirSize $it.dir
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.Margin = [System.Windows.Thickness]::new(0,0,0,8)
+        $tb.FontSize = 11
+        $tb.Foreground = Get-Brush '#D9CBEA'
+        $tb.Text = ('{0}: {1} · {2} {3}' -f $it.name, (Format-Size $s.size), $s.count, (TL 'файлов' 'files'))
+        [void]$panel.Children.Add($tb)
+    }
+    $free = ''
+    try { $free = Format-Size ((Get-PSDrive C).Free) } catch {}
+    $h = N 'TxtDiskHint'
+    if ($h) { $h.Text = (TL 'Свободно на C: {0}. Кэш чистится только с подтверждением.' 'Free on C: {0}. Cache is cleared only after confirmation.') -f $free }
+}
+function Clear-Disk([string]$kind) {
+    try {
+        if ($kind -eq 'logs') {
+            $n = 0; $sz = 0
+            foreach ($f in @(Get-ChildItem $LogDir -Recurse -File -Include 'monitor-*.csv','*.log' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-7) })) {
+                try { $sz += $f.Length; Remove-Item $f.FullName -Force; $n++ } catch {}
+            }
+            Notice 'LarpX' ((TL 'Удалено логов: {0} · {1}' 'Logs removed: {0} · {1}') -f $n, (Format-Size $sz)) 'Info'
+        } elseif ($kind -eq 'reports') {
+            $dir = Join-Path $LogDir 'reports'
+            $n = 0; $sz = 0
+            if (Test-Path $dir) { foreach ($f in @(Get-ChildItem $dir -File -ErrorAction SilentlyContinue)) { try { $sz += $f.Length; Remove-Item $f.FullName -Force; $n++ } catch {} } }
+            Notice 'LarpX' ((TL 'Удалено отчётов: {0} · {1}' 'Reports removed: {0} · {1}') -f $n, (Format-Size $sz)) 'Info'
+        } elseif ($kind -eq 'cache') {
+            $cache = Join-Path $RT 'cache'
+            if (-not (Test-Path $cache)) { return }
+            if ([System.Windows.MessageBox]::Show((TL 'Очистить кэш шейдеров? Игра пересоберёт его заново — первый запуск будет долгим.' 'Clear the shader cache? The game will rebuild it — the first launch will be slow.'), 'LarpX', 'YesNo', 'Warning') -ne 'Yes') { return }
+            $n = 0; $sz = 0
+            foreach ($f in @(Get-ChildItem $cache -Recurse -File -ErrorAction SilentlyContinue)) { try { $sz += $f.Length; Remove-Item $f.FullName -Force; $n++ } catch {} }
+            Notice 'LarpX' ((TL 'Кэш очищен: {0} файлов · {1}' 'Cache cleared: {0} files · {1}') -f $n, (Format-Size $sz)) 'Info'
+        }
+        Show-DiskReport
+    } catch { Notice 'LarpX' ('disk: ' + $_.Exception.Message) 'Error' }
+}
+
+# ---- in-game overlay ---------------------------------------------------
+$script:OverlayOn = $false
+$script:OvWin = $null
+$script:OvTimer = $null
+if (-not ('LxWin' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class LxWin {
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+    [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+}
+"@
+}
+function Start-GameOverlay {
+    if ($script:OvWin) { return }
+    try {
+        $w = New-Object System.Windows.Window
+        $w.WindowStyle = 'None'; $w.AllowsTransparency = $true; $w.Background = 'Transparent'
+        $w.Topmost = $true; $w.ShowInTaskbar = $false; $w.ResizeMode = 'NoResize'
+        $w.Width = 250; $w.Height = 118
+        $w.Left = [System.Windows.SystemParameters]::PrimaryScreenWidth - 270
+        $w.Top = 18
+        $b = New-Object System.Windows.Controls.Border
+        $b.CornerRadius = [System.Windows.CornerRadius]::new(14)
+        $b.Background = New-LxBrush 232 10 12 18
+        $b.BorderBrush = New-LxBrush 110 255 92 134
+        $b.BorderThickness = [System.Windows.Thickness]::new(1)
+        $b.Padding = [System.Windows.Thickness]::new(12,8,12,8)
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $t1 = New-Object System.Windows.Controls.TextBlock
+        $t1.Name = 'OvFps'; $t1.Text = '— FPS'; $t1.FontFamily = 'Bahnschrift'; $t1.FontSize = 24; $t1.FontWeight = 'Bold'
+        $t1.Foreground = Get-Brush '#FF5C86'
+        $t2 = New-Object System.Windows.Controls.TextBlock
+        $t2.Name = 'OvGpu'; $t2.Text = 'GPU — · — °C'; $t2.FontSize = 10.5; $t2.Foreground = Get-Brush '#8FF3DE'; $t2.Margin = [System.Windows.Thickness]::new(0,2,0,0)
+        $t3 = New-Object System.Windows.Controls.TextBlock
+        $t3.Name = 'OvCpu'; $t3.Text = 'CPU — · VRAM —'; $t3.FontSize = 10.5; $t3.Foreground = Get-Brush '#D9CBEA'; $t3.Margin = [System.Windows.Thickness]::new(0,2,0,0)
+        $t4 = New-Object System.Windows.Controls.TextBlock
+        $t4.Name = 'OvTemps'; $t4.Text = '—'; $t4.FontSize = 9.5; $t4.Foreground = Get-Brush '#E9B44C'; $t4.Margin = [System.Windows.Thickness]::new(0,2,0,0)
+        [void]$sp.Children.Add($t1); [void]$sp.Children.Add($t2); [void]$sp.Children.Add($t3); [void]$sp.Children.Add($t4)
+        $b.Child = $sp
+        $w.Content = $b
+        $w.Show()
+        $script:OvWin = $w
+        try {
+            $helper = New-Object System.Windows.Interop.WindowInteropHelper($w)
+            $hwnd = $helper.Handle
+            $ex = [LxWin]::GetWindowLong($hwnd, -20)
+            [void][LxWin]::SetWindowLong($hwnd, -20, ($ex -bor 0x20 -bor 0x80000 -bor 0x80))
+        } catch {}
+        $script:OvTimer = New-Object Windows.Threading.DispatcherTimer
+        $script:OvTimer.Interval = [TimeSpan]::FromSeconds(1)
+        $script:OvTimer.Add_Tick({ Update-GameOverlay })
+        $script:OvTimer.Start()
+        Update-GameOverlay
+    } catch {}
+}
+function Update-GameOverlay {
+    try {
+        if (-not $script:OvWin) { return }
+        $fps = '— FPS'
+        try { $m = [regex]::Match([string]$ui.Fps.Text, '(\d+)\s*fps'); if ($m.Success) { $fps = $m.Groups[1].Value + ' FPS' } } catch {}
+        $gpu = [LxGpu]::Value
+        $cpu = $null; $vram = $null
+        try { if ($script:LiveCpu) { $cpu = [int]$script:LiveCpu.NextValue() } } catch {}
+        try { if ($script:LiveVram) { $vram = [double]$script:LiveVram.NextValue() / 1GB } } catch {}
+        $mon = Get-MonitorLast
+        $gt = ''; $ct = ''
+        if ($mon) { if ($mon['gpu_temp_c']) { $gt = [string]$mon['gpu_temp_c'] } ; if ($mon['cpu_temp_c']) { $ct = [string]$mon['cpu_temp_c'] } }
+        $g = $script:OvWin.FindName('OvFps'); if ($g) { $g.Text = $fps }
+        $g = $script:OvWin.FindName('OvGpu'); if ($g) { $g.Text = ('GPU {0}%' -f $gpu) + $(if ($gt) { ' · ' + $gt + '°C' } else { '' }) }
+        $g = $script:OvWin.FindName('OvCpu'); if ($g) { $g.Text = ('CPU {0}%' -f $(if ($null -ne $cpu) { $cpu } else { '—' })) + $(if ($null -ne $vram) { (' · VRAM {0:0.0}/{1} GB' -f $vram, [int]$state.vram) } else { '' }) }
+        $g = $script:OvWin.FindName('OvTemps'); if ($g) { $g.Text = if ($ct) { 'CPU ' + $ct + '°C' } else { 'LarpX overlay' } }
+    } catch {}
+}
+function Stop-GameOverlay {
+    try { if ($script:OvTimer) { $script:OvTimer.Stop() } } catch {}
+    $script:OvTimer = $null
+    try { if ($script:OvWin) { $script:OvWin.Close() } } catch {}
+    $script:OvWin = $null
+}
+function Toggle-GameOverlay {
+    $script:OverlayOn = -not $script:OverlayOn
+    if ($script:OverlayOn) { Start-GameOverlay; Notice 'LarpX' (TL 'Оверлей включён: FPS, GPU, CPU, VRAM и температуры поверх игры' 'Overlay on: FPS, GPU, CPU, VRAM and temperatures over the game') 'Info' }
+    else { Stop-GameOverlay; Notice 'LarpX' (TL 'Оверлей выключен' 'Overlay off') 'Info' }
+}
+
+(N 'BtnTService').Add_Click({ Show-Page 'service' })
+(N 'BtnCloseService').Add_Click({ (N 'Overlay13').Visibility = 'Collapsed' })
+(N 'BtnIntegrityCheck').Add_Click({ Show-Integrity })
+(N 'BtnIntegrityFix').Add_Click({ Invoke-IntegrityFix })
+(N 'BtnIntegrityBin').Add_Click({ try { Start-Process explorer.exe (Join-Path $RT 'bin') } catch {} })
+(N 'BtnDiskLogs').Add_Click({ Clear-Disk 'logs' })
+(N 'BtnDiskReports').Add_Click({ Clear-Disk 'reports' })
+(N 'BtnDiskCache').Add_Click({ Clear-Disk 'cache' })
+(N 'BtnDiskOpen').Add_Click({ try { Start-Process explorer.exe $Root } catch {} })
+(N 'BtnTOverlay').Add_Click({ Toggle-GameOverlay })
 (N 'NavSetups').Add_Click({ Show-Page 'setups' })
 (N 'BtnCloseSetups').Add_Click({ (N 'Overlay12').Visibility = 'Collapsed' })
 (N 'BtnSetupSave').Add_Click({ Save-SetupFromSelection })
@@ -5950,6 +6281,12 @@ $win.Add_Closed({ Write-Boot 'closed' })
 Write-Boot 'before ShowDialog'
 [void]$win.ShowDialog()
 Write-Boot 'after ShowDialog'
+
+
+
+
+
+
 
 
 
