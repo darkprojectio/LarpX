@@ -210,7 +210,7 @@ if ($ScanOnly) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $found = @(Find-RunnerFolders)
     $sw.Stop()
-    "version   = 2.2.0"
+    "version   = 2.2.1"
     "launcher  = $Root"
     "runners   = $($found.Count)"
     "scan-ms   = $($sw.ElapsedMilliseconds)"
@@ -241,7 +241,7 @@ if ($ScanOnly) {
 
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.2.0'; $script:DiscordUrl = ''
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.2.1'; $script:DiscordUrl = 'https://discord.gg/rnX4stanG'
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
@@ -854,7 +854,7 @@ $xaml = @'
                 </StackPanel>
               </Button>
               <Button x:Name="NavUpdate" Content="Check for update" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left"/>
-              <TextBlock x:Name="TxtSideVer" Text="Version 2.2.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
+              <TextBlock x:Name="TxtSideVer" Text="Version 2.2.1" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
               <TextBlock x:Name="TxtSideStatus" Text="Status: Up to date" FontSize="9.5" Foreground="#39F0C8" Margin="2,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Visibility="Collapsed">
@@ -1468,7 +1468,7 @@ $xaml = @'
           </StackPanel>
         </Border>
       </Grid>
-      <Grid x:Name="ToastHost" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,78,18,0" IsHitTestVisible="False">
+      <Grid x:Name="ToastHost" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,78,18,0">
         <StackPanel x:Name="ToastStack"/>
       </Grid>
       <Grid x:Name="Overlay4" Background="#E6080410" Visibility="Collapsed">
@@ -3575,7 +3575,7 @@ $win.Add_Drop({
 # except explicit read-only GitHub API calls for public counters.
 # =====================================================================
 
-$script:Ver = '2.2.0'
+$script:Ver = '2.2.1'
 
 function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
     return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
@@ -3591,7 +3591,7 @@ function Show-Toast([string]$title, [string]$text, [string]$kind = 'Info') {
     try {
         $border = New-Object System.Windows.Controls.Border
         $border.CornerRadius = New-Object System.Windows.CornerRadius 12
-        $border.Padding = New-Object System.Windows.Thickness 14,10
+        $border.Padding = [System.Windows.Thickness]::new(14,10,14,10)
         $border.Margin = New-Object System.Windows.Thickness 0,0,0,8
         $border.Width = 320
         $border.Background = New-LxBrush 236 18 12 26
@@ -3614,12 +3614,18 @@ function Show-Toast([string]$title, [string]$text, [string]$kind = 'Info') {
         [void]$sp.Children.Add($t2)
         $border.Child = $sp
         $border.Opacity = 0
+        if ($kind -eq 'Discord') {
+            $border.Cursor = 'Hand'
+            $border.ToolTip = 'Открыть Discord'
+            $border.Add_MouseLeftButtonUp({ try { Start-Process $script:DiscordUrl } catch {} })
+        }
         [void]$stack.Children.Insert(0, $border)
         $fade = New-Object System.Windows.Media.Animation.DoubleAnimation 0, 1, ([TimeSpan]::FromMilliseconds(180))
         $border.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $fade)
-        [void]$script:ToastItems.Add(@{ el = $border; until = (Get-Date).AddSeconds(6) })
+        $secs = if ($kind -eq 'Discord') { 30 } else { 6 }
+        [void]$script:ToastItems.Add(@{ el = $border; until = (Get-Date).AddSeconds($secs) })
         while ($stack.Children.Count -gt 4) { $stack.Children.RemoveAt($stack.Children.Count - 1) }
-    } catch {}
+    } catch { try { Add-Content -Path (Join-Path $Root 'last-error.log') -Value ('toast: ' + $_.Exception.Message + ' @ ' + $_.ScriptStackTrace) -Encoding UTF8 } catch {} }
 }
 
 function Notice([string]$title, [string]$text, [string]$kind = 'Info') {
@@ -3641,6 +3647,28 @@ $toastTimer.Add_Tick({
     }
 })
 $toastTimer.Start()
+
+# ---- Discord community ad -----------------------------------------------
+$script:DiscordAdFirst = New-Object Windows.Threading.DispatcherTimer
+$script:DiscordAdFirst.Interval = [TimeSpan]::FromSeconds(15)
+$script:DiscordAdFirst.Add_Tick({
+    try { $script:DiscordAdFirst.Stop() } catch {}
+    try {
+        $msg = TL 'Присоединяйтесь к нашему Discord-сообществу — гайды по настройкам, пресеты, помощь и новости LarpX. Нажми на это уведомление или на кнопку Discord.' 'Join our Discord community — setup guides, presets, help and LarpX news. Click this notification or the Discord button.'
+        Notice 'LarpX · Discord' $msg 'Discord'
+        try { Add-Content -Path (Join-Path $Root 'logs\boot.log') -Value ((Get-Date).ToString('HH:mm:ss.fff') + ' discord-ad') -Encoding UTF8 } catch {}
+    } catch { try { Add-Content -Path (Join-Path $Root 'logs\boot.log') -Value ('discord-ad-error: ' + $_.Exception.Message) -Encoding UTF8 } catch {} }
+})
+$script:DiscordAdFirst.Start()
+$script:DiscordAdTimer = New-Object Windows.Threading.DispatcherTimer
+$script:DiscordAdTimer.Interval = [TimeSpan]::FromMinutes(30)
+$script:DiscordAdTimer.Add_Tick({
+    try {
+        $msg = TL 'Присоединяйтесь к нашему Discord-сообществу — гайды по настройкам, пресеты, помощь и новости LarpX. Нажми на это уведомление или на кнопку Discord.' 'Join our Discord community — setup guides, presets, help and LarpX news. Click this notification or the Discord button.'
+        Notice 'LarpX · Discord' $msg 'Discord'
+    } catch {}
+})
+$script:DiscordAdTimer.Start()
 
 # ---- system sense -------------------------------------------------------
 $script:Sys = [ordered]@{ cpu = 'CPU'; cores = 0; threads = 0; ram = 0; os = ''; build = ''; screen = ''; free = 0; total = 0; gpu = ''; vram = 0 }
@@ -5716,6 +5744,13 @@ $win.Add_Closed({ Write-Boot 'closed' })
 Write-Boot 'before ShowDialog'
 [void]$win.ShowDialog()
 Write-Boot 'after ShowDialog'
+
+
+
+
+
+
+
 
 
 
