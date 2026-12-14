@@ -210,7 +210,7 @@ if ($ScanOnly) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $found = @(Find-RunnerFolders)
     $sw.Stop()
-    "version   = 2.0.0"
+    "version   = 2.1.0"
     "launcher  = $Root"
     "runners   = $($found.Count)"
     "scan-ms   = $($sw.ElapsedMilliseconds)"
@@ -241,7 +241,7 @@ if ($ScanOnly) {
 
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.0.0'; $script:DiscordUrl = ''
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.1.0'; $script:DiscordUrl = ''
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
@@ -837,8 +837,20 @@ $xaml = @'
               <Button x:Name="NavStats" Content="Statistics" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
             </StackPanel>
             <StackPanel Grid.Row="2" Margin="18,0,18,16">
+              <Button x:Name="BtnDiscord" Height="38" Background="#FF5865F2" BorderBrush="#FF5865F2" Style="{StaticResource Ghost}" Margin="0,0,0,8">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <Image x:Name="ImgDiscord" Width="18" Height="18" Stretch="Uniform" Margin="0,0,8,0"/>
+                  <TextBlock Text="Discord" Foreground="#FFFFFF" FontWeight="Bold" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button x:Name="BtnGithub" Height="38" Background="#FF1F232A" BorderBrush="#FF3A4048" Style="{StaticResource Ghost}" Margin="0,0,0,10">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <Image x:Name="ImgGithub" Width="18" Height="18" Stretch="Uniform" Margin="0,0,8,0"/>
+                  <TextBlock Text="GitHub" Foreground="#FFFFFF" FontWeight="Bold" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
               <Button x:Name="NavUpdate" Content="Check for update" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left"/>
-              <TextBlock x:Name="TxtSideVer" Text="Version 2.0.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
+              <TextBlock x:Name="TxtSideVer" Text="Version 2.1.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
               <TextBlock x:Name="TxtSideStatus" Text="Status: Up to date" FontSize="9.5" Foreground="#39F0C8" Margin="2,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Visibility="Collapsed">
@@ -939,18 +951,8 @@ $xaml = @'
                   <Button x:Name="BtnDlVodka" Content="Скачать VODKA" Width="190" Background="#FF2563EB" Foreground="#FFFFFF" BorderBrush="#FF2563EB" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
                   <Button x:Name="BtnDlLarp" Content="Скачать larpcity" Width="190" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
                   <Button x:Name="BtnMarshall" Content="Настройки Marshall" Width="210" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
-                  <Button x:Name="BtnDiscord" Width="150" Height="40" Background="#FF5865F2" BorderBrush="#FF5865F2" Style="{StaticResource Ghost}" Margin="0,0,8,8">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                      <Image x:Name="ImgDiscord" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
-                      <TextBlock Text="Discord" Foreground="#FFFFFF" FontWeight="Bold" VerticalAlignment="Center"/>
-                    </StackPanel>
-                  </Button>
-                  <Button x:Name="BtnGithub" Width="150" Height="40" Background="#FF1F232A" BorderBrush="#FF3A4048" Style="{StaticResource Ghost}" Margin="0,0,8,8">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                      <Image x:Name="ImgGithub" Width="20" Height="20" Stretch="Uniform" Margin="0,0,8,0"/>
-                      <TextBlock Text="GitHub" Foreground="#FFFFFF" FontWeight="Bold" VerticalAlignment="Center"/>
-                    </StackPanel>
-                  </Button>
+                  <Button x:Name="BtnBuildWatch" Content="🌐  Статус портов" Width="190" Background="#FF0EA5E9" Foreground="#FFFFFF" BorderBrush="#FF0EA5E9" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
+                  <Button x:Name="BtnMods" Content="🧩  Моды GTA VI" Width="190" Background="#FF7C3AED" Foreground="#FFFFFF" BorderBrush="#FF7C3AED" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
                 </WrapPanel>
               </StackPanel>
             </Border>
@@ -980,6 +982,7 @@ $xaml = @'
                   <TextBlock x:Name="TxtState" Text="ГОТОВ К ЗАПУСКУ" FontFamily="Bahnschrift" FontSize="32" FontWeight="Bold" Margin="0,6,0,0"/>
                   <TextBlock x:Name="TxtFps" Text="— fps · — мс/кадр" FontFamily="Bahnschrift" FontSize="17" FontWeight="SemiBold" Foreground="#FF5C86" Margin="0,6,0,0"/>
                   <TextBlock x:Name="TxtAvg" Text="среднего ещё нет — запусти игру" FontSize="10.5" Foreground="#8E79A8" Margin="0,2,0,0"/>
+                  <TextBlock x:Name="TxtLive" Text="—" FontSize="10.5" Foreground="#8FF3DE" Margin="0,4,0,0"/>
                   <TextBlock x:Name="TxtPlay" Text="" FontSize="9.5" Foreground="#7E6A99" Margin="0,2,0,0"/>
                   <Border Margin="0,12,0,0" CornerRadius="12" BorderThickness="1" BorderBrush="#1FFFFFFF" ClipToBounds="True">
                     <Border.Background>
@@ -1035,6 +1038,7 @@ $xaml = @'
                     <StackPanel>
                       <TextBlock Text="ДИАГНОСТИКА ПРОШЛОГО ЗАПУСКА" Style="{StaticResource Cap}" Foreground="#FFD9BE"/>
                       <TextBlock x:Name="TxtDiag" Text="" FontSize="9.5" Foreground="#FFE6D2" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                      <Button x:Name="BtnFixCrash" Content="Исправить" Style="{StaticResource Ghost}" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="16,6" Visibility="Collapsed"/>
                     </StackPanel>
                   </Border>
                 </StackPanel>
@@ -1283,6 +1287,7 @@ $xaml = @'
               <StackPanel>
                 <TextBlock Text="СИСТЕМА" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
                 <TextBlock Text="Автонастройка" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+                <TextBlock Text="Один клик: Windows, игра и NVIDIA. Только HKCU, с бэкапом и откатом." FontSize="10.5" Foreground="#9A86B4" Margin="0,4,0,0"/>
               </StackPanel>
               <Button x:Name="BtnCloseTune" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
             </Grid>
@@ -1303,8 +1308,10 @@ $xaml = @'
               <TextBlock Text="с осторожностью" FontSize="9.5" Foreground="#8E79A8" VerticalAlignment="Center"/>
             </StackPanel>
 
-            <StackPanel Margin="0,12,0,0">
-              <CheckBox x:Name="ChkWindowsSafe" Style="{StaticResource Check}" Margin="0,0,0,8">
+            <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,14,0,0">
+              <StackPanel>
+                <TextBlock Text="ЧТО ВКЛЮЧИТЬ" Style="{StaticResource Cap}" Foreground="#8FF3DE" Margin="0,0,0,10"/>
+                <CheckBox x:Name="ChkWindowsSafe" Style="{StaticResource Check}" Margin="0,0,0,8">
                 <StackPanel Orientation="Horizontal">
                   <Ellipse Width="8" Height="8" Fill="#39F0C8" VerticalAlignment="Center" Margin="0,0,6,0"/>
                   <TextBlock Text="Windows: Game Mode, Game DVR, мышь, GPU-приоритет, полный экран" VerticalAlignment="Center"/>
@@ -1347,6 +1354,7 @@ $xaml = @'
                 </StackPanel>
               </CheckBox>
             </StackPanel>
+            </Border>
 
             <Border Background="#0FFFFFFF" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,12,0,0">
               <StackPanel>
@@ -1543,6 +1551,7 @@ $xaml = @'
               <StackPanel>
                 <TextBlock Text="АВТОР" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
                 <TextBlock Text="Статистика лаунчера" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+                <TextBlock Text="Счётчики GitHub и локальные сессии — без телеметрии." FontSize="10.5" Foreground="#9A86B4" Margin="0,4,0,0"/>
               </StackPanel>
               <Button x:Name="BtnCloseStats" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
             </Grid>
@@ -1665,12 +1674,18 @@ $xaml = @'
               <StackPanel>
                 <TextBlock Text="ЗАПУСК" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
                 <TextBlock Text="Через что запустить" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+                <TextBlock Text="Выбери активный раннер — LarpX запомнит выбор и подхватит его настройки." FontSize="10.5" Foreground="#9A86B4" Margin="0,4,0,0"/>
               </StackPanel>
               <Button x:Name="BtnCloseRun" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
             </Grid>
             <TextBlock x:Name="TxtRunHint" TextWrapping="Wrap" FontSize="10.5" Foreground="#B9A6D2" Margin="0,8,0,0"
                        Text="Larp и CNF-Larp запускаются своим bin\launch.ps1, VODKA — через vodka-launcher.exe. Лаунчер и LarpStarter в списке не участвуют."/>
-            <WrapPanel x:Name="RunList" Margin="0,14,0,0"/>
+            <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,14,0,0">
+              <StackPanel>
+                <TextBlock Text="РАННЕРЫ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                <WrapPanel x:Name="RunList" Margin="0,8,0,0"/>
+              </StackPanel>
+            </Border>
             <Border Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="12" Padding="12,10" Margin="0,14,0,0">
               <TextBlock x:Name="TxtRunInfo" FontSize="10.5" Foreground="#E7DCF6" TextWrapping="Wrap"/>
             </Border>
@@ -1694,46 +1709,119 @@ $xaml = @'
       </Grid>
       <!-- overlay: logs -->
       <Grid x:Name="Overlay10" Background="#E6080410" Visibility="Collapsed">
-        <Border Width="860" MaxHeight="640" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="24,20" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <Border Width="900" MaxHeight="700" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="24,20" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
+          </Border.Effect>
           <StackPanel>
             <Grid>
-              <TextBlock Text="Логи" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold"/>
-              <Button x:Name="BtnCloseLogs" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" Style="{StaticResource WinBtn}"/>
+              <StackPanel>
+                <TextBlock Text="ЛОГИ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                <TextBlock Text="Живой лог лаунчера и игры" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+                <TextBlock Text="Поиск по строкам и фильтр ошибок." FontSize="10.5" Foreground="#9A86B4" Margin="0,4,0,0"/>
+              </StackPanel>
+              <Button x:Name="BtnCloseLogs" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
             </Grid>
-            <TextBox x:Name="LogPeek" IsReadOnly="True" FontFamily="Consolas" FontSize="10.5" Background="#0A0712" Foreground="#D9CBEA" BorderBrush="#1FFFFFFF" BorderThickness="1" Padding="10" Height="450" Margin="0,14,0,0" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-              <Button x:Name="BtnLogsOpenFile" Content="Открыть файл" Style="{StaticResource Ghost}" Width="170" Margin="0,0,8,0"/>
-              <Button x:Name="BtnLogsRefresh" Content="Обновить" Style="{StaticResource Ghost}" Width="140"/>
-            </StackPanel>
+            <Grid Margin="0,14,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <Border Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="10" Padding="10,6" Margin="0,0,10,0">
+                <TextBox x:Name="TxtLogQuery" BorderThickness="0" Background="Transparent" Foreground="#E7DCF6" FontSize="11" CaretBrush="#8FF3DE"/>
+              </Border>
+              <CheckBox x:Name="ChkLogErrors" Grid.Column="1" Style="{StaticResource Check}" VerticalAlignment="Center">
+                <TextBlock Text="Только ошибки" VerticalAlignment="Center" FontSize="11"/>
+              </CheckBox>
+            </Grid>
+            <Border Background="#0A0712" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="12" Padding="2" Margin="0,10,0,0">
+              <TextBox x:Name="LogPeek" IsReadOnly="True" FontFamily="Consolas" FontSize="10.5" Background="Transparent" Foreground="#D9CBEA" BorderThickness="0" Padding="10" Height="430" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+            </Border>
+            <Grid Margin="0,10,0,0">
+              <TextBlock x:Name="TxtLogCount" Text="" FontSize="9.5" Foreground="#8FF3DE" VerticalAlignment="Center"/>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="BtnLogsOpenFile" Content="Открыть файл" Style="{StaticResource Ghost}" Width="170" Margin="0,0,8,0"/>
+                <Button x:Name="BtnLogsRefresh" Content="Обновить" Style="{StaticResource Ghost}" Width="140"/>
+              </StackPanel>
+            </Grid>
           </StackPanel>
         </Border>
       </Grid>
 
       <!-- overlay: tools -->
       <Grid x:Name="Overlay11" Background="#E6080410" Visibility="Collapsed">
-        <Border Width="720" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="24,20" VerticalAlignment="Center" HorizontalAlignment="Center">
-          <StackPanel>
-            <Grid Margin="0,0,0,6">
-              <TextBlock Text="Инструменты" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold"/>
-              <Button x:Name="BtnCloseTools" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" Style="{StaticResource WinBtn}"/>
-            </Grid>
-            <TextBlock Text="Сервис и служебные панели лаунчера." FontSize="10.5" Foreground="#9A86B4" Margin="0,2,0,14"/>
-            <WrapPanel>
-              <Button x:Name="BtnTScan" Content="Найти раннеры" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTFolder" Content="Папка игры" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTShaders" Content="Шейдеры и кэш" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTNv" Content="nv-profile" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTBackup" Content="Бэкап сейвов" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTCrash" Content="Краш-лог" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTMemory" Content="Процессы и память" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTOverlays" Content="Оверлеи" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTAdvisor" Content="Советник" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTPresets" Content="Готовые настройки" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTUpdate" Content="Проверить обновления" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTReport" Content="Report об ошибке" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-              <Button x:Name="BtnTStats" Content="Statistics" Style="{StaticResource Ghost}" Width="210" Margin="0,0,8,8"/>
-            </WrapPanel>
-          </StackPanel>
+        <Border Width="880" MaxHeight="720" CornerRadius="22" Background="#F2100A1C" BorderBrush="#40FFFFFF" BorderThickness="1" Padding="26,22" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border.Effect>
+            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.7" Color="#000000"/>
+          </Border.Effect>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+              <Grid>
+                <StackPanel>
+                  <TextBlock Text="ИНСТРУМЕНТЫ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                  <TextBlock Text="Сервис, диагностика и обновления" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+                  <TextBlock Text="Всё служебное — в одном месте. Панели открываются поверх окна." FontSize="10.5" Foreground="#9A86B4" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Button x:Name="BtnCloseTools" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
+              </Grid>
+              <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="12"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                  <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,12">
+                    <StackPanel>
+                      <TextBlock Text="ИГРА И РАННЕРЫ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                      <TextBlock Text="Поиск, папка игры и кэш шейдеров." FontSize="9.5" Foreground="#8A93A3" Margin="0,3,0,10"/>
+                      <Button x:Name="BtnTScan" Content="🔍  Найти раннеры" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTFolder" Content="📁  Папка игры" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTShaders" Content="◈  Шейдеры и кэш" Style="{StaticResource Ghost}"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12">
+                    <StackPanel>
+                      <TextBlock Text="СИСТЕМА" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                      <TextBlock Text="Профиль NVIDIA, бэкапы и краш-логи." FontSize="9.5" Foreground="#8A93A3" Margin="0,3,0,10"/>
+                      <Button x:Name="BtnTNv" Content="⚡  nv-profile" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTBackup" Content="💾  Бэкап сейвов" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTCrash" Content="🧾  Краш-лог" Style="{StaticResource Ghost}"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,12,0,0">
+                    <StackPanel>
+                      <TextBlock Text="СООБЩЕСТВО" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                      <TextBlock Text="Статус портов и моды GTA VI." FontSize="9.5" Foreground="#8A93A3" Margin="0,3,0,10"/>
+                      <Button x:Name="BtnTBuildWatch" Content="🌐  Статус портов" Background="#FF0EA5E9" Foreground="#FFFFFF" BorderBrush="#FF0EA5E9" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTMods" Content="🧩  Моды GTA VI" Background="#FF7C3AED" Foreground="#FFFFFF" BorderBrush="#FF7C3AED" Style="{StaticResource Ghost}"/>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,0,0,12">
+                    <StackPanel>
+                      <TextBlock Text="ПАМЯТЬ И ПРОИЗВОДИТЕЛЬНОСТЬ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                      <TextBlock Text="Процессы, оверлеи и советы под сборку." FontSize="9.5" Foreground="#8A93A3" Margin="0,3,0,10"/>
+                      <Button x:Name="BtnTMemory" Content="▤  Процессы и память" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTOverlays" Content="◎  Оверлеи" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTAdvisor" Content="✦  Советник" Style="{StaticResource Ghost}"/>
+                    </StackPanel>
+                  </Border>
+                  <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12">
+                    <StackPanel>
+                      <TextBlock Text="ПРЕСЕТЫ И ОТЧЁТЫ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                      <TextBlock Text="Конфиги автора, отчёт и статистика." FontSize="9.5" Foreground="#8A93A3" Margin="0,3,0,10"/>
+                      <Button x:Name="BtnTPresets" Content="★  Готовые настройки" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTReport" Content="📦  Report об ошибке" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTStats" Content="📊  Statistics" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTUpdate" Content="↻  Проверить обновления" Style="{StaticResource Ghost}"/>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
         </Border>
       </Grid>
     </Grid>
@@ -3012,6 +3100,7 @@ $timer.Add_Tick({
                 Write-SessionReport
                 Save-SessionRecord
                 Stop-SessionMonitor
+                try { Show-CrashDiagnosis } catch {}
                 $ui.State.Text = TL 'ГОТОВ К ЗАПУСКУ' 'READY TO LAUNCH'
                 $ui.LaunchText.Text = if ($script:IsVodka) { TL 'ОТКРЫТЬ VODKA LAUNCHER' 'OPEN VODKA LAUNCHER' } else { TL 'ЗАПУСТИТЬ ИГРУ' 'LAUNCH GAME' }
                 $ui.Play.Text = ''
@@ -3159,6 +3248,101 @@ $script:MonitorOut = $null
 })
 $timer.Start()
 
+# ---- live system monitor (low overhead) --------------------------------
+$script:LiveBusy = $false
+$script:LiveCpu = $null
+$script:LiveVram = $null
+$script:LiveGpu = $null
+$script:LiveGpuAt = [datetime]::MinValue
+$script:LiveGpuPs = $null
+$script:LiveGpuHandle = $null
+
+function Initialize-LiveCounters {
+    try {
+        $c = New-Object System.Diagnostics.PerformanceCounter('Processor Information', '% Processor Time', '_Total')
+        [void]$c.NextValue()
+        $script:LiveCpu = $c
+    } catch {}
+    try {
+        $cat = New-Object System.Diagnostics.PerformanceCounterCategory('GPU Adapter Memory')
+        $best = $null; $bestVal = -1
+        foreach ($n in @($cat.GetInstanceNames())) {
+            try {
+                $p = New-Object System.Diagnostics.PerformanceCounter('GPU Adapter Memory', 'Dedicated Usage', $n)
+                $v = [double]$p.NextValue()
+                if ($v -gt $bestVal) { $bestVal = $v; $best = $p }
+            } catch {}
+        }
+        if ($best) { [void]$best.NextValue(); $script:LiveVram = $best }
+    } catch {}
+}
+Initialize-LiveCounters
+
+if (-not ('LxGpu' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.Diagnostics;
+using System.Threading;
+public static class LxGpu {
+    public static volatile int Value = -1;
+    private static Thread _t;
+    public static void Start() {
+        if (_t != null) return;
+        _t = new Thread(Loop);
+        _t.IsBackground = true;
+        _t.Priority = ThreadPriority.BelowNormal;
+        _t.Start();
+    }
+    private static void Loop() {
+        while (true) {
+            try {
+                var cat = new PerformanceCounterCategory("GPU Engine");
+                int sum = 0;
+                foreach (var n in cat.GetInstanceNames()) {
+                    if (n.IndexOf("engtype_3D", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    try {
+                        using (var p = new PerformanceCounter("GPU Engine", "Utilization Percentage", n, true)) {
+                            sum += (int)p.NextValue();
+                        }
+                    } catch {}
+                }
+                if (sum > 100) sum = 100;
+                Value = sum;
+            } catch {}
+            Thread.Sleep(12000);
+        }
+    }
+}
+"@
+}
+[LxGpu]::Start()
+$liveTimer = New-Object Windows.Threading.DispatcherTimer
+$liveTimer.Interval = [TimeSpan]::FromSeconds(2)
+$liveTimer.Add_Tick({
+    if ($script:LiveBusy) { return }
+    $script:LiveBusy = $true
+    try {
+        if ($script:Win -and $script:Win.WindowState -eq [System.Windows.WindowState]::Minimized) { return }
+        $script:LiveGpu = [LxGpu]::Value
+        if ($script:LiveGpu -lt 0) { $script:LiveGpu = $null }
+        $cpu = $null; $vram = $null
+        try { if ($script:LiveCpu) { $cpu = [int]$script:LiveCpu.NextValue() } } catch {}
+        try { if ($script:LiveVram) { $vram = [double]$script:LiveVram.NextValue() / 1GB } } catch {}
+        $m = [LxMem]::Get()
+        $used = ($m[0] - $m[1]) / 1GB
+        $total = $m[0] / 1GB
+        $parts = @()
+        if ($null -ne $script:LiveGpu) { $parts += ('GPU {0}%' -f $script:LiveGpu) }
+        if ($null -ne $vram) { $parts += ('VRAM {0:0.0}/{1} GB' -f $vram, [int]$state.vram) }
+        if ($null -ne $cpu) { $parts += ('CPU {0}%' -f $cpu) }
+        $parts += ('RAM {0:0.0}/{1:0.0} GB' -f $used, $total)
+        $txt = ($parts -join ' · ')
+        $el = N 'TxtLive'
+        if ($el -and $el.Text -ne $txt) { $el.Text = $txt }
+    } catch {} finally { $script:LiveBusy = $false }
+})
+$liveTimer.Start()
+
 # ---- init ----
 $ui.Path.Text = $Root + " · " + (Split-Path $RT -Leaf)
 $gpu = Get-GpuInfo
@@ -3189,7 +3373,7 @@ Select-Preset (Get-Bucket $state.vram) | Out-Null
 $ui.State.Text = TL 'ГОТОВ К ЗАПУСКУ' 'READY TO LAUNCH'
 try {
     $le = Get-Item -LiteralPath $script:CrashLog -ErrorAction SilentlyContinue
-    if ($le -and ((Get-Date) - $le.LastWriteTime).TotalHours -lt 24) {
+    if ($le -and $le.Length -gt 0 -and ((Get-Date) - $le.LastWriteTime).TotalHours -lt 24) {
         $ui.Status.Text = TL 'В прошлый раз была ошибка — кнопка «Отчёт» отправит её автору' 'The last run logged an error — “Report” sends it to the author'
     }
 } catch {}
@@ -3386,7 +3570,7 @@ $win.Add_Drop({
 # except explicit read-only GitHub API calls for public counters.
 # =====================================================================
 
-$script:Ver = '2.0.0'
+$script:Ver = '2.1.0'
 
 function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
     return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
@@ -4229,6 +4413,113 @@ function Update-Diagnosis {
         $el = N 'TxtDiag'
         if ($el) { $el.Text = $txt }
         if ($card) { $card.Visibility = 'Visible' }
+    } catch {}
+}
+
+# ---- crash diagnosis ----------------------------------------------------
+$script:CrashCause = ''
+function Get-CrashLine {
+    param($lines, $patterns)
+    foreach ($l in $lines) {
+        $ll = ([string]$l).ToLowerInvariant()
+        foreach ($pat in $patterns) { if ($ll -match $pat) { return [string]$l } }
+    }
+    return $null
+}
+function Get-CrashDiagnosis {
+    $files = New-Object System.Collections.Generic.List[string]
+    foreach ($f in @($script:CrashLog, $script:ErrLog)) { if ($f) { [void]$files.Add($f) } }
+    try {
+        if ($script:ProfileDir) {
+            $c = Join-Path $script:ProfileDir 'crashes.log'
+            if (Test-Path -LiteralPath $c) { [void]$files.Add($c) }
+        }
+    } catch {}
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($f in $files) {
+        if (-not $f -or -not (Test-Path -LiteralPath $f)) { continue }
+        try {
+            foreach ($l in @(Get-Content -LiteralPath $f -Tail 200 -ErrorAction Stop)) {
+                if ($l -and $l.Trim()) { [void]$lines.Add([string]$l) }
+            }
+        } catch {}
+    }
+    if ($lines.Count -eq 0) { return $null }
+    $mark = '(?i)(error|err:|failed|failure|panic|fatal|exception|crash|aborted|denied|not found|cannot|unable|os error)'
+    $errs = @($lines | Where-Object {
+        $l = [string]$_
+        if ($l -match '(?i)\bWARN(ING)?\b' -and $l -notmatch '(?i)\b(ERROR|CRITICAL|FATAL|PANIC)\b') { return $false }
+        return ($l -match $mark)
+    })
+    if ($errs.Count -eq 0) { return $null }
+
+    $vram  = Get-CrashLine $errs @('out of memory','device_removed','0x887a0005','vk_error_out_of_device_memory','failed to allocate','allocation failed','memory budget')
+    $dll   = Get-CrashLine $errs @('0xc0000135','dll not found','cannot find.*\.dll','\.dll.*not found','entry point','module not found','vcruntime','msvcp140','nvngx','d3d12\.dll','dxgi\.dll','sl\.interposer','os error 126','не найден указанный модуль')
+    $drv   = Get-CrashLine $errs @('tdr','device hung','0x887a0006','0x887a0007','display driver','driver.*(crash|reset|timeout)')
+    $cache = Get-CrashLine $errs @('os error 183','junction','shader cache','pipeline.*(fail|error)','cache.*(fail|error|open)','0x80070003')
+    $disk  = Get-CrashLine $errs @('os error 2\b','os error 3\b','no such file','path not found','cannot find the path')
+
+    if ($vram) { $cause = 'vram'; $line = $vram }
+    elseif ($dll) { $cause = 'dll'; $line = $dll }
+    elseif ($drv) { $cause = 'driver'; $line = $drv }
+    elseif ($cache) { $cause = 'cache'; $line = $cache }
+    elseif ($disk) { $cause = 'disk'; $line = $disk }
+    else { $cause = 'unknown'; $line = $errs[$errs.Count - 1] }
+
+    if ($line.Length -gt 220) { $line = $line.Substring(0, 220) + '…' }
+    switch ($cause) {
+        'vram'   { $title = TL 'Похоже на нехватку видеопамяти — игра выгрузила GPU-устройство.' 'Looks like VRAM ran out — the game lost the GPU device.'; $action = TL 'Снизить настройки: MAX FPS, бюджет 2200, DLSS performance' 'Lower settings: MAX FPS, 2200 MB budget, DLSS performance' }
+        'dll'    { $title = TL 'Не хватает DLL или компонента рядом с игрой/раннером.' 'A DLL or component next to the game/runner is missing.'; $action = TL 'Открыть папку bin раннера' 'Open the runner bin folder' }
+        'driver' { $title = TL 'Похоже на сбой драйвера (TDR / device hung).' 'Looks like a driver reset (TDR / device hung).'; $action = TL 'Отключить оверлеи и проверить драйвер' 'Disable overlays and check the driver' }
+        'cache'  { $title = TL 'Похоже на битый кэш шейдеров или пайплайнов.' 'Looks like a broken shader/pipeline cache.'; $action = TL 'Пересоздать папки кэша и открыть панель шейдеров' 'Recreate cache folders and open the shader panel' }
+        'disk'   { $title = TL 'Игра не нашла файл — проверь пути и папку игры.' 'The game could not find a file — check paths and the game folder.'; $action = TL 'Починить пути раннера и папку игры' 'Repair runner paths and the game folder' }
+        default  { $title = TL 'В логе есть ошибка, но причина не распознана — отправь отчёт автору.' 'The log has an error, but the cause is not recognised — send a report.'; $action = TL 'Открыть краш-лог' 'Open the crash log' }
+    }
+    return [pscustomobject]@{ cause = $cause; title = $title; line = $line; text = ($title + [Environment]::NewLine + (TL 'Лог: ' 'Log: ') + $line); action = $action }
+}
+function Show-CrashDiagnosis {
+    try {
+        $d = Get-CrashDiagnosis
+        if (-not $d) { return }
+        $el = N 'TxtDiag'; $card = N 'DiagCard'; $btn = N 'BtnFixCrash'
+        if ($el) { $el.Text = $d.text }
+        if ($card) { $card.Visibility = 'Visible' }
+        if ($btn) { $btn.Visibility = 'Visible'; $btn.ToolTip = $d.action }
+        $script:CrashCause = $d.cause
+    } catch {}
+}
+function Invoke-CrashFix {
+    try {
+        $d = Get-CrashDiagnosis
+        if (-not $d) { return }
+        switch ($d.cause) {
+            'vram' {
+                Apply-Quick 'speed'
+                try { Sync-UI } catch {}
+                Notice 'LarpX' (TL 'Снижены настройки: MAX FPS, бюджет 2200 MB, DLSS performance. Перезапусти игру.' 'Settings lowered: MAX FPS, 2200 MB budget, DLSS performance. Restart the game.') 'Info'
+            }
+            'cache' {
+                try { Repair-RuntimeDirs $RT } catch {}
+                try { Show-Shaders } catch {}
+                Notice 'LarpX' (TL 'Кэш проверен и пересоздан. Если не помогло — импортируй шейдеры из Larp.' 'Cache checked and recreated. If it did not help, import shaders from Larp.') 'Info'
+            }
+            'dll' {
+                $bin = Join-Path $RT 'bin'
+                if (Test-Path -LiteralPath $bin) { Start-Process explorer.exe $bin }
+                Notice 'LarpX' (TL 'Открыл bin раннера. Сверь DLL с рабочей папкой Larp и переустанови раннер, если файла нет.' 'Opened the runner bin. Compare the DLLs with a working Larp folder and reinstall the runner if a file is missing.') 'Warning'
+            }
+            'driver' {
+                try { Invoke-Button 'RailOv' } catch {}
+                Notice 'LarpX' (TL 'Проверь драйвер NVIDIA: переустанови с чистой установкой и отключи оверлеи.' 'Check the NVIDIA driver: clean-install it and disable overlays.') 'Warning'
+            }
+            'disk' {
+                try { Repair-RuntimeDirs $RT } catch {}
+                try { if ($GameDir -and (Test-Path -LiteralPath $GameDir)) { [void](Set-GameFolder $GameDir) } } catch {}
+                Notice 'LarpX' (TL 'Пути проверены. Если игра не находится — укажи папку игры кнопкой «Папка игры…».' 'Paths checked. If the game is not found, point at it with “Game folder…”.') 'Info'
+            }
+            default { try { Invoke-Button 'BtnCrash' } catch {} }
+        }
+        $ui.Status.Text = (TL 'Диагностика: ' 'Diagnosis: ') + $d.title
     } catch {}
 }
 
@@ -5200,7 +5491,24 @@ function Show-Page([string]$page) {
 }
 
 function Update-LogsPage {
-    try { (N 'LogPeek').Text = $ui.Log.Text } catch {}
+    try {
+        $raw = [string]$ui.Log.Text
+        $all = @($raw -split "`r?`n")
+        $lines = $all
+        try {
+            $q = ([string](N 'TxtLogQuery').Text).Trim()
+            if ($q) { $lines = @($lines | Where-Object { $_.IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -ge 0 }) }
+        } catch {}
+        try {
+            if ([bool](N 'ChkLogErrors').IsChecked) {
+                $lines = @($lines | Where-Object { $_ -match '(?i)(error|warn|fail|exception|panic|fatal|crash|denied)' })
+            }
+        } catch {}
+        $peek = N 'LogPeek'
+        if ($peek) { $peek.Text = ($lines -join "`r`n") }
+        $cnt = N 'TxtLogCount'
+        if ($cnt) { $cnt.Text = (TL 'Строк: {0} из {1}' 'Lines: {0} of {1}') -f $lines.Count, $all.Count }
+    } catch {}
 }
 
 function Get-RunnerBrands {
@@ -5230,7 +5538,7 @@ function Build-RunnerCards {
     $panel.Children.Clear()
     $all = @(Get-RuntimeList)
     $active = 0
-    $palette = @('#3ECF8E', '#E9B44C', '#3ECF8E', '#E5484D', '#3ECF8E', '#2F80ED')
+    $palette = @('#3ECF8E', '#E9B44C', '#3ECF8E', '#E5484D', '#FF5C86', '#2F80ED')
     $idx = 0
     foreach ($b in @(Get-RunnerBrands)) {
         $path = $null
@@ -5239,7 +5547,14 @@ function Build-RunnerCards {
             if ($leaf -match $b.match) { $path = $rp; break }
         }
         if ($path) { $active++ }
-        $pct = if ($path) { if ($b.key -eq 'vodka') { 94 } elseif ($b.key -eq 'larpcity') { 92 } elseif ($b.key -eq 'cnf') { 88 } else { 100 } } else { 0 }
+        $pct = switch ($b.key) {
+            'vodka' { 94 }
+            'larpcity' { 92 }
+            'cnf' { 88 }
+            'clancy' { 92 }
+            'whiskey' { 93 }
+            default { if ($path) { 100 } else { 0 } }
+        }
         $card = New-Object System.Windows.Controls.Border
         $card.Width = 232; $card.Height = 98
         $card.Margin = [System.Windows.Thickness]::new(0,0,10,10)
@@ -5297,6 +5612,8 @@ function Build-RunnerCards {
 (N 'BtnGithub').Add_Click({ param($s, $e) try { Start-Process 'https://github.com/sunsetcomp/LarpX' } catch {} })
 (N 'BtnDlLarp').Add_Click({ try { Start-Process 'https://netleek-oficial.netlify.app' } catch {} })
 (N 'BtnMarshall').Add_Click({ Show-Presets })
+(N 'BtnBuildWatch').Add_Click({ try { Start-Process 'https://buildwatch.online/' } catch {} })
+(N 'BtnMods').Add_Click({ try { Start-Process 'https://gtavimods.org/ru/u/sunsetcomp' } catch {} })
 (N 'BtnDiscord').Add_Click({ param($s, $e)
     try {
         if ($script:DiscordUrl) { Start-Process $script:DiscordUrl }
@@ -5317,6 +5634,8 @@ function Build-RunnerCards {
 (N 'BtnCloseTools').Add_Click({ (N 'Overlay11').Visibility = 'Collapsed' })
 (N 'BtnLogsRefresh').Add_Click({ Update-LogsPage })
 (N 'BtnLogsOpenFile').Add_Click({ Invoke-Button 'BtnLogOpen' })
+(N 'TxtLogQuery').Add_TextChanged({ Update-LogsPage })
+(N 'ChkLogErrors').Add_Click({ Update-LogsPage })
 (N 'BtnTScan').Add_Click({ Invoke-Button 'BtnScan' })
 (N 'BtnTFolder').Add_Click({ Invoke-Button 'BtnFolder' })
 (N 'BtnTShaders').Add_Click({ Invoke-Button 'RailShaders' })
@@ -5328,7 +5647,11 @@ function Build-RunnerCards {
 (N 'BtnTAdvisor').Add_Click({ Invoke-Button 'RailAdv' })
 (N 'BtnTPresets').Add_Click({ Invoke-Button 'RailPresets' })
 (N 'BtnTUpdate').Add_Click({ Invoke-Button 'BtnUpdate' })
+(N 'BtnTBuildWatch').Add_Click({ try { Start-Process 'https://buildwatch.online/' } catch {} })
+(N 'BtnTMods').Add_Click({ try { Start-Process 'https://gtavimods.org/ru/u/sunsetcomp' } catch {} })
+(N 'BtnFixCrash').Add_Click({ Invoke-CrashFix })
 $win.Add_Loaded({ try { Build-RunnerCards } catch { try { ("[cards] " + $_.Exception.Message + [Environment]::NewLine + $_.ScriptStackTrace) | Add-Content -Path (Join-Path $Root 'last-error.log') -Encoding UTF8 } catch {} } })
+$win.Add_Loaded({ try { Show-CrashDiagnosis } catch {} })
 
 $bootLog = Join-Path $Root 'logs\boot.log'
 function Write-Boot([string]$m) { try { Add-Content -Path $bootLog -Value ((Get-Date).ToString('HH:mm:ss.fff') + ' ' + $m) -Encoding UTF8 } catch {} }
@@ -5337,6 +5660,9 @@ $win.Add_Closed({ Write-Boot 'closed' })
 Write-Boot 'before ShowDialog'
 [void]$win.ShowDialog()
 Write-Boot 'after ShowDialog'
+
+
+
 
 
 
