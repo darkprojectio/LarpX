@@ -22,6 +22,8 @@ A desktop launcher for **GTA VI Recomp / LarpCity**: VRAM-based profiles, shader
 - **Owner stats (📊)**: release download counters from the public GitHub API; no telemetry is collected or sent.
 - Themes (vice / violet / ice), trailer video background, sounds, tray, hotkeys, RU/EN UI.
 
+The public [LarpX statistics dashboard](https://sunsetcomp.github.io/LarpX/) shows release-file downloads, stars and forks. GitHub Actions refreshes the collected data about every five minutes. Download counts are not a count of unique users or installs.
+
 ## Requirements
 
 - Windows 10/11 x64, PowerShell 5.1, .NET Framework 4.8 (shipped with Windows).

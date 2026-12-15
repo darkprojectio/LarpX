@@ -1,0 +1,58 @@
+{
+  "generatedAt": "2026-12-15T18:12:26.615Z",
+  "stars": 5,
+  "forks": 0,
+  "releaseCount": 18,
+  "latestRelease": "v3.1.2",
+  "totalDownloads": 376,
+  "releases": [
+    {
+      "tag": "v3.1.2",
+      "name": "LarpX Next 3.1.2 — ИИ на бесплатных моделях AnyModel",
+      "downloads": 29,
+      "publishedAt": "2026-12-15T14:47:02Z"
+    },
+    {
+      "tag": "v3.1.1",
+      "name": "LarpX Next 3.1.1 — ИИ через AnyModel",
+      "downloads": 12,
+      "publishedAt": "2026-12-15T14:25:25Z"
+    },
+    {
+      "tag": "v3.1.0",
+      "name": "LarpX Next 3.1.0 - Rust + Tauri 2",
+      "downloads": 11,
+      "publishedAt": "2026-12-15T14:02:07Z"
+    },
+    {
+      "tag": "v2.7.0",
+      "name": "LarpX 2.7.0 — English i18n + UK / DE / ES",
+      "downloads": 26,
+      "publishedAt": "2026-12-15T06:08:28Z"
+    },
+    {
+      "tag": "v2.5.0",
+      "name": "LarpX 2.5.0",
+      "downloads": 7,
+      "publishedAt": "2026-12-15T05:23:42Z"
+    },
+    {
+      "tag": "v2.4.0",
+      "name": "LarpX 2.4.0",
+      "downloads": 196,
+      "publishedAt": "2026-12-14T12:30:27Z"
+    },
+    {
+      "tag": "v2.3.0",
+      "name": "LarpX 2.3.0",
+      "downloads": 4,
+      "publishedAt": "2026-12-14T11:54:45Z"
+    },
+    {
+      "tag": "v2.2.1",
+      "name": "LarpX 2.2.1 (microfix)",
+      "downloads": 6,
+      "publishedAt": "2026-12-14T09:59:16Z"
+    }
+  ]
+}
