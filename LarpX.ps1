@@ -1,6 +1,6 @@
 ﻿# LarpX launcher for LarpCity (GTA VI recomp)
 # GTA VI style UI + auto-tuned presets by VRAM.
-param([switch]$ScanOnly)
+param([switch]$ScanOnly, [string]$UiLang = '', [switch]$I18nAudit)
 
 if (-not $ScanOnly) { Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase }
 
@@ -212,7 +212,7 @@ if ($ScanOnly) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $found = @(Find-RunnerFolders)
     $sw.Stop()
-    "version   = 2.6.0"
+    "version   = 2.7.0"
     "launcher  = $Root"
     "runners   = $($found.Count)"
     "scan-ms   = $($sw.ElapsedMilliseconds)"
@@ -243,7 +243,7 @@ if ($ScanOnly) {
 
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.6.0'; $script:TelegramUrl = 'https://t.me/larpxcommunity'
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.7.0'; $script:TelegramUrl = 'https://t.me/larpxcommunity'
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
@@ -323,7 +323,9 @@ if (Test-Path $DataRoot) {
 }
 $SettingsIni = if ($ProfileDir) { Join-Path $ProfileDir 'settings.ini' } else { $null }
 
-if ($script:Lang -notin @('ru', 'en')) { $script:Lang = 'ru' }
+if ($script:Lang -notin @('ru', 'en', 'uk', 'de', 'es')) { $script:Lang = 'ru' }
+if ($UiLang) { $script:Lang = $UiLang }
+if ($script:Lang -notin @('ru', 'en', 'uk', 'de', 'es')) { $script:Lang = 'ru' }
 if ($script:Theme -notin @('vice', 'violet', 'ice')) { $script:Theme = 'vice' }
 function Save-UiSettings {
     $wx = $null; $wy = $null
@@ -407,14 +409,143 @@ $tr = @{
         noStats = 'No stats yet — play first'
         hwLine = '{0} · RAM {1} GB · {2} · {3} GB VRAM · {4} GB free'
     }
+    uk = @{
+        ready = 'ГОТОВО ДО ЗАПУСКУ'; running = 'ГРА ЗАПУЩЕНА'; stopped = 'ЗУПИНЕНО'; closed = 'ГРА ЗАКРИТА'
+        launch = 'ЗАПУСТИТИ ГРУ'; stop = 'ЗУПИНИТИ'
+        fpsLine = '{0} fps · {1} мс/кадр'
+        avgNone = 'середнього ще немає — запусти гру'
+        avg = 'середній {0:N1} fps за останні {1} замірів'
+        noUpscaler = 'без апскейлера'; noFg = 'без FG'
+        done = 'Готово'
+        noGame = 'Гру не знайдено: перевір game-dir.txt (configure.cmd)'
+        gameNotFound = 'Гру не знайдено — запусти configure.cmd або виправ game-dir.txt'
+        procStarted = 'Процес {0} · {1} · {2} fps'
+        procExited = 'Процес завершено (код {0})'
+        launchError = 'Помилка запуску: {0}'
+        presetApplied = 'Застосовано профіль: {0}'
+        tuneDone = 'Автоналаштування виконано'
+        rollbackDone = 'Відкат виконано'
+        nvRequested = 'Запущено nv-profile (підтверди UAC)'
+        nvError = 'nv-profile: {0}'
+        savesBackup = 'Бекап збережень: {0}'
+        backupError = 'Бекап: {0}'
+        noSaves = 'Збережень ще немає'
+        noData = 'Папку data не знайдено'
+        crashEmpty = 'Краш-лог порожній або не знайдений — добрий знак'
+        logEmpty = 'Логу ще немає'
+        working = 'Працюю…'
+        cpu = 'CPU'; ram = 'ОЗП'; vram = 'VRAM'; free = 'вільно'
+        tuneHint = 'Обери пункти й натисни «ОПТИМІЗУВАТИ». Усі зміни Windows записуються в backup\windows-backup.json — їх можна відкотити.'
+        tuneIntro = 'Готово до запуску — натисни «ОПТИМІЗУВАТИ».'
+        workPlan = 'План живлення: Висока продуктивність'
+        tuneLs = 'Автоналаштування'
+        statsSaved = 'Статистику збережено: {0}'
+        noStats = 'Статистики поки немає — пограй'
+        hwLine = '{0} · ОЗП {1} ГБ · {2} · {3} ГБ VRAM · вільно {4} ГБ'
+    }
+    de = @{
+        ready = 'BEREIT ZUM START'; running = 'SPIEL LÄUFT'; stopped = 'GESTOPPT'; closed = 'SPIEL BEENDET'
+        launch = 'SPIEL STARTEN'; stop = 'STOPPEN'
+        fpsLine = '{0} fps · {1} ms/Bild'
+        avgNone = 'noch kein Durchschnitt — starte das Spiel'
+        avg = 'Durchschnitt {0:N1} fps über die letzten {1} Messungen'
+        noUpscaler = 'ohne Upscaler'; noFg = 'ohne FG'
+        done = 'Fertig'
+        noGame = 'Spiel nicht gefunden: prüfe game-dir.txt (configure.cmd)'
+        gameNotFound = 'Spiel nicht gefunden — starte configure.cmd oder korrigiere game-dir.txt'
+        procStarted = 'Prozess {0} · {1} · {2} fps'
+        procExited = 'Prozess beendet (Code {0})'
+        launchError = 'Startfehler: {0}'
+        presetApplied = 'Profil angewendet: {0}'
+        tuneDone = 'Auto-Tuning abgeschlossen'
+        rollbackDone = 'Rollback abgeschlossen'
+        nvRequested = 'nv-profile gestartet (UAC bestätigen)'
+        nvError = 'nv-profile: {0}'
+        savesBackup = 'Spielstände gesichert: {0}'
+        backupError = 'Backup: {0}'
+        noSaves = 'Noch keine Spielstände'
+        noData = 'Ordner data nicht gefunden'
+        crashEmpty = 'Crash-Log ist leer oder fehlt — gutes Zeichen'
+        logEmpty = 'Noch kein Log'
+        working = 'Arbeite…'
+        cpu = 'CPU'; ram = 'RAM'; vram = 'VRAM'; free = 'frei'
+        tuneHint = 'Wähle die Punkte und drücke „OPTIMIEREN“. Jede Windows-Änderung wird in backup\windows-backup.json gespeichert und kann zurückgerollt werden.'
+        tuneIntro = 'Bereit — drücke „OPTIMIEREN“.'
+        workPlan = 'Energieplan: Höchstleistung'
+        tuneLs = 'Auto-Tuning'
+        statsSaved = 'Statistik gespeichert: {0}'
+        noStats = 'Noch keine Statistik — spiel zuerst'
+        hwLine = '{0} · RAM {1} GB · {2} · {3} GB VRAM · {4} GB frei'
+    }
+    es = @{
+        ready = 'LISTO PARA INICIAR'; running = 'JUEGO EN EJECUCIÓN'; stopped = 'DETENIDO'; closed = 'JUEGO CERRADO'
+        launch = 'INICIAR JUEGO'; stop = 'DETENER'
+        fpsLine = '{0} fps · {1} ms/fotograma'
+        avgNone = 'aún no hay promedio — inicia el juego'
+        avg = 'promedio {0:N1} fps en las últimas {1} muestras'
+        noUpscaler = 'sin escalado'; noFg = 'sin FG'
+        done = 'Listo'
+        noGame = 'Juego no encontrado: revisa game-dir.txt (configure.cmd)'
+        gameNotFound = 'Juego no encontrado — ejecuta configure.cmd o corrige game-dir.txt'
+        procStarted = 'Proceso {0} · {1} · {2} fps'
+        procExited = 'Proceso finalizado (código {0})'
+        launchError = 'Error de inicio: {0}'
+        presetApplied = 'Perfil aplicado: {0}'
+        tuneDone = 'Optimización automática completada'
+        rollbackDone = 'Reversión completada'
+        nvRequested = 'nv-profile iniciado (confirma UAC)'
+        nvError = 'nv-profile: {0}'
+        savesBackup = 'Partidas guardadas: {0}'
+        backupError = 'Copia de seguridad: {0}'
+        noSaves = 'Aún no hay partidas guardadas'
+        noData = 'Carpeta data no encontrada'
+        crashEmpty = 'El registro de errores está vacío o no existe — buena señal'
+        logEmpty = 'Aún no hay registro'
+        working = 'Trabajando…'
+        cpu = 'CPU'; ram = 'RAM'; vram = 'VRAM'; free = 'libre'
+        tuneHint = 'Elige las opciones y pulsa «OPTIMIZAR». Cada cambio de Windows se guarda en backup\windows-backup.json y se puede revertir.'
+        tuneIntro = 'Listo — pulsa «OPTIMIZAR».'
+        workPlan = 'Plan de energía: Alto rendimiento'
+        tuneLs = 'Optimización automática'
+        statsSaved = 'Estadísticas guardadas: {0}'
+        noStats = 'Aún no hay estadísticas — juega primero'
+        hwLine = '{0} · RAM {1} GB · {2} · {3} GB VRAM · {4} GB libres'
+    }
 }
 function T([string]$key) {
     $d = $tr[$script:Lang]
+    if (-not ($d -and $d.ContainsKey($key))) { $d = $tr['en'] }
     if ($d -and $d.ContainsKey($key)) { return $d[$key] }
     return $key
 }
+$script:LangOrder = @('ru', 'en', 'uk', 'de', 'es')
+$script:LangShort = @{ ru = 'RU'; en = 'EN'; uk = 'UK'; de = 'DE'; es = 'ES' }
+$script:LangNames = @{ ru = 'Русский'; en = 'English'; uk = 'Українська'; de = 'Deutsch'; es = 'Español' }
+$script:GroupEn = @{ 'Безопасность' = 'Security'; 'Ввод' = 'Input'; 'Графика' = 'Graphics'; 'Диск' = 'Disk'; 'Звук' = 'Sound'; 'Игры' = 'Gaming'; 'Магазин' = 'Store'; 'Питание' = 'Power'; 'Поиск' = 'Search'; 'Приватность' = 'Privacy'; 'Проводник' = 'Explorer'; 'Сеть' = 'Network'; 'Система' = 'System' }
+$script:TlDict = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+$script:GroupDict = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+$script:LangData = $null
+if ($script:Lang -notin @('ru', 'en')) {
+    try {
+        $lf = Join-Path $Root ('lang\' + $script:Lang + '.json')
+        if (Test-Path -LiteralPath $lf) {
+            $script:LangData = Get-Content -LiteralPath $lf -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($script:LangData.tl) { foreach ($pr in $script:LangData.tl) { $script:TlDict[[string]$pr[0]] = [string]$pr[1] } }
+            if ($script:LangData.groups) { foreach ($pr in $script:LangData.groups) { $script:GroupDict[[string]$pr[0]] = [string]$pr[1] } }
+        }
+    } catch {}
+}
+function Get-TweakGroup([string]$g) {
+    if ($script:Lang -eq 'ru') { return $g }
+    if ($script:GroupDict.ContainsKey($g)) { return $script:GroupDict[$g] }
+    if ($script:GroupEn.ContainsKey($g)) { return $script:GroupEn[$g] }
+    return $g
+}
 function TL([string]$ru, [string]$en) {
-    if ($script:Lang -eq 'en') { return $en } else { return $ru }
+    if ($script:Lang -eq 'ru') { return $ru }
+    if ($script:Lang -eq 'en') { return $en }
+    if ($script:TlDict.ContainsKey($en)) { return $script:TlDict[$en] }
+    return $en
 }
 
 # English UI strings: applied to the XAML before it is parsed.
@@ -478,7 +609,159 @@ $xamlEn = [ordered]@{
     '⚠ Меняем только твой профиль (HKCU): службы, HKLM и системные файлы не трогаем. Перед изменениями пишется бэкап, «Откатить» возвращает всё назад.' = '⚠ Only your own profile is changed (HKCU): services, HKLM and system files are never touched. A backup is written first and Roll back restores everything.'
     'безопасно' = 'safe'
     'с осторожностью' = 'careful'
+    '▤  Процессы и память' = '▤  Processes &amp; memory'
+    '◈  Шейдеры и кэш' = '◈  Shaders &amp; cache'
+    '◈ Шейдеры: кэш и предзагрузка' = '◈ Shaders: cache &amp; preload'
+    '◎  Оверлеи' = '◎  Overlays'
+    '↑ Проверить обновления' = '↑ Check for updates'
+    '↻  Проверить обновления' = '↻  Check for updates'
+    '★  Готовые настройки' = '★  Ready-made settings'
+    '♨ Прогреть шейдеры' = '♨ Warm shaders'
+    '✦  Советник' = '✦  Advisor'
+    '40 fps, бюджет 3000, DLSS quality, текстуры −1' = '40 fps, 3000 MB budget, DLSS quality, textures −1'
+    '60 fps, бюджет 2200, DLSS performance, текстуры −2' = '60 fps, 2200 MB budget, DLSS performance, textures −2'
+    '60 fps, бюджет 5000, DLSS quality, текстуры full' = '60 fps, 5000 MB budget, DLSS quality, textures full'
+    'CSV сессий' = 'Sessions CSV'
+    'F5 — запуск · F6 — пресеты · F7 — автонастройка' = 'F5 — launch · F6 — presets · F7 — auto-tune'
+    'Language / Язык' = 'Language'
+    'Larp и CNF-Larp запускаются своим bin\launch.ps1, VODKA — через vodka-launcher.exe. Лаунчер и LarpStarter в списке не участвуют.' = 'Larp and CNF-Larp start via their bin\launch.ps1, VODKA via vodka-launcher.exe. The launcher itself and LarpStarter are not in the list.'
+    'Windows: игровой профиль Multimedia, приоритет GPU, FSE, сеть, поиск, виджеты (31 твик)' = 'Windows: Multimedia game profile, GPU priority, FSE, network, search, widgets (31 tweaks)'
+    'Windows: убрать анимации, прозрачность и тени (только твой профиль)' = 'Windows: remove animations, transparency and shadows (your profile only)'
+    'АВТОР' = 'AUTHOR'
+    'Баланс' = 'Balance'
+    'Видеокарта: определяется…' = 'GPU: detecting…'
+    'Видеофон / Video background' = 'Video background'
+    'Всё служебное — в одном месте. Панели открываются поверх окна.' = 'All service tools in one place. Panels open over the window.'
+    'Выбери активный раннер — LarpX запомнит выбор и подхватит его настройки.' = 'Pick the active runner — LarpX remembers the choice and uses its settings.'
+    'Выбери профиль и нажми «ПРИМЕНИТЬ» — LarpX сам найдёт settings.ini в папке игры, Larp, CNF-Larp и Starter.' = 'Pick a profile and press APPLY — LarpX finds settings.ini in the game folder, Larp, CNF-Larp and Starter.'
+    'Готовые конфиги' = 'Ready-made configs'
+    'ДИАГНОСТИКА ПРОШЛОГО ЗАПУСКА' = 'LAST RUN DIAGNOSIS'
+    'ДИСК' = 'DISK'
+    'Добавить порт: выбрать папку с раннером или игрой' = 'Add port: pick a folder with a runner or the game'
+    'ДРУГИЕ ГОТОВЫЕ ФАЙЛЫ' = 'OTHER READY-MADE FILES'
+    'Живой лог лаунчера и игры' = 'Live launcher and game log'
+    'Загрузка каталога…' = 'Loading catalogue…'
+    'ЗАКРЫТЬ ВЫБРАННЫЕ' = 'CLOSE SELECTED'
+    'Заодно dstorage-кэш (+1–3 ГБ, быстрее загрузка мира)' = 'Also enable DStorage cache (+1–3 GB, faster world streaming)'
+    'ЗАПУСК' = 'LAUNCH'
+    'Звуки / Sound' = 'Sound'
+    'ИГРА И РАННЕРЫ' = 'GAME &amp; RUNNERS'
+    'Из CNF-Larp' = 'From CNF-Larp'
+    'ИМПОРТИРОВАТЬ ИЗ LARP' = 'IMPORT FROM LARP'
+    'ИНСТРУМЕНТЫ' = 'TOOLS'
+    'Исправить' = 'Fix'
+    'ИСТОЧНИК' = 'SOURCE'
+    'Качество' = 'Quality'
+    'Конфиги автора, отчёт и статистика.' = 'Author''s configs, report and statistics.'
+    'Копировать' = 'Copy'
+    'Красиво' = 'Pretty'
+    'Кто ест видеопамять' = 'Who is eating the VRAM'
+    'КЭШ' = 'CACHE'
+    'Кэш шейдеров' = 'Shader cache'
+    'Кэш, логи, отчёты и бэкапы.' = 'Cache, logs, reports and backups.'
+    'ЛОГИ' = 'LOGS'
+    'МОИ СЕТАПЫ' = 'MY SETUPS'
+    'На карте 8 ГБ VRAM лишние 1–2 ГБ решают. Закрываем только игры, браузеры и программы — системные процессы не трогаем.' = 'On an 8 GB card an extra 1–2 GB matters. Only games, browsers and apps are closed — system processes are never touched.'
+    'Нажми «Импортировать из Larp» — LarpX доберёт недостающие шейдеры и пайплайны.' = 'Press “Import from Larp” — LarpX will add the missing shaders and pipelines.'
+    'Найти файлы' = 'Find files'
+    'Обновить' = 'Refresh'
+    'ОБСЛУЖИВАНИЕ' = 'SERVICE'
+    'ОВЕРЛЕИ' = 'OVERLAYS'
+    'Оверлеи забирают от 2 до 15–20% производительности. LarpX найдёт их и выключит одной кнопкой — приложения закроются, их можно запустить снова.' = 'Overlays take 2–20% of performance. LarpX finds them and disables them with one button — the apps are closed and can be started again.'
+    'Один клик: Windows, игра и NVIDIA. Только HKCU, с бэкапом и откатом.' = 'One click: Windows, game and NVIDIA. HKCU only, with backup and rollback.'
+    'Один прогон с LARP_PRELOAD=1: компилирует пайплайны и выходит' = 'One run with LARP_PRELOAD=1: compiles pipelines and exits'
+    'Опасные твики помечены красным. Перед применением LarpX пишет бэкап в backup\windows-backup.json — кнопка «Откатить» в автонастройке вернёт значения.' = 'Dangerous tweaks are marked red. LarpX writes a backup to backup\windows-backup.json before applying — “Roll back” in auto-tune restores the values.'
+    'определяю видеокарту…' = 'detecting GPU…'
+    'ОТКЛЮЧИТЬ ОВЕРЛЕИ' = 'DISABLE OVERLAYS'
+    'Открыть Telegram-канал автора' = 'Open the author''s Telegram channel'
+    'Открыть логи' = 'Open logs'
+    'Открыть папку' = 'Open folder'
+    'Открыть папку presets' = 'Open the presets folder'
+    'Открыть файл' = 'Open file'
+    'Отчёт' = 'Report'
+    'Отчёты' = 'Reports'
+    'ПАМЯТЬ' = 'MEMORY'
+    'ПАМЯТЬ И ПРОИЗВОДИТЕЛЬНОСТЬ' = 'MEMORY &amp; PERFORMANCE'
+    'Папка игры…' = 'Game folder…'
+    'Первый запуск компилирует шейдеры 30–60 минут. Можно сразу подхватить готовый кэш из соседней папки Larp — игра стартует без долгой компиляции.' = 'The first launch compiles shaders for 30–60 minutes. You can reuse a ready cache from the neighbouring Larp folder — the game starts without the long compile.'
+    'Плавно' = 'Smooth'
+    'Подхватить готовые шейдеры из соседней папки Larp' = 'Import ready shaders from the neighbouring Larp folder'
+    'Поиск по строкам и фильтр ошибок.' = 'Search lines and filter errors.'
+    'Поиск, папка игры и кэш шейдеров.' = 'Search, game folder and shader cache.'
+    'Показать пути кэша, данных и игры' = 'Show cache, data and game paths'
+    'Полностью закрыть и выгрузить процессы' = 'Fully close and unload processes'
+    'Починить' = 'Repair'
+    'Пресеты' = 'Presets'
+    'ПРЕСЕТЫ И ОТЧЁТЫ' = 'PRESETS &amp; REPORTS'
+    'Применить settings (1).ini из хранилища' = 'Apply settings (1).ini from the vault'
+    'Применить settings.ini из хранилища' = 'Apply settings.ini from the vault'
+    'Применить выбранные' = 'Apply selected'
+    'Проверить' = 'Check'
+    'Проверка игры, DLL и junction-ов.' = 'Check the game, DLLs and junctions.'
+    'Проверь файлы игры и раннера, освободи место и почини junction-ы одним кликом.' = 'Check game and runner files, free space and repair junctions in one click.'
+    'Прогноз: —' = 'Estimate: —'
+    'прогноз: — fps' = 'estimate: — fps'
+    'Просканировать диск и найти larp.exe / vodka.exe' = 'Scan the disk for larp.exe / vodka.exe'
+    'Профиль' = 'Profile'
+    'Профиль NVIDIA, бэкапы и краш-логи.' = 'NVIDIA profile, backups and crash logs.'
+    'Процессы, оверлеи и советы под сборку.' = 'Processes, overlays and advice for your build.'
+    'Разрешение игры (settings.ini)' = 'Game resolution (settings.ini)'
+    'Разрешение, советы, прогноз' = 'Resolution, tips, estimate'
+    'РАННЕРЫ' = 'RUNNERS'
+    'Рантайм' = 'Runtime'
+    'Рекомендуется: NVIDIA RTX 5060 · Ryzen 7 · 16 ГБ ОЗУ' = 'Recommended: NVIDIA RTX 5060 · Ryzen 7 · 16 GB RAM'
+    'Свои сборки настроек' = 'Your own setups'
+    'Сервис, диагностика и обновления' = 'Service, diagnostics and updates'
+    'СЕТАПЫ' = 'SETUPS'
+    'Скачать larpcity' = 'Download larpcity'
+    'Скачать VODKA' = 'Download VODKA'
+    'Скачать и установить сохранения с 100% прохождением сюжета' = 'Download and install saves with 100% story completion'
+    'Скопировать команду запуска в буфер' = 'Copy the launch command to clipboard'
+    'Собрать обезличенный отчёт (логи, железо, сессия) и открыть issue на GitHub' = 'Build an anonymised report (logs, hardware, session) and open a GitHub issue'
+    'СОВЕТНИК' = 'ADVISOR'
+    'Советы под твою сборку' = 'Tips for your build'
+    'Создать' = 'Create'
+    'СООБЩЕСТВО' = 'COMMUNITY'
+    'Сохраняй наборы в setups\*.json и переноси их на другой ПК — лаунчер применит всё одним кликом.' = 'Save sets to setups\*.json and move them to another PC — the launcher applies everything in one click.'
+    'Сохранять .bak рядом со старым settings.ini' = 'Keep a .bak next to the old settings.ini'
+    'Сравнить с последним релизом на GitHub' = 'Compare with the latest GitHub release'
+    'Ссылки и настройки автора' = 'Author links and settings'
+    'Статистика лаунчера' = 'Launcher statistics'
+    'Статус портов и моды GTA VI.' = 'Port status and GTA VI mods.'
+    'Счётчики GitHub и локальная статистика: сессии, время, средний и лучший fps, ошибки в логе, кэш. Персональные данные никуда не отправляются.' = 'GitHub counters and local stats: sessions, time, average and best fps, log errors, cache. No personal data is sent anywhere.'
+    'Счётчики GitHub и локальные сессии — без телеметрии.' = 'GitHub counters and local sessions — no telemetry.'
+    'ТВИКИ WINDOWS' = 'WINDOWS TWEAKS'
+    'Тема / Theme' = 'Theme'
+    'Только ошибки' = 'Errors only'
+    'Турбо-профиль: MAX FPS, освобождение VRAM, RT off, твики Windows, приоритет игры' = 'Turbo profile: MAX FPS, free VRAM, RT off, Windows tweaks, game priority'
+    'Уведомления вкл/выкл' = 'Notifications on/off'
+    'Удалить' = 'Delete'
+    'Указать папку игры (game_scarlett_master.exe)' = 'Set the game folder (game_scarlett_master.exe)'
+    'файлы · размер' = 'files · size'
+    'Файлы в папке setups.' = 'Files in the setups folder.'
+    'ХРАНИЛИЩЕ НАСТРОЕК' = 'SETTINGS VAULT'
+    'ЦЕЛОСТНОСТЬ' = 'INTEGRITY'
+    'Целостность и диск' = 'Integrity and disk'
+    'Через что запускать игру: список реальных раннеров (Larp, CNF-Larp, VODKA)' = 'What launches the game: the real runners list (Larp, CNF-Larp, VODKA)'
+    'Через что запустить' = 'Choose the runner'
+    'Что важнее: картинка или плавность?' = 'What matters more: looks or smoothness?'
+    'ЧТО ВКЛЮЧИТЬ' = 'WHAT TO ENABLE'
+    'Шейдеры и пайплайны' = 'Shaders and pipelines'
+    '🌐  Статус портов' = '🌐  Port status'
+    '💾  100% сюжет (сейвы)' = '💾  100% story (saves)'
+    '💾  Бэкап сейвов' = '💾  Back up saves'
+    '📁  Папка игры' = '📁  Game folder'
+    '📦  Report об ошибке' = '📦  Bug report'
+    '🔍  Найти раннеры' = '🔍  Find runners'
+    '🔍 Найти раннеры на ПК' = '🔍 Find runners on this PC'
+    '🖥  Оверлей в игре' = '🖥  In-game overlay'
+    '🛠  Обслуживание' = '🛠  Maintenance'
+    '🧩  Моды GTA VI' = '🧩  GTA VI mods'
+    '🧾  Краш-лог' = '🧾  Crash log'
 }
+$xamlExtraEn = @(
+    @('Логи', 'Logs'), @('Открыть', 'Open'), @('Применить', 'Apply'), @('Производительность', 'Performance')
+)
 
 function Read-Options {
     $o = @{ frame_rate = '60'; stream_budget = '4200' }
@@ -513,7 +796,7 @@ function Get-IniValue([string]$path, [string]$key, [string]$default) {
 }
 
 function Get-GpuInfo {
-    $gpu = @{ name = 'GPU не определён'; vram = 0 }
+    $gpu = @{ name = (TL 'GPU не определён' 'GPU unknown'); vram = 0 }
     try {
         $smi = 'C:\Windows\System32\nvidia-smi.exe'
         if (Test-Path $smi) {
@@ -858,7 +1141,7 @@ $xaml = @'
                 </StackPanel>
               </Button>
               <Button x:Name="NavUpdate" Content="Check for update" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left"/>
-              <TextBlock x:Name="TxtSideVer" Text="Version 2.6.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
+              <TextBlock x:Name="TxtSideVer" Text="Version 2.7.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
               <TextBlock x:Name="TxtSideStatus" Text="Status: Up to date" FontSize="9.5" Foreground="#39F0C8" Margin="2,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Visibility="Collapsed">
@@ -1980,7 +2263,13 @@ $xaml = @'
 </Window>
 '@
 
-if ($script:Lang -eq 'en') { foreach ($k in ($xamlEn.Keys | Sort-Object Length -Descending)) { $xaml = $xaml.Replace($k, $xamlEn[$k]) } }
+if ($script:Lang -ne 'ru') {
+    $xmap = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+    foreach ($k in $xamlEn.Keys) { $xmap[[string]$k] = [string]$xamlEn[$k] }
+    foreach ($pr in $xamlExtraEn) { $xmap[[string]$pr[0]] = [string]$pr[1] }
+    if ($script:LangData -and $script:LangData.xaml) { foreach ($pr in $script:LangData.xaml) { $xmap[[string]$pr[0]] = [string]$pr[1] } }
+    foreach ($k in (@($xmap.Keys) | Sort-Object Length -Descending)) { $xaml = $xaml.Replace($k, $xmap[$k]) }
+}
 if ($script:Theme -ne 'vice') { $tm = $themeMaps[$script:Theme]; if ($tm) { foreach ($k in $tm.Keys) { $xaml = $xaml.Replace($k, $tm[$k]) } } }
 $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
 $win = [Windows.Markup.XamlReader]::Load($reader)
@@ -2209,10 +2498,10 @@ function Set-OrAdd-Ini([string]$path, [string]$key, [string]$value) {
 function Save-Config {
     if (-not (Test-Path -LiteralPath $OptIni)) {
         $lines = @(
-            '; Настройки запуска LarpX (читаются при каждом старте игры).',
-            '; frame_rate: 30, 40 или 60.',
+            (TL '; Настройки запуска LarpX (читаются при каждом старте игры).' '; LarpX launch settings (read on every game start).'),
+            (TL '; frame_rate: 30, 40 или 60.' '; frame_rate: 30, 40 or 60.'),
             "frame_rate = $($state.fps)",
-            '; stream_budget: бюджет стриминга текстур и геометрии в МБ.',
+            (TL '; stream_budget: бюджет стриминга текстур и геометрии в МБ.' '; stream_budget: texture and geometry streaming budget in MB.'),
             "stream_budget = $($state.budget)"
         )
         try { [IO.File]::WriteAllText($OptIni, ($lines -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding($true))) } catch {}
@@ -2280,10 +2569,10 @@ function Get-Bucket([int]$gb) {
 function Format-Preset([int]$bucket) {
     $p = $presets[$bucket]
     $prof = if ($p.profile -eq 's') { 'Series S' } else { 'Series X' }
-    $fg = if ($p.fg -eq 'off') { 'выключена' } else { "FG $($p.fg)" }
+    $fg = if ($p.fg -eq 'off') { (TL 'выключена' 'off') } else { "FG $($p.fg)" }
     $tex = switch ($p.tex) { 'full' { 'Full' } '1 level down' { TL '−1 уровень' '−1 level' } default { TL '−2 уровня' '−2 levels' } }
     $res = if ($p.res -eq 'default') { TL 'как в игре' 'as in game' } else { $p.res -replace 'x', '×' }
-    $name = if ($script:Lang -eq 'en' -and $p.nameEn) { $p.nameEn } else { $p.name }
+    $name = if ($script:Lang -ne 'ru' -and $p.nameEn) { $p.nameEn } else { $p.name }
     return "$name`n$(TL 'Консоль' 'Console'): $prof · $(TL 'кадры' 'frames'): $($p.fps)`n$(TL 'Бюджет стриминга' 'Stream budget'): $($p.budget) MB`n$(TL 'Апскейлер' 'Upscaler'): $($p.upscaler.ToUpper()) / $($p.mode)`n$fg · Reflex $($p.reflex)`n$(TL 'Текстуры' 'Textures'): $tex`n$(TL 'Разрешение' 'Resolution'): $res"
 }
 function Select-Preset([int]$bucket) {
@@ -2358,7 +2647,7 @@ function Restart-App {
     $oldTheme = $script:Theme
     $proc = $null
     try {
-        if (-not $script:SelfPath -or -not (Test-Path $script:SelfPath)) { throw ('скрипт не найден: ' + $script:SelfPath) }
+    if (-not $script:SelfPath -or -not (Test-Path $script:SelfPath)) { throw ((TL 'скрипт не найден: ' 'script not found: ') + $script:SelfPath) }
         try { if ($script:VideoOn) { $ui.Video.Pause() } } catch {}
         $ui.Status.Text = (TL 'Перезапуск с новыми настройками…' 'Restarting with new settings…')
         $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-STA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $script:SelfPath + '"')) -PassThru
@@ -2372,7 +2661,7 @@ function Restart-App {
                 if ($proc.MainWindowHandle -ne [IntPtr]::Zero) { $ready = $true; break }
             } catch {}
         }
-        if (-not $ready) { throw 'новое окно не открылось' }
+        if (-not $ready) { throw (TL 'новое окно не открылось' 'the new window did not open') }
         $win.Close()
     } catch {
         if ($proc -and -not $proc.HasExited) { try { $proc.Kill() } catch {} }
@@ -2386,13 +2675,16 @@ function Restart-App {
 
 # window chrome
 (N 'HeaderBar').Add_MouseLeftButtonDown({ param($s,$e) if ($e.OriginalSource -is [System.Windows.Controls.Button]) { return }; try { $win.DragMove() } catch {} })
-(N 'BtnMin').Add_Click({ try { $ui.Video.Pause() } catch {}; $win.Hide(); $script:Tray.ShowBalloonTip(1500, 'LarpX', 'Свёрнуто в трей — лаунчер и игра продолжают работать.', 'Info') })
+(N 'BtnMin').Add_Click({ try { $ui.Video.Pause() } catch {}; $win.Hide(); $script:Tray.ShowBalloonTip(1500, 'LarpX', (TL 'Свёрнуто в трей — лаунчер и игра продолжают работать.' 'Minimized to tray — the launcher and the game keep running.'), 'Info') })
 (N 'BtnClose').Add_Click({ $win.Close() })
-(N 'BtnLang').Content = if ($script:Lang -eq 'ru') { 'EN' } else { 'RU' }
+(N 'BtnLang').Content = $script:LangShort[$script:Lang]; (N 'BtnLang').ToolTip = $script:LangNames[$script:Lang]
 (N 'BtnSound').Opacity = if ($script:SoundOn) { 1 } else { 0.4 }
 (N 'BtnTheme').Content = switch ($script:Theme) { 'violet' { '◐' } 'ice' { '❄' } default { '◑' } }
 (N 'BtnLang').Add_Click({
-    $script:Lang = if ($script:Lang -eq 'ru') { 'en' } else { 'ru' }
+    $order = $script:LangOrder
+    $i = [Array]::IndexOf($order, $script:Lang)
+    if ($i -lt 0) { $i = 0 }
+    $script:Lang = $order[($i + 1) % $order.Count]
     Save-UiSettings
     Restart-App
 })
@@ -2725,7 +3017,7 @@ function Start-GameCore {
         $script:ProcStart = Get-Date
         $ui.State.Text = TL 'ИГРА ЗАПУЩЕНА' 'GAME IS RUNNING'
         $ui.LaunchText.Text = TL 'ОСТАНОВИТЬ' 'STOP'
-        $ui.Status.Text = "Процесс $($script:proc.Id) · $($state.profile.ToUpper()) · $($state.fps) fps"
+        $ui.Status.Text = (TL 'Процесс {0} · {1} · {2} fps' 'Process {0} · {1} · {2} fps') -f $script:proc.Id, $state.profile.ToUpper(), $state.fps
         try { $ui.Video.Pause() } catch {}
         Play-Cue 'start'
         Notice 'LarpX' (TL 'Игра запущена — окно можно свернуть в трей' 'Game started — you can hide this window to tray') 'Info'
@@ -2920,12 +3212,12 @@ try { Save-UiSettings } catch {}
 (N 'BtnNv').Add_Click({
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $msg = TL ("nv-profile меняет shader heap драйвера NVIDIA и требует прав администратора.`r`n`r`nДальше появится окно UAC — нажми «Да».`r`n`r`nЕсли окна нет или «Да» недоступно:`r`n- закрой LarpX и запусти LarpX.exe (или LarpX.cmd) правой кнопкой -> «Запуск от имени администратора»;`r`n- либо Пуск -> UAC -> включи запросы.`r`n`r`nСейчас ты " + $(if ($isAdmin) { 'уже с правами администратора — окно не появится.' } else { 'без прав администратора.' }) + "`r`n`r`nПродолжить?") ("nv-profile changes the NVIDIA driver shader heap and needs administrator rights.`r`n`r`nA UAC prompt will appear — press Yes.`r`n`r`nIf it does not appear: close LarpX and start LarpX.exe (or LarpX.cmd) with right-click -> Run as administrator.`r`n`r`nContinue?")
-    $ans = [System.Windows.MessageBox]::Show($msg, 'LarpX · права администратора', 'YesNo', 'Question')
+    $ans = [System.Windows.MessageBox]::Show($msg, (TL 'LarpX · права администратора' 'LarpX · administrator rights'), 'YesNo', 'Question')
     if ($ans -ne 'Yes') { $ui.Status.Text = TL 'nv-profile отменён' 'nv-profile cancelled'; return }
     try {
         Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList @(
             '-NoProfile', '-Command',
-            "& '$LarpExe' nv-profile --mb 2048; Write-Host ''; Write-Host 'Готово. Нажми Enter.'; Read-Host | Out-Null"
+            ("& '$LarpExe' nv-profile --mb 2048; Write-Host ''; Write-Host '" + (TL 'Готово. Нажми Enter.' 'Done. Press Enter.') + "'; Read-Host | Out-Null")
         ) -ErrorAction Stop | Out-Null
         $ui.Status.Text = TL 'nv-profile запущен — подтверди окно UAC' 'nv-profile started — confirm the UAC prompt'
         Notice 'LarpX' (TL 'Подтверди окно UAC, чтобы применить nv-profile' 'Confirm the UAC prompt to apply nv-profile') 'Info'
@@ -3029,13 +3321,13 @@ function Invoke-Tune {
             try {
                 $p = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
                 $regs.Add((Get-RegState $p $exe)); Set-RegState $p $exe 'GpuPreference=2;' 'String'
-                $lines.Add('✔ GPU-приоритет для игры: высокая производительность')
-            } catch { $lines.Add("✖ GPU-приоритет: $($_.Exception.Message)") }
+                $lines.Add((TL '✔ GPU-приоритет для игры: высокая производительность' '✔ GPU preference for the game: high performance'))
+            } catch { $lines.Add('✖ ' + (TL 'GPU-приоритет: ' 'GPU preference: ') + $_.Exception.Message) }
             try {
                 $p = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
                 $regs.Add((Get-RegState $p $exe)); Set-RegState $p $exe '~ DISABLEDXMAXIMIZEDWINDOWEDMODE' 'String'
-                $lines.Add('✔ Оптимизации полного экрана отключены для игры')
-            } catch { $lines.Add("✖ Оптимизации полного экрана: $($_.Exception.Message)") }
+                $lines.Add((TL '✔ Оптимизации полного экрана отключены для игры' '✔ Fullscreen optimizations disabled for the game'))
+            } catch { $lines.Add('✖ ' + (TL 'Оптимизации полного экрана: ' 'Fullscreen optimizations: ') + $_.Exception.Message) }
         }
     }
 
@@ -3063,7 +3355,7 @@ function Invoke-Tune {
     }
     if ((N 'ChkLarp').IsChecked) {
         $p = Apply-Preset $state.vram
-        $nm = if ($script:Lang -eq 'en' -and $p.nameEn) { $p.nameEn } else { $p.name }
+        $nm = if ($script:Lang -ne 'ru' -and $p.nameEn) { $p.nameEn } else { $p.name }
         $lines.Add("✔ " + (TL 'Профиль LarpX' 'LarpX profile') + ": $nm")
         $lines.Add("   " + (TL 'консоль' 'console') + " $($p.profile.ToUpper()), $($p.fps) fps, " + (TL 'бюджет' 'budget') + " $($p.budget) MB")
         $lines.Add("   $($p.upscaler.ToUpper())/$($p.mode), FG $($p.fg), Reflex $($p.reflex), " + (TL 'текстуры' 'textures') + " $($p.tex), " + (TL 'разрешение' 'resolution') + " $($p.res)")
@@ -3072,14 +3364,14 @@ function Invoke-Tune {
     if ((N 'ChkDefender').IsChecked) {
         try {
             Start-Process powershell.exe -Verb RunAs -ArgumentList @('-NoProfile', '-Command',
-                "Add-MpPreference -ExclusionPath '$Root'; Write-Host 'Готово'; Start-Sleep 2")
+                ("Add-MpPreference -ExclusionPath '$Root'; Write-Host '" + (TL 'Готово' 'Done') + "'; Start-Sleep 2"))
             $lines.Add((TL '… Defender: запрошено исключение (подтверди UAC)' '… Defender: exclusion requested (confirm UAC)'))
         } catch { $lines.Add("✖ Defender: $($_.Exception.Message)") }
     }
     if ((N 'ChkNv').IsChecked) {
         try {
             Start-Process powershell.exe -Verb RunAs -ArgumentList @('-NoProfile', '-Command',
-                "& '$LarpExe' nv-profile --mb 2048; Write-Host 'Готово'; Start-Sleep 2")
+                ("& '$LarpExe' nv-profile --mb 2048; Write-Host '" + (TL 'Готово' 'Done') + "'; Start-Sleep 2"))
             $lines.Add((TL '… NVIDIA: запрошен nv-profile --mb 2048 (подтверди UAC)' '… NVIDIA: nv-profile --mb 2048 requested (confirm UAC)'))
         } catch { $lines.Add("✖ NVIDIA: $($_.Exception.Message)") }
     }
@@ -3093,17 +3385,17 @@ function Invoke-Tune {
 
 function Invoke-Rollback {
     $lines = New-Object System.Collections.Generic.List[string]
-    if (-not (Test-Path $script:BackupFile)) { $lines.Add('Бэкапа нет — откатывать нечего'); return $lines }
+    if (-not (Test-Path $script:BackupFile)) { $lines.Add((TL 'Бэкапа нет — откатывать нечего' 'No backup — nothing to roll back')); return $lines }
     $b = Get-Content $script:BackupFile -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($b.plan) {
-        try { powercfg /setactive $b.plan 2>$null; $lines.Add('✔ План питания восстановлен') }
-        catch { $lines.Add('✖ План питания: не удалось') }
+        try { powercfg /setactive $b.plan 2>$null; $lines.Add((TL '✔ План питания восстановлен' '✔ Power plan restored')) }
+        catch { $lines.Add((TL '✖ План питания: не удалось' '✖ Power plan: failed')) }
     }
     foreach ($r in $b.reg) {
-        try { Restore-RegState $r; $lines.Add("✔ Возврат: $($r.name)") }
+        try { Restore-RegState $r; $lines.Add('✔ ' + (TL 'Возврат: ' 'Restored: ') + $r.name) }
         catch { $lines.Add("✖ $($r.name): $($_.Exception.Message)") }
     }
-    if ($b.when) { $lines.Add(''); $lines.Add("Данные бэкапа: $($b.when)") }
+    if ($b.when) { $lines.Add(''); $lines.Add((TL 'Данные бэкапа: ' 'Backup date: ') + $b.when) }
     return $lines
 }
 
@@ -3554,9 +3846,9 @@ $script:Tray.Icon = [System.Drawing.SystemIcons]::Application
 $script:Tray.Text = 'LarpX'
 $script:Tray.Visible = $true
 $trayMenu = New-Object System.Windows.Forms.ContextMenuStrip
-$null = $trayMenu.Items.Add('Открыть LarpX')
-$null = $trayMenu.Items.Add('Запустить игру')
-$null = $trayMenu.Items.Add('Выход')
+$null = $trayMenu.Items.Add((TL 'Открыть LarpX' 'Open LarpX'))
+$null = $trayMenu.Items.Add((TL 'Запустить игру' 'Launch game'))
+$null = $trayMenu.Items.Add((TL 'Выход' 'Exit'))
 $trayMenu.Items[0].Add_Click({ $win.Show(); $win.WindowState = 'Normal'; $win.Activate(); if ($script:VideoOn) { try { $ui.Video.Play() } catch {} } })
 $trayMenu.Items[1].Add_Click({ Start-Game })
 $trayMenu.Items[2].Add_Click({ $script:Tray.Visible = $false; $script:Tray.Dispose(); $win.Close() })
@@ -3725,7 +4017,7 @@ $win.Add_Drop({
 # except explicit read-only GitHub API calls for public counters.
 # =====================================================================
 
-$script:Ver = '2.6.0'
+$script:Ver = '2.7.0'
 
 function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
     return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
@@ -3766,7 +4058,7 @@ function Show-Toast([string]$title, [string]$text, [string]$kind = 'Info') {
         $border.Opacity = 0
         if ($kind -eq 'Telegram') {
             $border.Cursor = 'Hand'
-            $border.ToolTip = 'Открыть Telegram'
+            $border.ToolTip = TL 'Открыть Telegram' 'Open Telegram'
             $border.Add_MouseLeftButtonUp({ try { Start-Process $script:TelegramUrl } catch {} })
         }
         [void]$stack.Children.Insert(0, $border)
@@ -3921,7 +4213,7 @@ function Update-ProcPanel {
         $sum += $p.ws
         $cb = New-Object System.Windows.Controls.CheckBox
         try { $cb.Style = $win.FindResource('Check') } catch {}
-        $label = "{0} — {1:N0} МБ" -f $p.name, $p.ws
+        $label = (TL '{0} — {1:N0} МБ' '{0} — {1:N0} MB') -f $p.name, $p.ws
         if ($p.hungry) { $label += '  ·  ' + (TL 'держит VRAM' 'holds VRAM') }
         if ($p.title) {
             $t = $p.title
@@ -3978,7 +4270,7 @@ $script:OverlayDefs = @(
     [pscustomobject]@{ label = 'NVIDIA App / GeForce'; procs = @('nvidia app','nvidia app helper','nvidia overlay','nvidia share','nvidia web helper','nvsphelper64','nvidia geforce experience'); note = (TL 'Alt+Z, ShadowPlay, фильтры' 'Alt+Z, ShadowPlay, filters') },
     [pscustomobject]@{ label = 'Xbox Game Bar'; procs = @('gamebar','gamebarftserver','xboxgamebarwidgets','gamebarelevatedserver'); note = (TL 'виджеты и фоновая запись' 'widgets and background capture') },
     [pscustomobject]@{ label = 'RivaTuner / Afterburner'; procs = @('rtss','rtsshlp64','msiafterburner'); note = (TL 'OSD-счётчик и мониторинг' 'OSD counter and monitoring') },
-    [pscustomobject]@{ label = 'OBS / захват'; procs = @('obs64','obs32'); note = (TL 'захват экрана и кодирование' 'screen capture and encoding') }
+    [pscustomobject]@{ label = (TL 'OBS / захват' 'OBS / capture'); procs = @('obs64','obs32'); note = (TL 'захват экрана и кодирование' 'screen capture and encoding') }
 )
 
 function Get-OverlayHits {
@@ -4294,18 +4586,18 @@ function Get-LocalStatsText {
             if ($errors -gt 0) { $lastError = ([string]$bad[-1].Line).Trim() }
         }
     } catch {}
-    $lines.Add('— Локальная статистика —')
-    $lines.Add(('Сессий: {0} · последняя: {1}' -f $sessions, $(if ($last) { $last } else { '—' })))
-    $lines.Add(('Наиграно: {0} мин · средний fps: {1} · лучший: {2}' -f $minutes, $(if ($avgFps) { $avgFps } else { '—' }), $(if ($bestFps) { $bestFps } else { '—' })))
+    $lines.Add((TL '— Локальная статистика —' '— Local statistics —'))
+    $lines.Add(((TL 'Сессий: {0} · последняя: {1}' 'Sessions: {0} · last: {1}') -f $sessions, $(if ($last) { $last } else { '—' })))
+    $lines.Add(((TL 'Наиграно: {0} мин · средний fps: {1} · лучший: {2}' 'Played: {0} min · average fps: {1} · best: {2}') -f $minutes, $(if ($avgFps) { $avgFps } else { '—' }), $(if ($bestFps) { $bestFps } else { '—' })))
     if ($runners.Count -gt 0) {
         $top = ($runners.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { "$($_.Key) ×$($_.Value)" }) -join ' · '
-        $lines.Add('Запуски по раннерам: ' + $top)
+        $lines.Add((TL 'Запуски по раннерам: ' 'Launches by runner: ') + $top)
     }
-    if ($errors -gt 0) { $lines.Add(('Ошибок в логе: {0} · последняя: {1}' -f $errors, $lastError)) }
-    else { $lines.Add('Ошибок в логе: нет') }
+    if ($errors -gt 0) { $lines.Add(((TL 'Ошибок в логе: {0} · последняя: {1}' 'Log errors: {0} · last: {1}') -f $errors, $lastError)) }
+    else { $lines.Add((TL 'Ошибок в логе: нет' 'Log errors: none')) }
     try {
         if ($script:CacheStats -and $script:CacheStats.current -and $script:CacheStats.current.ok) {
-            $lines.Add(('Кэш шейдеров: {0:N0} файлов · {1}' -f $script:CacheStats.current.files, (Format-Size ([double]$script:CacheStats.current.bytes))))
+            $lines.Add(((TL 'Кэш шейдеров: {0:N0} файлов · {1}' 'Shader cache: {0:N0} files · {1}') -f $script:CacheStats.current.files, (Format-Size ([double]$script:CacheStats.current.bytes))))
         }
     } catch {}
     try {
@@ -4317,19 +4609,19 @@ function Get-LocalStatsText {
         $disk = ''
         try { $disk = '{0:N0} GB' -f ((Get-PSDrive C).Free / 1GB) } catch {}
         $lines.Add('')
-        $lines.Add('— Лаунчер —')
-        $lines.Add(('Версия: {0} · запусков: {1} · аптайм: {2}' -f $script:Version, $script:Launches, $up))
-        $lines.Add(('Рантайм: {0} · профиль: {1} fps, бюджет {2} MB · диск C: {3}' -f (Split-Path $script:RT -Leaf), $state.fps, $state.budget, $disk))
+        $lines.Add((TL '— Лаунчер —' '— Launcher —'))
+        $lines.Add(((TL 'Версия: {0} · запусков: {1} · аптайм: {2}' 'Version: {0} · launches: {1} · uptime: {2}') -f $script:Version, $script:Launches, $up))
+        $lines.Add(((TL 'Рантайм: {0} · профиль: {1} fps, бюджет {2} MB · диск C: {3}' 'Runtime: {0} · profile: {1} fps, budget {2} MB · disk C: {3}') -f (Split-Path $script:RT -Leaf), $state.fps, $state.budget, $disk))
         $recent = @()
         try {
             $csv = Join-Path $LogDir 'sessions.csv'
             if (Test-Path $csv) { $recent = @(Import-Csv -LiteralPath $csv | Select-Object -Last 4) }
         } catch {}
         if ($recent.Count -gt 0) {
-            $lines.Add('Последние сессии:')
+            $lines.Add((TL 'Последние сессии:' 'Recent sessions:'))
             foreach ($r in $recent) {
                 $mins = [math]::Round(([int]$r.durationSec) / 60)
-                $lines.Add(('  {0} · {1} мин · {2} fps · {3}' -f $r.date, $mins, $r.avgFps, $r.runner))
+                $lines.Add(((TL '  {0} · {1} мин · {2} fps · {3}' '  {0} · {1} min · {2} fps · {3}') -f $r.date, $mins, $r.avgFps, $r.runner))
             }
         }
         $crashSize = 0; $crashDate = ''
@@ -4337,10 +4629,10 @@ function Get-LocalStatsText {
             $fi = Get-Item -LiteralPath $script:CrashLog -ErrorAction SilentlyContinue
             if ($fi -and $fi.Length -gt 0) { $crashSize = $fi.Length; $crashDate = $fi.LastWriteTime.ToString('dd.MM HH:mm') }
         }
-        if ($crashSize -gt 0) { $lines.Add(('Краш-лог: {0:0} КБ · {1}' -f ($crashSize / 1KB), $crashDate)) }
-        else { $lines.Add('Краш-лог: чистый') }
+        if ($crashSize -gt 0) { $lines.Add(((TL 'Краш-лог: {0:0} КБ · {1}' 'Crash log: {0:0} KB · {1}') -f ($crashSize / 1KB), $crashDate)) }
+        else { $lines.Add((TL 'Краш-лог: чистый' 'Crash log: clean')) }
     } catch {}
-    $lines.Add(('Раннер: {0} · игра: {1}' -f $script:SessionRunner, $(if ($GameDir) { $GameDir } else { 'не найдена' })))
+    $lines.Add(((TL 'Раннер: {0} · игра: {1}' 'Runner: {0} · game: {1}') -f $script:SessionRunner, $(if ($GameDir) { $GameDir } else { (TL 'не найдена' 'not found') })))
     return ($lines -join "`r`n")
 }
 
@@ -5948,7 +6240,7 @@ function Install-AllSaves {
         if (Test-Path $ex) { Remove-Item $ex -Recurse -Force }
         [IO.Compression.ZipFile]::ExtractToDirectory($zip, $ex)
         $src = Join-Path $ex 'saves'
-        if (-not (Test-Path -LiteralPath $src)) { throw 'в архиве нет папки saves' }
+    if (-not (Test-Path -LiteralPath $src)) { throw (TL 'в архиве нет папки saves' 'the archive has no saves folder') }
         $dst = Join-Path $ProfileDir 'saves'
         $stamp = (Get-Date -Format 'yyyyMMdd-HHmmss')
         if (Test-Path -LiteralPath $dst) { Copy-Item -LiteralPath $dst -Destination ($dst + '_backup_' + $stamp) -Recurse -Force }
@@ -5960,6 +6252,38 @@ function Install-AllSaves {
     } catch { Notice 'LarpX' ('saves: ' + $_.Exception.Message) 'Error' }
 }
 (N 'BtnSaves').Add_Click({ Install-AllSaves })
+function Start-I18nAudit {
+    try {
+        $found = New-Object System.Collections.Generic.List[string]
+        $seen = @{}
+        $stack = New-Object System.Collections.Generic.Stack[object]
+        $stack.Push($win)
+        while ($stack.Count -gt 0) {
+            $el = $stack.Pop()
+            if ($null -eq $el) { continue }
+            try {
+                $txt = ''
+                if ($el -is [System.Windows.Controls.TextBlock]) { $txt = [string]$el.Text }
+                elseif ($el -is [System.Windows.Controls.TextBox]) { $txt = [string]$el.Text }
+                elseif ($el -is [System.Windows.Controls.ContentControl] -and $el.Content -is [string]) { $txt = [string]$el.Content }
+                if ($txt -and $txt.Length -lt 300 -and $txt -match '[А-Яа-яЁё]' -and -not $seen.ContainsKey($txt)) { $seen[$txt] = 1; [void]$found.Add($txt) }
+                $tt = $null
+                try { $tt = $el.ToolTip } catch {}
+                if ($tt -is [string] -and $tt -match '[А-Яа-яЁё]' -and -not $seen.ContainsKey($tt)) { $seen[$tt] = 1; [void]$found.Add($tt) }
+            } catch {}
+            try {
+                foreach ($c in [System.Windows.LogicalTreeHelper]::GetChildren($el)) { $stack.Push($c) }
+            } catch {}
+        }
+        $out = Join-Path $Root ('i18n-audit-' + $script:Lang + '.txt')
+        Set-Content -Path $out -Value $found -Encoding UTF8
+        try { Add-Content -Path (Join-Path $Root 'logs\boot.log') -Value ((Get-Date).ToString('HH:mm:ss.fff') + ' i18n-audit: ' + $found.Count) -Encoding UTF8 } catch {}
+        $win.Close()
+    } catch {
+        try { Add-Content -Path (Join-Path $Root 'logs\boot.log') -Value ((Get-Date).ToString('HH:mm:ss.fff') + ' i18n-audit error: ' + $_.Exception.Message) -Encoding UTF8 } catch {}
+        try { $win.Close() } catch {}
+    }
+}
 (N 'BtnTReport').Add_Click({ Invoke-Button 'BtnZipLogs' })
 (N 'BtnTStats').Add_Click({ Show-StatsPanel })
 (N 'BtnDashUpdate').Add_Click({ Invoke-Button 'BtnUpdate' })
@@ -6006,8 +6330,9 @@ function Build-TweaksList {
     $risk = 'all'; try { $risk = [string](N 'CmbTweakRisk').SelectedItem } catch {}
     $n = 0
     foreach ($tw in @($script:Tweaks)) {
+        $gName = Get-TweakGroup ([string]$tw.group)
         if ($q) {
-            $hay = ($tw.ru + ' ' + $tw.en + ' ' + $tw.group + ' ' + $tw.path + ' ' + $tw.name)
+            $hay = ($tw.ru + ' ' + $tw.en + ' ' + $tw.group + ' ' + $gName + ' ' + $tw.path + ' ' + $tw.name)
             if ($hay.IndexOf($q, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
         }
         if ($risk -and $risk -ne 'all' -and $tw.risk -ne $risk) { continue }
@@ -6015,7 +6340,8 @@ function Build-TweaksList {
         try { $cb.Style = $win.FindResource('Check') } catch {}
         $cb.Tag = $tw.id
         $cb.Margin = [System.Windows.Thickness]::new(0,0,0,4)
-        $cb.Content = ($tw.ru + '  ·  ' + $tw.group)
+        $nm = if ($script:Lang -eq 'ru') { [string]$tw.ru } else { [string]$tw.en }
+        $cb.Content = ($nm + '  ·  ' + $gName)
         $cb.ToolTip = ($tw.path + '\' + $tw.name + ' = ' + $tw.value + ' [' + $tw.risk + ']')
         $col = switch ($tw.risk) { 'danger' { '#FF8FA3' } 'warn' { '#FFD9BE' } default { '#D9CBEA' } }
         $hx = ([string]$col).Trim().TrimStart('#')
@@ -6115,14 +6441,14 @@ function Test-GameIntegrity {
     $add = { param($ok, $name, $detail, $fix) $out.Add([pscustomobject]@{ ok = [bool]$ok; name = $name; detail = $detail; fix = $fix }) }
     try {
         $title = Get-TitlePath
-        if ($title -and (Test-Path -LiteralPath $title)) { & $add $true 'Игра' ('game_scarlett_master.exe · ' + (Split-Path $title -Parent)) 'file' }
-        else { & $add $false 'Игра' 'game_scarlett_master.exe не найден' 'game' }
-    } catch { & $add $false 'Игра' 'ошибка проверки' 'game' }
+        if ($title -and (Test-Path -LiteralPath $title)) { & $add $true (TL 'Игра' 'Game') ('game_scarlett_master.exe · ' + (Split-Path $title -Parent)) 'file' }
+        else { & $add $false (TL 'Игра' 'Game') (TL 'game_scarlett_master.exe не найден' 'game_scarlett_master.exe not found') 'game' }
+    } catch { & $add $false (TL 'Игра' 'Game') (TL 'ошибка проверки' 'check failed') 'game' }
     try {
         $kind = Get-RuntimeKind $RT
-        if ($kind -eq 'none') { & $add $false 'Раннер' ('в ' + (Split-Path $RT -Leaf) + ' нет launch.ps1/larp.exe/vodka') 'runner' }
-        else { & $add $true 'Раннер' ((Split-Path $RT -Leaf) + ' · ' + (Format-RuntimeKind $kind)) 'runner' }
-    } catch { & $add $false 'Раннер' 'ошибка проверки' 'runner' }
+        if ($kind -eq 'none') { & $add $false (TL 'Раннер' 'Runner') ((TL 'в ' 'in ') + (Split-Path $RT -Leaf) + (TL ' нет launch.ps1/larp.exe/vodka' ' no launch.ps1/larp.exe/vodka')) 'runner' }
+        else { & $add $true (TL 'Раннер' 'Runner') ((Split-Path $RT -Leaf) + ' · ' + (Format-RuntimeKind $kind)) 'runner' }
+    } catch { & $add $false (TL 'Раннер' 'Runner') (TL 'ошибка проверки' 'check failed') 'runner' }
     try {
         $bin = Join-Path $RT 'bin'
         if (Test-Path -LiteralPath $bin) {
@@ -6131,19 +6457,19 @@ function Test-GameIntegrity {
             foreach ($dd in @($bin, (Join-Path $bin 'dlss'))) {
                 if (Test-Path -LiteralPath $dd) { $dlss += @(Get-ChildItem -LiteralPath $dd -File -Filter 'nvngx_dlss*.dll' -ErrorAction SilentlyContinue).Count }
             }
-            if (-not $hasExe) { & $add $false 'Раннер в bin' 'нет ни larp.exe, ни launch.ps1' 'bin' }
-            elseif ($dlss -gt 0) { & $add $true 'DLL и DLSS' ('bin в порядке · DLSS-файлов: ' + $dlss) 'bin' }
-            else { & $add $true 'DLL' 'bin в порядке, DLSS-файлов нет — игра пойдёт без DLSS' 'bin' }
-        } else { & $add $true 'DLL' 'папка bin не используется (VODKA)' 'bin' }
+            if (-not $hasExe) { & $add $false (TL 'Раннер в bin' 'Runner in bin') (TL 'нет ни larp.exe, ни launch.ps1' 'neither larp.exe nor launch.ps1') 'bin' }
+            elseif ($dlss -gt 0) { & $add $true (TL 'DLL и DLSS' 'DLL and DLSS') ((TL 'bin в порядке · DLSS-файлов: ' 'bin OK · DLSS files: ') + $dlss) 'bin' }
+            else { & $add $true 'DLL' (TL 'bin в порядке, DLSS-файлов нет — игра пойдёт без DLSS' 'bin OK, no DLSS files — the game will run without DLSS') 'bin' }
+        } else { & $add $true 'DLL' (TL 'папка bin не используется (VODKA)' 'bin folder is not used (VODKA)') 'bin' }
     } catch {}
     try {
         $broken = @(Get-BrokenRuntimeDirs $RT)
-        if ($broken.Count -eq 0) { & $add $true 'Junction' 'cache и data в порядке' 'repair' }
-        else { & $add $false ('Junction: ' + (($broken | ForEach-Object { $_.sub }) -join ', ')) 'битые ссылки' 'repair' }
+        if ($broken.Count -eq 0) { & $add $true 'Junction' (TL 'cache и data в порядке' 'cache and data OK') 'repair' }
+        else { & $add $false ('Junction: ' + (($broken | ForEach-Object { $_.sub }) -join ', ')) (TL 'битые ссылки' 'broken links') 'repair' }
     } catch {}
     try {
-        if ($GameDir -and (Test-Path -LiteralPath $GameDir)) { & $add $true 'Папка игры' $GameDir 'file' }
-        else { & $add $false 'Папка игры' 'не указана' 'game' }
+        if ($GameDir -and (Test-Path -LiteralPath $GameDir)) { & $add $true (TL 'Папка игры' 'Game folder') $GameDir 'file' }
+        else { & $add $false (TL 'Папка игры' 'Game folder') (TL 'не указана' 'not set') 'game' }
     } catch {}
     return $out.ToArray()
 }
@@ -6466,6 +6792,7 @@ function Invoke-TurboBoost {
 $win.Add_Loaded({ try { foreach ($x in @('all','safe','warn','danger')) { [void](N 'CmbTweakRisk').Items.Add($x) }; (N 'CmbTweakRisk').SelectedIndex = 0 } catch {} })
 $win.Add_Loaded({ try { Build-RunnerCards } catch { try { ("[cards] " + $_.Exception.Message + [Environment]::NewLine + $_.ScriptStackTrace) | Add-Content -Path (Join-Path $Root 'last-error.log') -Encoding UTF8 } catch {} } })
 $win.Add_Loaded({ try { Show-CrashDiagnosis } catch {} })
+if ($I18nAudit) { $win.Add_Loaded({ try { Start-I18nAudit } catch {} }) }
 
 $bootLog = Join-Path $Root 'logs\boot.log'
 function Write-Boot([string]$m) { try { Add-Content -Path $bootLog -Value ((Get-Date).ToString('HH:mm:ss.fff') + ' ' + $m) -Encoding UTF8 } catch {} }
