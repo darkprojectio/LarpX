@@ -212,7 +212,7 @@ if ($ScanOnly) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $found = @(Find-RunnerFolders)
     $sw.Stop()
-    "version   = 2.4.0"
+    "version   = 2.5.0"
     "launcher  = $Root"
     "runners   = $($found.Count)"
     "scan-ms   = $($sw.ElapsedMilliseconds)"
@@ -243,7 +243,7 @@ if ($ScanOnly) {
 
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.4.0'; $script:DiscordUrl = 'https://discord.gg/rnX4stanG'
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.5.0'; $script:DiscordUrl = 'https://discord.gg/rnX4stanG'
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
@@ -857,7 +857,7 @@ $xaml = @'
                 </StackPanel>
               </Button>
               <Button x:Name="NavUpdate" Content="Check for update" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left"/>
-              <TextBlock x:Name="TxtSideVer" Text="Version 2.4.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
+              <TextBlock x:Name="TxtSideVer" Text="Version 2.5.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
               <TextBlock x:Name="TxtSideStatus" Text="Status: Up to date" FontSize="9.5" Foreground="#39F0C8" Margin="2,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Visibility="Collapsed">
@@ -933,11 +933,12 @@ $xaml = @'
             <WrapPanel x:Name="CardsPanel"/>
             <Grid Margin="0,4,0,0">
               <StackPanel Orientation="Horizontal">
-                <Button x:Name="BtnDashAdd" Content="Add Port / Build" Width="190" Background="#2563EB" Foreground="#FFFFFF" BorderBrush="#2563EB" Style="{StaticResource Ghost}" Margin="0,0,8,0" ToolTip="Добавить порт: выбрать папку с раннером или игрой"/>
-                <Button x:Name="BtnDashRunners" Content="Runner Settings" Width="170" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
-                <Button x:Name="BtnDashLaunch" Content="Launch GTA VI (with DLSS)" Width="250" Background="#E23A2E" Foreground="#FFFFFF" BorderBrush="#E23A2E" Style="{StaticResource Ghost}"/>
-                <Button x:Name="BtnDashLaunch2" Content="Launch Game" Width="160" Background="#C7362C" Foreground="#FFFFFF" BorderBrush="#C7362C" Style="{StaticResource Ghost}" Margin="8,0,0,0"/>
-              </StackPanel>
+                <Button x:Name="BtnTurbo" Content="⚡ TURBO" Width="120" Background="#F5A524" Foreground="#1A1206" BorderBrush="#F5A524" Style="{StaticResource Ghost}" Margin="0,0,8,0" ToolTip="Турбо-профиль: MAX FPS, освобождение VRAM, RT off, твики Windows, приоритет игры"/>
+ <Button x:Name="BtnDashAdd" Content="Add Port / Build" Width="170" Background="#2563EB" Foreground="#FFFFFF" BorderBrush="#2563EB" Style="{StaticResource Ghost}" Margin="0,0,8,0" ToolTip="Добавить порт: выбрать папку с раннером или игрой"/>
+ <Button x:Name="BtnDashRunners" Content="Runner Settings" Width="150" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
+ <Button x:Name="BtnDashLaunch" Content="Launch GTA VI (with DLSS)" Width="230" Background="#E23A2E" Foreground="#FFFFFF" BorderBrush="#E23A2E" Style="{StaticResource Ghost}" Margin="0,0,8,0"/>
+ <Button x:Name="BtnDashLaunch2" Content="Launch Game" Width="130" Background="#C7362C" Foreground="#FFFFFF" BorderBrush="#C7362C" Style="{StaticResource Ghost}"/>
+</StackPanel>
               <Border HorizontalAlignment="Right" Background="#1E3B2A" BorderBrush="#2E6B47" BorderThickness="1" CornerRadius="12" Padding="12,6" VerticalAlignment="Center">
                 <TextBlock x:Name="TxtDashState" Text="Up to date" FontSize="10" Foreground="#8FF3DE"/>
               </Border>
@@ -1796,7 +1797,9 @@ $xaml = @'
                       <Button x:Name="BtnTBackup" Content="💾  Бэкап сейвов" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
                       <Button x:Name="BtnTCrash" Content="🧾  Краш-лог" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
                       <Button x:Name="BtnTService" Content="🛠  Обслуживание" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
-                      <Button x:Name="BtnTOverlay" Content="🖥  Оверлей в игре" Style="{StaticResource Ghost}"/>
+                      <Button x:Name="BtnTOverlay" Content="🖥  Оверлей в игре" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTBoost" Content="⚡  VRAM Boost" Style="{StaticResource Ghost}" Margin="0,0,0,6"/>
+                      <Button x:Name="BtnTRtOff" Content="🧊  RT off (VODKA)" Style="{StaticResource Ghost}"/>
                     </StackPanel>
                   </Border>
                   <Border Background="#0E1117" BorderBrush="#1FFFFFFF" BorderThickness="1" CornerRadius="14" Padding="14,12" Margin="0,12,0,0">
@@ -2681,6 +2684,7 @@ function Start-GameCore {
             try { $ui.Video.Pause() } catch {}
             Play-Cue 'start'
             Notice 'LarpX' (TL 'Игра запущена через стартер' 'Game started via the starter') 'Info'
+            if ($script:TurboOn) { try { Set-GamePriority } catch {} }
             Watch-Launch
         } catch {
             $ui.Status.Text = TL 'Не удалось запустить стартер — проверь bin\launch.ps1 и game-dir.txt в папке рантайма' 'Could not start the starter — check bin\launch.ps1 and game-dir.txt in the runtime folder'
@@ -2718,6 +2722,7 @@ function Start-GameCore {
         try { $ui.Video.Pause() } catch {}
         Play-Cue 'start'
         Notice 'LarpX' (TL 'Игра запущена — окно можно свернуть в трей' 'Game started — you can hide this window to tray') 'Info'
+        if ($script:TurboOn) { try { Set-GamePriority } catch {} }
         Start-SessionMonitor
         Watch-Launch
     } catch {
@@ -3713,7 +3718,7 @@ $win.Add_Drop({
 # except explicit read-only GitHub API calls for public counters.
 # =====================================================================
 
-$script:Ver = '2.4.0'
+$script:Ver = '2.5.0'
 
 function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
     return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
@@ -6251,6 +6256,137 @@ function Toggle-GameOverlay {
     else { Stop-GameOverlay; Notice 'LarpX' (TL 'Оверлей выключен' 'Overlay off') 'Info' }
 }
 
+# ---- VRAM boost -------------------------------------------------------
+$script:BoostSafeNames = @('Lively','Lively Wallpaper','WidgetBoard','steamwebhelper','steam','copilotapp','mpv','Happ','RazerAppEngine','CefSharp.BrowserSubprocess','Discord','DiscordPTB','msedgewebview2','msedge')
+
+function Get-VramList {
+    $list = New-Object System.Collections.Generic.List[object]
+    try {
+        $c = Get-Counter '\GPU Process Memory(*)\Dedicated Usage' -ErrorAction Stop
+        foreach ($s in $c.CounterSamples) {
+            $mb = [int]($s.CookedValue / 1MB)
+            if ($mb -lt 8) { continue }
+            $idText = ($s.InstanceName -split '_')[1]
+            if (-not $idText) { continue }
+            $proc = Get-Process -Id $idText -ErrorAction SilentlyContinue
+            if (-not $proc) { continue }
+            $list.Add([pscustomobject]@{ pid = $proc.Id; name = $proc.ProcessName; mb = $mb })
+        }
+    } catch {}
+    return $list.ToArray()
+}
+
+function Invoke-VramBoost {
+    try {
+        $before = @(Get-VramList)
+        $totalBefore = [int](($before | Measure-Object mb -Sum).Sum)
+        $cand = @($before | Where-Object { $script:BoostSafeNames -contains $_.name -and $_.name -ne 'explorer' } | Sort-Object mb -Descending)
+        $sum = [int](($cand | Measure-Object mb -Sum).Sum)
+        if ($cand.Count -eq 0) {
+            Notice 'LarpX' ((TL 'Фоновых программ, держащих VRAM, не найдено. Занято: {0} МБ.' 'No background programs holding VRAM were found. In use: {0} MB.') -f $totalBefore) 'Info'
+            return
+        }
+        $names = ($cand | ForEach-Object { $_.name + ' ' + $_.mb + ' MB' }) -join ', '
+        $q = (TL ('Освободить VRAM? Будут закрыты: ' + $names + ' (всего ' + $sum + ' МБ).') ('Free VRAM? These will be closed: ' + $names + ' (total ' + $sum + ' MB).'))
+        if ([System.Windows.MessageBox]::Show($q, 'LarpX', 'YesNo', 'Question') -ne 'Yes') { return }
+        $closed = 0; $freed = 0
+        foreach ($c in $cand) {
+            try { Stop-Process -Id $c.pid -Force -ErrorAction Stop; $closed++; $freed += $c.mb } catch {}
+        }
+        try { if ($ui.Video) { $ui.Video.Pause() } } catch {}
+        Start-Sleep -Milliseconds 900
+        $after = @(Get-VramList)
+        $totalAfter = [int](($after | Measure-Object mb -Sum).Sum)
+        Notice 'LarpX' ((TL 'Закрыто: {0} · освобождено ≈{1} МБ VRAM. Было {2} МБ, стало {3} МБ.' 'Closed: {0} · freed ≈{1} MB VRAM. Was {2} MB, now {3} MB.') -f $closed, $freed, $totalBefore, $totalAfter) 'Info'
+    } catch { Notice 'LarpX' ('boost: ' + $_.Exception.Message) 'Error' }
+}
+
+function Set-VodkaRtOff {
+    $cfg = Join-Path $env:APPDATA 'app.skuza.vodka\launcher-config.json'
+    if (-not (Test-Path -LiteralPath $cfg)) {
+        Notice 'LarpX' (TL 'Конфиг VODKA не найден — RT не изменён.' 'VODKA config not found — RT unchanged.') 'Warning'
+        return
+    }
+    try {
+        Copy-Item $cfg ($cfg + '.bak-larpx') -Force
+        $j = Get-Content $cfg -Raw | ConvertFrom-Json
+        $old = [string]$j.launch.rt
+        if ($old -eq 'off') {
+            Notice 'LarpX' (TL 'VODKA: трассировка уже выключена (off).' 'VODKA: ray tracing is already off.') 'Info'
+            return
+        }
+        $j.launch.rt = 'off'
+        $json = $j | ConvertTo-Json -Depth 10
+        [IO.File]::WriteAllText($cfg, $json, (New-Object Text.UTF8Encoding($false)))
+        Notice 'LarpX' ((TL 'VODKA: трассировка была «{0}», стала off. Применится при следующем запуске игры.' 'VODKA: ray tracing was {0}, now off. Applies on the next game start.') -f $old) 'Info'
+    } catch { Notice 'LarpX' ('rt: ' + $_.Exception.Message) 'Error' }
+}
+
+$script:TurboOn = $false
+function Set-GamePriority {
+    try {
+        foreach ($n in @('game_scarlett_master', 'larp')) {
+            foreach ($pr in @(Get-Process -Name $n -ErrorAction SilentlyContinue)) {
+                try { if ($pr.PriorityClass -ne 'High') { $pr.PriorityClass = 'High' } } catch {}
+            }
+        }
+    } catch {}
+}
+function Invoke-TurboBoost {
+    try {
+        $done = New-Object System.Collections.Generic.List[string]
+        Apply-Quick 'speed'
+        try { Sync-UI } catch {}
+        [void]$done.Add((TL 'пресет MAX FPS (60 fps, бюджет 2200, DLSS performance, текстуры −2)' 'MAX FPS preset (60 fps, 2200 budget, DLSS performance, textures −2)'))
+        $script:TurboOn = $true
+
+        $bk = Join-Path $Root 'backup\turbo-backup.json'
+        $saved = @{}
+        if (Test-Path $bk) {
+            try {
+                $raw = Get-Content $bk -Raw -Encoding UTF8 | ConvertFrom-Json
+                foreach ($p in $raw.PSObject.Properties) { $saved[$p.Name] = $p.Value }
+            } catch {}
+        }
+        $pairs = @(
+            @{ k = 'HKCU:\Software\Microsoft\GameBar'; n = 'AllowAutoGameMode'; v = 1 },
+            @{ k = 'HKCU:\Software\Microsoft\GameBar'; n = 'AutoGameModeEnabled'; v = 1 },
+            @{ k = 'HKCU:\Software\Microsoft\GameBar'; n = 'ShowStartupPanel'; v = 0 },
+            @{ k = 'HKCU:\System\GameConfigStore'; n = 'GameDVR_Enabled'; v = 0 },
+            @{ k = 'HKCU:\System\GameConfigStore'; n = 'GameDVR_FSEBehaviorMode'; v = 2 },
+            @{ k = 'HKCU:\Control Panel\Desktop'; n = 'Win32PrioritySeparation'; v = 38 }
+        )
+        $applied = 0
+        foreach ($x in $pairs) {
+            try {
+                if (-not (Test-Path $x.k)) { New-Item -Path $x.k -Force | Out-Null }
+                $full = ($x.k + '\' + $x.n)
+                if (-not $saved.ContainsKey($full)) {
+                    $cur = $null
+                    try { $cur = (Get-ItemProperty -Path $x.k -Name $x.n -ErrorAction Stop).$($x.n) } catch {}
+                    $saved[$full] = $cur
+                }
+                Set-ItemProperty -Path $x.k -Name $x.n -Value $x.v -Type DWord -ErrorAction Stop
+                $applied++
+            } catch {}
+        }
+        try {
+            New-Item -ItemType Directory -Force (Split-Path $bk) | Out-Null
+            ($saved | ConvertTo-Json -Depth 3) | Set-Content -Path $bk -Encoding UTF8
+        } catch {}
+        [void]$done.Add(((TL 'твики Windows (HKCU, бэкап backup\turbo-backup.json): {0} из {1}' 'Windows tweaks (HKCU, backup): {0} of {1}') -f $applied, $pairs.Count))
+
+        try { Set-VodkaRtOff } catch {}
+        try { Invoke-VramBoost } catch {}
+        Set-GamePriority
+        [void]$done.Add((TL 'приоритет процесса игры — High' 'game process priority — High'))
+
+        Notice 'LarpX' ((TL 'ТУРБО включён: {0}. Реальный эффект 5–15%, в разы — нет; это максимум без смены железа.' 'TURBO is on: {0}. Realistic gain 5–15%, not times — the maximum without new hardware.') -f ($done -join '; ')) 'Info'
+    } catch { Notice 'LarpX' ('turbo: ' + $_.Exception.Message) 'Error' }
+}
+(N 'BtnTurbo').Add_Click({ Invoke-TurboBoost })
+(N 'BtnTBoost').Add_Click({ Invoke-VramBoost })
+(N 'BtnTRtOff').Add_Click({ Set-VodkaRtOff })
 (N 'BtnTService').Add_Click({ Show-Page 'service' })
 (N 'BtnCloseService').Add_Click({ (N 'Overlay13').Visibility = 'Collapsed' })
 (N 'BtnIntegrityCheck').Add_Click({ Show-Integrity })
