@@ -4,6 +4,16 @@ A desktop launcher for **GTA VI Recomp / LarpCity**: VRAM-based profiles, shader
 
 ![LarpX](assets/screenshot.png)
 
+<div align="center">
+  <h2>📊 Статистика репозитория</h2>
+  <a href="https://sunsetcomp.github.io/LarpX/"><strong>Открыть интерактивную статистику LarpX →</strong></a>
+  <br><br>
+  <a href="https://sunsetcomp.github.io/LarpX/"><img alt="GitHub stars" src="https://img.shields.io/github/stars/sunsetcomp/LarpX?style=for-the-badge&color=9ee870"></a>
+  <a href="https://sunsetcomp.github.io/LarpX/"><img alt="GitHub forks" src="https://img.shields.io/github/forks/sunsetcomp/LarpX?style=for-the-badge&color=9ee870"></a>
+  <a href="https://sunsetcomp.github.io/LarpX/"><img alt="GitHub downloads" src="https://img.shields.io/github/downloads/sunsetcomp/LarpX/total?style=for-the-badge&color=9ee870"></a>
+  <p><sub>Данные обновляются примерно раз в 5 минут. Скачивания не равны числу уникальных пользователей.</sub></p>
+</div>
+
 ## Features
 
 - **Start and stop the game** with one button; the launch log is shown in the window.
@@ -21,8 +31,6 @@ A desktop launcher for **GTA VI Recomp / LarpCity**: VRAM-based profiles, shader
 - **Notifications**: in-app toasts plus tray balloons, with a 🔔 on/off switch.
 - **Owner stats (📊)**: release download counters from the public GitHub API; no telemetry is collected or sent.
 - Themes (vice / violet / ice), trailer video background, sounds, tray, hotkeys, RU/EN UI.
-
-The public [LarpX statistics dashboard](https://sunsetcomp.github.io/LarpX/) shows release-file downloads, stars and forks. GitHub Actions refreshes the collected data about every five minutes. Download counts are not a count of unique users or installs.
 
 ## Requirements
 
