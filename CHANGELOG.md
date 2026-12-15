@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 2.5.0
+- New: **TURBO** button on the Home screen — one click applies the MAX FPS preset, frees VRAM by closing background apps (Lively, WidgetBoard, mpv, Steam web helper, Copilot and similar) with a confirmation list, switches VODKA ray tracing off, turns on Game Mode / turns off Game DVR and the Game Bar startup panel via HKCU (backup in `backup\turbo-backup.json`) and raises the game process priority to High.
+- The launcher now sets the game process priority to High automatically on launch while TURBO is on.
+- Honest note: measured on an 8 GB RTX 5060, background + settings give roughly 5–15%, not multiple times — the launcher cannot change the layer's frame cost.
+
+
 ## 2.4.0
 - New: “Maintenance” panel (Tools → 🛠 Обслуживание) — five integrity checks at once: the game executable, the active runner, the runner `bin` (with DLSS files in `bin\dlss`), broken `cache`/`data` junctions and the game folder. One click “Fix” recreates the broken junctions.
 - New: the maintenance panel includes a disk manager: shader cache, logs, backups and setups with real sizes and file counts, plus one-click cleanup — logs older than 7 days, report files, and the shader cache (only after confirmation).
