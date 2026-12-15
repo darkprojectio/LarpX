@@ -212,7 +212,7 @@ if ($ScanOnly) {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $found = @(Find-RunnerFolders)
     $sw.Stop()
-    "version   = 2.5.0"
+    "version   = 2.6.0"
     "launcher  = $Root"
     "runners   = $($found.Count)"
     "scan-ms   = $($sw.ElapsedMilliseconds)"
@@ -243,14 +243,14 @@ if ($ScanOnly) {
 
 # ---- settings first: the runtime folder lives in ui.json ----
 $script:Lang = 'ru'; $script:Theme = 'vice'; $script:SoundOn = $true; $script:VideoOn = $true
-$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.5.0'; $script:DiscordUrl = 'https://discord.gg/rnX4stanG'
+$script:NotifyOn = $true; $script:OwnerMode = $false; $script:Version = '2.6.0'; $script:TelegramUrl = 'https://t.me/larpxcommunity'
 $script:RT = $Root
 if (Test-Path $LangFile) {
     try {
         $cfg = Get-Content $LangFile -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($cfg.lang) { $script:Lang = $cfg.lang }
         if ($cfg.theme) { $script:Theme = $cfg.theme }
-        if ($cfg.discord) { $script:DiscordUrl = [string]$cfg.discord }
+        if ($cfg.telegram) { $script:TelegramUrl = [string]$cfg.telegram }
         if ($null -ne $cfg.sound) { $script:SoundOn = [bool]$cfg.sound }
         if ($null -ne $cfg.video) { $script:VideoOn = [bool]$cfg.video }
         if ($null -ne $cfg.notify) { $script:NotifyOn = [bool]$cfg.notify }
@@ -329,7 +329,7 @@ function Save-UiSettings {
     $wx = $null; $wy = $null
     try { if ($script:Win) { $wx = [int]$script:Win.Left; $wy = [int]$script:Win.Top } } catch {}
     @{ lang = $script:Lang; theme = $script:Theme; sound = $script:SoundOn; video = $script:VideoOn
-       notify = $script:NotifyOn; owner = $script:OwnerMode; discord = $script:DiscordUrl
+       notify = $script:NotifyOn; owner = $script:OwnerMode; telegram = $script:TelegramUrl
        runtime = $script:RT; winX = $wx; winY = $wy; launches = $script:Launches } |
         ConvertTo-Json | Set-Content -Path $LangFile -Encoding UTF8
 }
@@ -842,12 +842,13 @@ $xaml = @'
               <Button x:Name="NavTools" Content="Tools" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
               <Button x:Name="NavStats" Content="Statistics" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
 <Button x:Name="NavSetups" Content="Setups" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
+<Button x:Name="NavVault" Content="Пресеты" Background="#FF1F232A" BorderBrush="#FF2E333C" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left" Margin="0,0,0,6"/>
             </StackPanel>
             <StackPanel Grid.Row="2" Margin="18,0,18,16">
-              <Button x:Name="BtnDiscord" Height="38" Background="#FF5865F2" BorderBrush="#FF5865F2" Style="{StaticResource Ghost}" Margin="0,0,0,8">
+              <Button x:Name="BtnDiscord" Height="38" Background="#FF229ED9" BorderBrush="#FF229ED9" Style="{StaticResource Ghost}" Margin="0,0,0,8">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                   <Image x:Name="ImgDiscord" Width="18" Height="18" Stretch="Uniform" Margin="0,0,8,0"/>
-                  <TextBlock Text="Discord" Foreground="#FFFFFF" FontWeight="Bold" VerticalAlignment="Center"/>
+                  <TextBlock Text="Telegram" Foreground="#FFFFFF" FontWeight="Bold" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
               <Button x:Name="BtnGithub" Height="38" Background="#FF1F232A" BorderBrush="#FF3A4048" Style="{StaticResource Ghost}" Margin="0,0,0,10">
@@ -857,7 +858,7 @@ $xaml = @'
                 </StackPanel>
               </Button>
               <Button x:Name="NavUpdate" Content="Check for update" Style="{StaticResource Ghost}" HorizontalContentAlignment="Left"/>
-              <TextBlock x:Name="TxtSideVer" Text="Version 2.5.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
+              <TextBlock x:Name="TxtSideVer" Text="Version 2.6.0" FontSize="9.5" Foreground="#5C4B73" Margin="2,10,0,0"/>
               <TextBlock x:Name="TxtSideStatus" Text="Status: Up to date" FontSize="9.5" Foreground="#39F0C8" Margin="2,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Row="1" Visibility="Collapsed">
@@ -958,7 +959,7 @@ $xaml = @'
                 <WrapPanel Margin="0,10,0,0">
                   <Button x:Name="BtnDlVodka" Content="Скачать VODKA" Width="190" Background="#FF2563EB" Foreground="#FFFFFF" BorderBrush="#FF2563EB" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
                   <Button x:Name="BtnDlLarp" Content="Скачать larpcity" Width="190" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
-                  <Button x:Name="BtnMarshall" Content="Настройки Marshall" Width="210" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
+                  <Button x:Name="BtnSaves" Content="💾  100% сюжет (сейвы)" Width="230" Background="#FF229ED9" Foreground="#FFFFFF" BorderBrush="#FF229ED9" Style="{StaticResource Ghost}" Margin="0,0,8,8" ToolTip="Скачать и установить сохранения с 100% прохождением сюжета"/>
                   <Button x:Name="BtnBuildWatch" Content="🌐  Статус портов" Width="190" Background="#FF0EA5E9" Foreground="#FFFFFF" BorderBrush="#FF0EA5E9" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
                   <Button x:Name="BtnMods" Content="🧩  Моды GTA VI" Width="190" Background="#FF7C3AED" Foreground="#FFFFFF" BorderBrush="#FF7C3AED" Style="{StaticResource Ghost}" Margin="0,0,8,8"/>
                 </WrapPanel>
@@ -1282,6 +1283,12 @@ $xaml = @'
                 <TextBlock Text="ПРИМЕНИТЬ" Foreground="#1A0308" FontFamily="Bahnschrift" FontWeight="Bold" FontSize="12.5"/>
               </Button>
             </StackPanel>
+                <TextBlock Text="ДРУГИЕ ГОТОВЫЕ ФАЙЛЫ" Style="{StaticResource Cap}" Foreground="#8FF3DE" Margin="0,14,0,0"/>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                  <Button x:Name="BtnVault1" Content="settings.ini" Width="150" Style="{StaticResource Ghost}" Margin="0,0,8,0" ToolTip="Применить settings.ini из хранилища"/>
+                  <Button x:Name="BtnVault2" Content="settings (1).ini" Width="160" Style="{StaticResource Ghost}" Margin="0,0,8,0" ToolTip="Применить settings (1).ini из хранилища"/>
+                  <Button x:Name="BtnVaultOpen" Content="Открыть папку" Width="150" Style="{StaticResource Ghost}" ToolTip="Открыть папку presets"/>
+                </StackPanel>
           </StackPanel>
         </Border>
       </Grid>
@@ -1625,8 +1632,8 @@ $xaml = @'
           <StackPanel>
             <Grid>
               <StackPanel>
-                <TextBlock Text="ГОТОВЫЕ НАСТРОЙКИ" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
-                <TextBlock Text="Конфиги от автора" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
+                <TextBlock Text="ХРАНИЛИЩЕ НАСТРОЕК" Style="{StaticResource Cap}" Foreground="#8FF3DE"/>
+                <TextBlock Text="Готовые конфиги" FontFamily="Bahnschrift" FontSize="26" FontWeight="Bold" Margin="0,4,0,0"/>
               </StackPanel>
               <Button x:Name="BtnClosePresets" Content="&#10005;" Width="34" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WinBtn}"/>
             </Grid>
@@ -1979,7 +1986,7 @@ $reader = New-Object System.Xml.XmlNodeReader ([xml]$xaml)
 $win = [Windows.Markup.XamlReader]::Load($reader)
 try { $win.Icon = New-Object System.Windows.Media.Imaging.BitmapImage ([Uri](Join-Path $Root 'media\avatar.png')) } catch {}
 try { $win.FindName('ImgAvatar').Source = New-Object System.Windows.Media.Imaging.BitmapImage ([Uri](Join-Path $Root 'media\avatar-small.png')) } catch {}
-try { $win.FindName('ImgDiscord').Source = New-Object System.Windows.Media.Imaging.BitmapImage ([Uri](Join-Path $Root 'media\discord.png')) } catch {}
+try { $win.FindName('ImgDiscord').Source = New-Object System.Windows.Media.Imaging.BitmapImage ([Uri](Join-Path $Root 'media\telegram.png')) } catch {}
 try { $win.FindName('ImgGithub').Source = New-Object System.Windows.Media.Imaging.BitmapImage ([Uri](Join-Path $Root 'media\github.png')) } catch {}
 $script:Win = $win
 try {
@@ -3718,7 +3725,7 @@ $win.Add_Drop({
 # except explicit read-only GitHub API calls for public counters.
 # =====================================================================
 
-$script:Ver = '2.5.0'
+$script:Ver = '2.6.0'
 
 function New-LxBrush([int]$a, [int]$r, [int]$g, [int]$b) {
     return (New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.Color]::FromArgb($a, $r, $g, $b)))
@@ -3757,15 +3764,15 @@ function Show-Toast([string]$title, [string]$text, [string]$kind = 'Info') {
         [void]$sp.Children.Add($t2)
         $border.Child = $sp
         $border.Opacity = 0
-        if ($kind -eq 'Discord') {
+        if ($kind -eq 'Telegram') {
             $border.Cursor = 'Hand'
-            $border.ToolTip = 'Открыть Discord'
-            $border.Add_MouseLeftButtonUp({ try { Start-Process $script:DiscordUrl } catch {} })
+            $border.ToolTip = 'Открыть Telegram'
+            $border.Add_MouseLeftButtonUp({ try { Start-Process $script:TelegramUrl } catch {} })
         }
         [void]$stack.Children.Insert(0, $border)
         $fade = New-Object System.Windows.Media.Animation.DoubleAnimation 0, 1, ([TimeSpan]::FromMilliseconds(180))
         $border.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $fade)
-        $secs = if ($kind -eq 'Discord') { 30 } else { 6 }
+        $secs = if ($kind -eq 'Telegram') { 30 } else { 6 }
         [void]$script:ToastItems.Add(@{ el = $border; until = (Get-Date).AddSeconds($secs) })
         while ($stack.Children.Count -gt 4) { $stack.Children.RemoveAt($stack.Children.Count - 1) }
     } catch { try { Add-Content -Path (Join-Path $Root 'last-error.log') -Value ('toast: ' + $_.Exception.Message + ' @ ' + $_.ScriptStackTrace) -Encoding UTF8 } catch {} }
@@ -3797,8 +3804,8 @@ $script:DiscordAdFirst.Interval = [TimeSpan]::FromSeconds(15)
 $script:DiscordAdFirst.Add_Tick({
     try { $script:DiscordAdFirst.Stop() } catch {}
     try {
-        $msg = TL 'Присоединяйтесь к нашему Discord-сообществу — гайды по настройкам, пресеты, помощь и новости LarpX. Нажми на это уведомление или на кнопку Discord.' 'Join our Discord community — setup guides, presets, help and LarpX news. Click this notification or the Discord button.'
-        Notice 'LarpX · Discord' $msg 'Discord'
+        $msg = TL 'Подпишись на наш Telegram-канал @larpxcommunity — гайды по настройкам, пресеты, помощь и новости LarpX. Нажми на это уведомление или на кнопку Telegram.' 'Subscribe to our Telegram channel @larpxcommunity — setup guides, presets, help and LarpX news. Click this notification or the Telegram button.'
+        Notice 'LarpX · Telegram' $msg 'Telegram'
         try { Add-Content -Path (Join-Path $Root 'logs\boot.log') -Value ((Get-Date).ToString('HH:mm:ss.fff') + ' discord-ad') -Encoding UTF8 } catch {}
     } catch { try { Add-Content -Path (Join-Path $Root 'logs\boot.log') -Value ('discord-ad-error: ' + $_.Exception.Message) -Encoding UTF8 } catch {} }
 })
@@ -3807,8 +3814,8 @@ $script:DiscordAdTimer = New-Object Windows.Threading.DispatcherTimer
 $script:DiscordAdTimer.Interval = [TimeSpan]::FromMinutes(30)
 $script:DiscordAdTimer.Add_Tick({
     try {
-        $msg = TL 'Присоединяйтесь к нашему Discord-сообществу — гайды по настройкам, пресеты, помощь и новости LarpX. Нажми на это уведомление или на кнопку Discord.' 'Join our Discord community — setup guides, presets, help and LarpX news. Click this notification or the Discord button.'
-        Notice 'LarpX · Discord' $msg 'Discord'
+        $msg = TL 'Подпишись на наш Telegram-канал @larpxcommunity — гайды по настройкам, пресеты, помощь и новости LarpX. Нажми на это уведомление или на кнопку Telegram.' 'Subscribe to our Telegram channel @larpxcommunity — setup guides, presets, help and LarpX news. Click this notification or the Telegram button.'
+        Notice 'LarpX · Telegram' $msg 'Telegram'
     } catch {}
 })
 $script:DiscordAdTimer.Start()
@@ -5891,18 +5898,68 @@ function Build-RunnerCards {
 (N 'BtnDlVodka').Add_Click({ try { Start-Process 'https://netleek-oficial.netlify.app' } catch {} })
 (N 'BtnGithub').Add_Click({ param($s, $e) try { Start-Process 'https://github.com/sunsetcomp/LarpX' } catch {} })
 (N 'BtnDlLarp').Add_Click({ try { Start-Process 'https://netleek-oficial.netlify.app' } catch {} })
-(N 'BtnMarshall').Add_Click({ Show-Presets })
+(N 'NavVault').Add_Click({ Show-Presets })
+(N 'BtnVaultOpen').Add_Click({ try { Start-Process explorer.exe (Join-Path $Root 'presets') } catch {} })
 (N 'BtnBuildWatch').Add_Click({ try { Start-Process 'https://buildwatch.online/' } catch {} })
 (N 'BtnMods').Add_Click({ try { Start-Process 'https://gtavimods.org/ru/u/sunsetcomp' } catch {} })
 (N 'BtnDiscord').Add_Click({ param($s, $e)
     try {
-        if ($script:DiscordUrl) { Start-Process $script:DiscordUrl }
+        if ($script:TelegramUrl) { Start-Process $script:TelegramUrl }
         else {
-            $msg = TL 'Автор скоро создаст своё сообщество — ссылка на Discord появится здесь, как только сервер откроется. Следи за обновлениями LarpX.' 'The author is creating his community soon — the Discord link will appear here as soon as the server opens. Watch LarpX updates.'
-            [System.Windows.MessageBox]::Show($msg, 'LarpX · Discord', 'OK', 'Information') | Out-Null
+            $msg = TL 'Подпишись на Telegram-канал @larpxcommunity — гайды, пресеты и новости LarpX.' 'The author is creating his community soon — the Discord link will appear here as soon as the server opens. Watch LarpX updates.'
+            [System.Windows.MessageBox]::Show($msg, 'LarpX · Telegram', 'OK', 'Information') | Out-Null
         }
     } catch {}
 })
+function Apply-VaultFile([string]$name) {
+    try {
+        $file = Join-Path $Root ('presets\' + $name)
+        if (-not (Test-Path -LiteralPath $file)) { Notice 'LarpX' ((TL 'Файл не найден: {0}' 'File not found: {0}') -f $name) 'Warning'; return }
+        $targets = @(Get-SettingsTargets)
+        if ($targets.Count -eq 0) { Notice 'LarpX' (TL 'settings.ini не найден ни в одной папке — укажи папку игры.' 'settings.ini was not found in any folder — set the game folder.') 'Warning'; return }
+        $text = [IO.File]::ReadAllText($file, [Text.UTF8Encoding]::new($false))
+        $stamp = (Get-Date -Format 'yyyyMMdd-HHmmss')
+        $out = New-Object System.Collections.Generic.List[string]
+        foreach ($t in $targets) {
+            try {
+                Copy-Item -LiteralPath $t -Destination ($t + '.bak-' + $stamp) -Force
+                [IO.File]::WriteAllText($t, $text, (New-Object Text.UTF8Encoding($false)))
+                [void]$out.Add('OK  ' + $t)
+            } catch { [void]$out.Add('ERR ' + $t + ' — ' + $_.Exception.Message) }
+        }
+        $log = N 'TxtPresetLog'; if ($log) { $log.Text = ($out -join "`r`n") }
+        Notice 'LarpX' ((TL 'Применён готовый файл: {0} ({1} шт.)' 'Ready file applied: {0} ({1} files)') -f $name, $targets.Count) 'Info'
+        Play-Cue 'ok'
+    } catch { Notice 'LarpX' ('vault: ' + $_.Exception.Message) 'Error' }
+}
+(N 'BtnVault1').Add_Click({ Apply-VaultFile 'settings.ini' })
+(N 'BtnVault2').Add_Click({ Apply-VaultFile 'settings-1.ini' })
+
+function Install-AllSaves {
+    try {
+        $zip = Join-Path $Root 'saves\saves.zip'
+        if (-not (Test-Path -LiteralPath $zip)) {
+            $url = 'https://github.com/sunsetcomp/LarpX/releases/download/v2.6.0/saves.zip'
+            New-Item -ItemType Directory -Force (Split-Path $zip) | Out-Null
+            Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing -TimeoutSec 120
+        }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $ex = Join-Path $env:TEMP ('larpx-saves-' + (Get-Date -Format 'HHmmss'))
+        if (Test-Path $ex) { Remove-Item $ex -Recurse -Force }
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $ex)
+        $src = Join-Path $ex 'saves'
+        if (-not (Test-Path -LiteralPath $src)) { throw 'в архиве нет папки saves' }
+        $dst = Join-Path $ProfileDir 'saves'
+        $stamp = (Get-Date -Format 'yyyyMMdd-HHmmss')
+        if (Test-Path -LiteralPath $dst) { Copy-Item -LiteralPath $dst -Destination ($dst + '_backup_' + $stamp) -Recurse -Force }
+        New-Item -ItemType Directory -Force $dst | Out-Null
+        Copy-Item (Join-Path $src '*') $dst -Recurse -Force
+        Notice 'LarpX' (TL 'Сохранения 100% сюжета установлены. Старые сейвы сохранены рядом как saves_backup_<дата>.' '100% story saves installed. Old saves are kept next to them as saves_backup_<date>.') 'Info'
+        Play-Cue 'ok'
+        try { Start-Process explorer.exe $dst } catch {}
+    } catch { Notice 'LarpX' ('saves: ' + $_.Exception.Message) 'Error' }
+}
+(N 'BtnSaves').Add_Click({ Install-AllSaves })
 (N 'BtnTReport').Add_Click({ Invoke-Button 'BtnZipLogs' })
 (N 'BtnTStats').Add_Click({ Show-StatsPanel })
 (N 'BtnDashUpdate').Add_Click({ Invoke-Button 'BtnUpdate' })
@@ -6257,7 +6314,7 @@ function Toggle-GameOverlay {
 }
 
 # ---- VRAM boost -------------------------------------------------------
-$script:BoostSafeNames = @('Lively','Lively Wallpaper','WidgetBoard','steamwebhelper','steam','copilotapp','mpv','Happ','RazerAppEngine','CefSharp.BrowserSubprocess','Discord','DiscordPTB','msedgewebview2','msedge')
+$script:BoostSafeNames = @('Lively','Lively Wallpaper','WidgetBoard','steamwebhelper','steam','copilotapp','mpv','Happ','RazerAppEngine','CefSharp.BrowserSubprocess','Telegram','DiscordPTB','msedgewebview2','msedge')
 
 function Get-VramList {
     $list = New-Object System.Collections.Generic.List[object]
