@@ -1633,7 +1633,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "всплывающие подсказки off",
-  "en": "всплывающие подсказки off",
+  "en": "tooltips off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw149"
@@ -1644,7 +1644,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "строка состояния off",
-  "en": "строка состояния off",
+  "en": "status bar off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw150"
@@ -1655,7 +1655,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "обработчики предпросмотра off",
-  "en": "обработчики предпросмотра off",
+  "en": "preview handlers off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw151"
@@ -1666,7 +1666,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "значки с эскизами",
-  "en": "значки с эскизами",
+  "en": "thumbnails on icons",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw152"
@@ -1677,7 +1677,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "оверлей типа файла off",
-  "en": "оверлей типа файла off",
+  "en": "file type overlay off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw153"
@@ -1688,7 +1688,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "задержка наведения",
-  "en": "задержка наведения",
+  "en": "hover delay",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw154"
@@ -1699,7 +1699,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "меню всегда",
-  "en": "меню всегда",
+  "en": "menus always visible",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw155"
@@ -1710,7 +1710,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "панель навигации компактно",
-  "en": "панель навигации компактно",
+  "en": "compact navigation pane",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw156"
@@ -1721,7 +1721,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "частые папки off",
-  "en": "частые папки off",
+  "en": "frequent folders off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw157"
@@ -1732,7 +1732,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "недавние файлы off",
-  "en": "недавние файлы off",
+  "en": "recent files off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw158"
@@ -1743,7 +1743,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "отслеживание программ off",
-  "en": "отслеживание программ off",
+  "en": "app tracking off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw159"
@@ -1754,7 +1754,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "отслеживание документов off",
-  "en": "отслеживание документов off",
+  "en": "document tracking off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw160"
@@ -1765,7 +1765,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "классическое меню Пуск",
-  "en": "классическое меню Пуск",
+  "en": "classic Start menu",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw161"
@@ -1776,7 +1776,7 @@
   "value": "00000000",
   "kind": "String",
   "ru": "раскладка Пуск",
-  "en": "раскладка Пуск",
+  "en": "Start layout",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw162"
@@ -1787,7 +1787,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "избранное компактно",
-  "en": "избранное компактно",
+  "en": "compact favourites",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw163"
@@ -1798,7 +1798,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "минимальная ширина",
-  "en": "минимальная ширина",
+  "en": "minimum width",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw164"
@@ -1809,7 +1809,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "кэш эскизов off",
-  "en": "кэш эскизов off",
+  "en": "thumbnail cache off",
   "group": "Диск",
   "risk": "safe",
   "id": "tw165"
@@ -1820,7 +1820,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "общий кэш off",
-  "en": "общий кэш off",
+  "en": "shared cache off",
   "group": "Диск",
   "risk": "safe",
   "id": "tw166"
@@ -1831,7 +1831,7 @@
   "value": 100,
   "kind": "DWord",
   "ru": "размер кэша 100",
-  "en": "размер кэша 100",
+  "en": "cache size 100",
   "group": "Диск",
   "risk": "safe",
   "id": "tw167"
@@ -1842,7 +1842,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "динамический поиск off",
-  "en": "динамический поиск off",
+  "en": "dynamic search off",
   "group": "Поиск",
   "risk": "safe",
   "id": "tw168"
@@ -1853,7 +1853,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "облачный поиск MS off",
-  "en": "облачный поиск MS off",
+  "en": "MS cloud search off",
   "group": "Поиск",
   "risk": "safe",
   "id": "tw169"
@@ -1864,7 +1864,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "история поиска off",
-  "en": "история поиска off",
+  "en": "search history off",
   "group": "Поиск",
   "risk": "safe",
   "id": "tw170"
@@ -1875,7 +1875,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "облачный поиск AAD off",
-  "en": "облачный поиск AAD off",
+  "en": "AAD cloud search off",
   "group": "Поиск",
   "risk": "safe",
   "id": "tw171"
@@ -1886,7 +1886,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "облачный поиск off",
-  "en": "облачный поиск off",
+  "en": "cloud search off",
   "group": "Поиск",
   "risk": "safe",
   "id": "tw172"
@@ -1897,7 +1897,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "персонализация диагностики off",
-  "en": "персонализация диагностики off",
+  "en": "diagnostic personalisation off",
   "group": "Приватность",
   "risk": "safe",
   "id": "tw173"
@@ -1908,7 +1908,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "доступ к диагностике off",
-  "en": "доступ к диагностике off",
+  "en": "diagnostic data access off",
   "group": "Приватность",
   "risk": "safe",
   "id": "tw174"
@@ -1930,7 +1930,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "звук уведомлений off",
-  "en": "звук уведомлений off",
+  "en": "notification sound off",
   "group": "Приватность",
   "risk": "safe",
   "id": "tw176"
@@ -1941,7 +1941,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "критичные тосты над блокировкой off",
-  "en": "критичные тосты над блокировкой off",
+  "en": "critical toasts above lock off",
   "group": "Приватность",
   "risk": "safe",
   "id": "tw177"
@@ -1952,7 +1952,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "тосты над блокировкой off",
-  "en": "тосты над блокировкой off",
+  "en": "toasts above lock off",
   "group": "Приватность",
   "risk": "safe",
   "id": "tw178"
@@ -1963,7 +1963,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "область уведомлений скрыта",
-  "en": "область уведомлений скрыта",
+  "en": "notification area hidden",
   "group": "Приватность",
   "risk": "safe",
   "id": "tw179"
@@ -1974,7 +1974,7 @@
   "value": "506",
   "kind": "String",
   "ru": "залипание клавиш off",
-  "en": "залипание клавиш off",
+  "en": "Sticky Keys off",
   "group": "Система",
   "risk": "safe",
   "id": "tw180"
@@ -1985,7 +1985,7 @@
   "value": "58",
   "kind": "String",
   "ru": "звук переключения off",
-  "en": "звук переключения off",
+  "en": "toggle sound off",
   "group": "Система",
   "risk": "safe",
   "id": "tw181"
@@ -1996,7 +1996,7 @@
   "value": "122",
   "kind": "String",
   "ru": "фильтр ввода off",
-  "en": "фильтр ввода off",
+  "en": "input filter off",
   "group": "Система",
   "risk": "safe",
   "id": "tw182"
@@ -2007,7 +2007,7 @@
   "value": "0",
   "kind": "String",
   "ru": "мышь с клавиатуры off",
-  "en": "мышь с клавиатуры off",
+  "en": "Mouse Keys off",
   "group": "Система",
   "risk": "safe",
   "id": "tw183"
@@ -2018,7 +2018,7 @@
   "value": "126",
   "kind": "String",
   "ru": "высокая контрастность off",
-  "en": "высокая контрастность off",
+  "en": "High Contrast off",
   "group": "Система",
   "risk": "safe",
   "id": "tw184"
@@ -2029,7 +2029,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "синхронизация параметров off",
-  "en": "синхронизация параметров off",
+  "en": "setting sync off",
   "group": "Система",
   "risk": "warn",
   "id": "tw185"
@@ -2040,7 +2040,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "фоновая загрузка off",
-  "en": "фоновая загрузка off",
+  "en": "background upload off",
   "group": "Система",
   "risk": "warn",
   "id": "tw186"
@@ -2062,7 +2062,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "Xbox Bar пул off",
-  "en": "Xbox Bar пул off",
+  "en": "Xbox Bar pool off",
   "group": "Игры",
   "risk": "safe",
   "id": "tw188"
@@ -2073,7 +2073,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "FPS-счётчик Xbox off",
-  "en": "FPS-счётчик Xbox off",
+  "en": "Xbox FPS counter off",
   "group": "Игры",
   "risk": "safe",
   "id": "tw189"
@@ -2084,7 +2084,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "трафик OneDrive до входа off",
-  "en": "трафик OneDrive до входа off",
+  "en": "OneDrive traffic before sign-in off",
   "group": "Система",
   "risk": "warn",
   "id": "tw190"
@@ -2095,7 +2095,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "личная синхронизация off",
-  "en": "личная синхронизация off",
+  "en": "personal sync off",
   "group": "Система",
   "risk": "warn",
   "id": "tw191"
@@ -2106,7 +2106,7 @@
   "value": 2,
   "kind": "DWord",
   "ru": "автообновление Store off",
-  "en": "автообновление Store off",
+  "en": "Store auto-update off",
   "group": "Магазин",
   "risk": "safe",
   "id": "tw192"
@@ -2117,7 +2117,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "проверка обновлений",
-  "en": "проверка обновлений",
+  "en": "update check",
   "group": "Магазин",
   "risk": "safe",
   "id": "tw193"
@@ -2128,7 +2128,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "автодозвон off",
-  "en": "автодозвон off",
+  "en": "auto-dial off",
   "group": "Сеть",
   "risk": "safe",
   "id": "tw194"
@@ -2139,7 +2139,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "сетевой автодозвон off",
-  "en": "сетевой автодозвон off",
+  "en": "network auto-dial off",
   "group": "Сеть",
   "risk": "safe",
   "id": "tw195"
@@ -2150,7 +2150,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "кэш паролей off",
-  "en": "кэш паролей off",
+  "en": "password cache off",
   "group": "Сеть",
   "risk": "safe",
   "id": "tw196"
@@ -2161,7 +2161,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "предупреждение зон on",
-  "en": "предупреждение зон on",
+  "en": "zone warnings on",
   "group": "Сеть",
   "risk": "safe",
   "id": "tw197"
@@ -2183,7 +2183,7 @@
   "value": "1",
   "kind": "String",
   "ru": "масштабирование DPI",
-  "en": "масштабирование DPI",
+  "en": "DPI scaling",
   "group": "Графика",
   "risk": "safe",
   "id": "tw199"
@@ -2194,7 +2194,7 @@
   "value": "0",
   "kind": "String",
   "ru": "переопределение DPI",
-  "en": "переопределение DPI",
+  "en": "DPI override",
   "group": "Графика",
   "risk": "safe",
   "id": "tw200"
@@ -2216,7 +2216,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "часто используемые off",
-  "en": "часто используемые off",
+  "en": "most used apps off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw202"
@@ -2227,7 +2227,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "недавние в Пуске off",
-  "en": "недавние в Пуске off",
+  "en": "Start recents off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw203"
@@ -2238,7 +2238,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "рекомендации off",
-  "en": "рекомендации off",
+  "en": "recommendations off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw204"
@@ -2271,7 +2271,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "Storage Sense включён",
-  "en": "Storage Sense включён",
+  "en": "Storage Sense on",
   "group": "Диск",
   "risk": "safe",
   "id": "tw207"
@@ -2282,7 +2282,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "очистка временных файлов",
-  "en": "очистка временных файлов",
+  "en": "temp files cleanup",
   "group": "Диск",
   "risk": "safe",
   "id": "tw208"
@@ -2293,7 +2293,7 @@
   "value": 30,
   "kind": "DWord",
   "ru": "удалять корзину через 30 дней",
-  "en": "удалять корзину через 30 дней",
+  "en": "empty Recycle Bin after 30 days",
   "group": "Диск",
   "risk": "safe",
   "id": "tw209"
@@ -2304,7 +2304,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "очистка загрузок",
-  "en": "очистка загрузок",
+  "en": "Downloads cleanup",
   "group": "Диск",
   "risk": "safe",
   "id": "tw210"
@@ -2359,7 +2359,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "показывать скрытые",
-  "en": "показывать скрытые",
+  "en": "show hidden items",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw215"
@@ -2370,7 +2370,7 @@
   "value": 2,
   "kind": "DWord",
   "ru": "скрытые файлы видны",
-  "en": "скрытые файлы видны",
+  "en": "hidden files visible",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw216"
@@ -2381,7 +2381,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "системные скрыты",
-  "en": "системные скрыты",
+  "en": "system files hidden",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw217"
@@ -2392,7 +2392,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "цветные сжатые",
-  "en": "цветные сжатые",
+  "en": "colored compressed files",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw218"
@@ -2403,7 +2403,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "цвет шифрования",
-  "en": "цвет шифрования",
+  "en": "encrypted files color",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw219"
@@ -2414,7 +2414,7 @@
   "value": 500,
   "kind": "DWord",
   "ru": "задержка эскизов",
-  "en": "задержка эскизов",
+  "en": "thumbnail delay",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw220"
@@ -2425,7 +2425,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "не показывать системные",
-  "en": "не показывать системные",
+  "en": "hide system files",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw221"
@@ -2436,7 +2436,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "буквы дисков первыми",
-  "en": "буквы дисков первыми",
+  "en": "drive letters first",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw222"
@@ -2447,7 +2447,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "общие папки",
-  "en": "общие папки",
+  "en": "shared folders",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw223"
@@ -2458,7 +2458,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "доменные имена",
-  "en": "доменные имена",
+  "en": "domain names",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw224"
@@ -2469,7 +2469,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "облачные файлы off",
-  "en": "облачные файлы off",
+  "en": "cloud files off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw225"
@@ -2480,7 +2480,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "автовыбор off",
-  "en": "автовыбор off",
+  "en": "auto-select off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw226"
@@ -2491,7 +2491,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "выделение строки",
-  "en": "выделение строки",
+  "en": "full row selection",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw227"
@@ -2502,7 +2502,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "подсказки папок off",
-  "en": "подсказки папок off",
+  "en": "folder tips off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw228"
@@ -2513,7 +2513,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "панель мест off",
-  "en": "панель мест off",
+  "en": "places bar off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw229"
@@ -2524,7 +2524,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "веб-вид off",
-  "en": "веб-вид off",
+  "en": "web view off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw230"
@@ -2535,7 +2535,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "классическое состояние вида",
-  "en": "классическое состояние вида",
+  "en": "classic view state",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw231"
@@ -2546,7 +2546,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "раскрывать текущую папку",
-  "en": "раскрывать текущую папку",
+  "en": "expand to current folder",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw232"
@@ -2557,7 +2557,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "список приложений",
-  "en": "список приложений",
+  "en": "app list",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw233"
@@ -2568,7 +2568,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "частые в Пуске off",
-  "en": "частые в Пуске off",
+  "en": "Start frequent list off",
   "group": "Проводник",
   "risk": "safe",
   "id": "tw234"
@@ -2579,7 +2579,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "тосты включены",
-  "en": "тосты включены",
+  "en": "toasts enabled",
   "group": "Приватность",
   "risk": "safe",
   "id": "tw235"
@@ -2590,7 +2590,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "кэш эскизов мультимедиа off",
-  "en": "кэш эскизов мультимедиа off",
+  "en": "media thumbnail cache off",
   "group": "Звук",
   "risk": "safe",
   "id": "tw236"
@@ -2601,7 +2601,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "общий доступ к медиа off",
-  "en": "общий доступ к медиа off",
+  "en": "media sharing off",
   "group": "Звук",
   "risk": "safe",
   "id": "tw237"
@@ -2612,7 +2612,7 @@
   "value": "0",
   "kind": "String",
   "ru": "скринсейвер off",
-  "en": "скринсейвер off",
+  "en": "screensaver off",
   "group": "Графика",
   "risk": "safe",
   "id": "tw238"
@@ -2623,7 +2623,7 @@
   "value": "0",
   "kind": "String",
   "ru": "таймаут скринсейвера",
-  "en": "таймаут скринсейвера",
+  "en": "screensaver timeout",
   "group": "Графика",
   "risk": "safe",
   "id": "tw239"
@@ -2634,7 +2634,7 @@
   "value": "9012038010000000",
   "kind": "Binary",
   "ru": "настройки интерфейса",
-  "en": "настройки интерфейса",
+  "en": "interface settings",
   "group": "Графика",
   "risk": "safe",
   "id": "tw240"
@@ -2667,7 +2667,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "проверка обновлений Store",
-  "en": "проверка обновлений Store",
+  "en": "Store update check",
   "group": "Магазин",
   "risk": "safe",
   "id": "tw243"
@@ -2678,7 +2678,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "служба Store",
-  "en": "служба Store",
+  "en": "Store service",
   "group": "Магазин",
   "risk": "safe",
   "id": "tw244"
@@ -2689,7 +2689,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "меню недавних документов off",
-  "en": "меню недавних документов off",
+  "en": "recent documents menu off",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw245"
@@ -2700,7 +2700,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "меню избранного",
-  "en": "меню избранного",
+  "en": "favorites menu",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw246"
@@ -2711,7 +2711,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "справка off",
-  "en": "справка off",
+  "en": "Help menu off",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw247"
@@ -2722,7 +2722,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "вкладка тем off",
-  "en": "вкладка тем off",
+  "en": "Themes tab off",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw248"
@@ -2733,7 +2733,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "изменение Пуска off",
-  "en": "изменение Пуска off",
+  "en": "Start menu changes off",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw249"
@@ -2744,7 +2744,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "меню трея",
-  "en": "меню трея",
+  "en": "tray context menu",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw250"
@@ -2755,7 +2755,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "контекстное меню",
-  "en": "контекстное меню",
+  "en": "context menu",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw251"
@@ -2766,7 +2766,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "настройки экрана заблокированы",
-  "en": "настройки экрана заблокированы",
+  "en": "display settings locked",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw252"
@@ -2777,7 +2777,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "фон экрана заблокирован",
-  "en": "фон экрана заблокирован",
+  "en": "desktop background locked",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw253"
@@ -2788,7 +2788,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "скринсейвер заблокирован",
-  "en": "скринсейвер заблокирован",
+  "en": "screensaver locked",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw254"
@@ -2799,7 +2799,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "оформление заблокировано",
-  "en": "оформление заблокировано",
+  "en": "appearance locked",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw255"
@@ -2810,7 +2810,7 @@
   "value": 1,
   "kind": "DWord",
   "ru": "параметры экрана заблокированы",
-  "en": "параметры экрана заблокированы",
+  "en": "display parameters locked",
   "group": "Приватность",
   "risk": "warn",
   "id": "tw256"
@@ -2821,7 +2821,7 @@
   "value": 0,
   "kind": "DWord",
   "ru": "достижения off",
-  "en": "достижения off",
+  "en": "achievements off",
   "group": "Игры",
   "risk": "safe",
   "id": "tw257"
@@ -2843,7 +2843,7 @@
   "value": "0",
   "kind": "String",
   "ru": "индикатор ввода off",
-  "en": "индикатор ввода off",
+  "en": "input indicator off",
   "group": "Ввод",
   "risk": "safe",
   "id": "tw259"
