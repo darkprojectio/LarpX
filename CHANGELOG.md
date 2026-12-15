@@ -1,5 +1,11 @@
 ﻿# Changelog
 
+## 2.6.0
+- Telegram вместо Discord: кнопка в сайдбаре, аватарка, ссылка `https://t.me/larpxcommunity`; всплывающее уведомление теперь просит подписаться на Telegram-канал @larpxcommunity и кликабельно.
+- «Хранилище настроек» (кнопка «Пресеты» в сайдбаре): готовые конфиги Marshall Majestic (Качество / Баланс / Производительность) и файлы `settings.ini`, `settings (1).ini` из папки `presets` — применить в один клик с бэкапом.
+- «100% сюжет (сейвы)»: кнопка скачивает `saves.zip` с релиза, устанавливает сохранения в `$ProfileDir\saves` и сохраняет бэкап старых сейвов.
+- Кнопка «Настройки Marshall» убрана с главной — её место заняла «100% сюжет (сейвы)».
+
 ## 2.5.0
 - New: **TURBO** button on the Home screen — one click applies the MAX FPS preset, frees VRAM by closing background apps (Lively, WidgetBoard, mpv, Steam web helper, Copilot and similar) with a confirmation list, switches VODKA ray tracing off, turns on Game Mode / turns off Game DVR and the Game Bar startup panel via HKCU (backup in `backup\turbo-backup.json`) and raises the game process priority to High.
 - The launcher now sets the game process priority to High automatically on launch while TURBO is on.
