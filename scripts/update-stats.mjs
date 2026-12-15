@@ -3,10 +3,12 @@ import { writeFile } from "node:fs/promises";
 const owner = "sunsetcomp";
 const repo = "LarpX";
 const apiBase = "https://api.github.com";
+const token = process.env.GITHUB_TOKEN;
 const headers = {
   Accept: "application/vnd.github+json",
   "User-Agent": "LarpX-stats-dashboard",
   "X-GitHub-Api-Version": "2022-11-28",
+  ...(token ? { Authorization: `Bearer ${token}` } : {}),
 };
 
 async function fetchJson(path) {
