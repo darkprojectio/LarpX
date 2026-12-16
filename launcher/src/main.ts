@@ -7,7 +7,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.3.0";
+const VERSION_FALLBACK = "3.4.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -76,6 +76,8 @@ let vaultDir = "";
 let crashData: Any | null = null;
 let crashLog: string[] = [];
 let statsData: Any | null = null;
+let uniqueUsers: Any | null = null;
+let uniqueLoading = false;
 let statsLoading = false;
 let logText = "";
 let logPath = "";
@@ -661,14 +663,29 @@ async function loadOverlays() {
 async function loadVramProcs() {
   try { procItems = (await invite("vram_candidates")).items || []; } catch { procItems = []; }
 }
+function deviceId(): string {
+  try {
+    let id = localStorage.getItem("larpx.uid");
+    if (!id || id.length < 8) {
+      id = "u" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      localStorage.setItem("larpx.uid", id);
+    }
+    return id;
+  } catch {
+    return "u" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  }
+}
 async function loadStats() {
   statsLoading = true;
-  try {
-    statsData = await invite("stats_cmd");
-  } catch (e) {
-    statsData = { ok: false, code: 0, error: String(e) };
-  }
+  uniqueLoading = true;
+  const [sRes, uRes]: any[] = await Promise.allSettled([
+    invite("stats_cmd"),
+    invite("register_user", { user_id: deviceId() }),
+  ]);
+  statsData = sRes && sRes.status === "fulfilled" ? sRes.value : { ok: false, code: 0, error: String(sRes && sRes.reason) };
+  uniqueUsers = uRes && uRes.status === "fulfilled" ? uRes.value : { ok: false, error: String(uRes && uRes.reason) };
   statsLoading = false;
+  uniqueLoading = false;
 }
 
 let paintTimer: number | null = null;
@@ -1729,6 +1746,8 @@ function renderStats(): string {
       <div class="hint">${esc(t("st.repo", { s: statsData.stars, f: statsData.forks, i: statsData.issues }))}</div>
       <div class="stats-list">${rows}</div>`;
   }
+  const uniq = uniqueLoading ? "…" : (uniqueUsers && uniqueUsers.ok ? String(uniqueUsers.count) : "—");
+  body = `<div class="stat-total stat-users">${esc(t("st.unique", { n: uniq }))}</div><div class="hint">${esc(t("st.unique_hint"))}</div>` + body;
   return `<section class="page">
     <div class="page-head"><div><h1 class="page-title">${esc(t("st.title"))}</h1><div class="page-sub">${esc(t("st.hint"))}</div></div>
       <div class="head-actions"><button class="btn primary" id="btnStatsRefresh">${esc(t("st.refresh"))}</button></div></div>
@@ -2266,6 +2285,9 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
+  { v: "3.4.0", d: "16.12.2026", items: [
+    L("Статистика: добавлен счётчик уникальных пользователей (анонимный ID устройства)", "Stats: added unique users counter (anonymous device ID)", "Statistik: Zähler für einzigartige Nutzer (anonyme Geräte-ID)", "Estadísticas: contador de usuarios únicos (ID anónimo del dispositivo)")
+  ] },
   { v: "3.3.0", d: "16.12.2026", items: [
     L("Новая архитектура: сетевой слой net.rs, модули community.rs и update.rs с юнит-тестами", "New architecture: net.rs network layer, community.rs and update.rs modules with unit tests", "Neue Architektur: net.rs-Netzwerkschicht, Module community.rs und update.rs mit Unit-Tests", "Nueva arquitectura: capa net.rs, módulos community.rs y update.rs con pruebas"),
     L("Конфигурация ИИ вынесена в aiConfig.ts; добавлены CI, скрипты сборки/версии/проверки i18n", "AI config moved to aiConfig.ts; added CI, build/version/i18n scripts", "KI-Konfiguration in aiConfig.ts; CI, Build-/Versions-/i18n-Skripte", "Configuración de IA en aiConfig.ts; CI y scripts de compilación/versión/i18n"),
