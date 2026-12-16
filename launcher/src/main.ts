@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { t, setLang, getLang, LANG_ORDER, LANG_SHORT, LANG_NAMES, type Lang } from "./i18n";
@@ -7,7 +8,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.4.1";
+const VERSION_FALLBACK = "3.5.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -738,6 +739,7 @@ function bindPage() {
 
 async function remount() {
   buildShell();
+  startUchatRealtime().catch(() => {});
   await navigate(page);
 }
 
@@ -2293,6 +2295,10 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
+  { v: "3.5.0", d: "16.12.2026", items: [
+    L("Общий чат переведён на реальное время (MQTT): сообщения, реакции, ответы, онлайн и «печатает…» приходят мгновенно, без опроса раз в 4 секунды", "Community chat moved to real-time (MQTT): messages, reactions, replies, online and typing arrive instantly, no 4-second polling", "Community-Chat auf Echtzeit (MQTT): Nachrichten, Reaktionen, Antworten, Online und Tippen kommen sofort", "Chat general en tiempo real (MQTT): mensajes, reacciones, respuestas, en línea y escribiendo llegan al instante"),
+    L("История чата хранится на брокере, модерация и закрытие чата работают мгновенно для всех", "Chat history is stored on the broker; moderation and chat closing apply instantly for everyone", "Chat-Verlauf wird auf dem Broker gespeichert; Moderation und Schließen wirken sofort", "El historial se guarda en el broker; moderación y cierre se aplican al instante")
+  ] },
   { v: "3.3.0", d: "16.12.2026", items: [
     L("Новая архитектура: сетевой слой net.rs, модули community.rs и update.rs с юнит-тестами", "New architecture: net.rs network layer, community.rs and update.rs modules with unit tests", "Neue Architektur: net.rs-Netzwerkschicht, Module community.rs und update.rs mit Unit-Tests", "Nueva arquitectura: capa net.rs, módulos community.rs y update.rs con pruebas"),
     L("Конфигурация ИИ вынесена в aiConfig.ts; добавлены CI, скрипты сборки/версии/проверки i18n", "AI config moved to aiConfig.ts; added CI, build/version/i18n scripts", "KI-Konfiguration in aiConfig.ts; CI, Build-/Versions-/i18n-Skripte", "Configuración de IA en aiConfig.ts; CI y scripts de compilación/versión/i18n"),
@@ -2338,6 +2344,10 @@ let uchatAdminOpen = false;
 let ucLastCount = 0;
 let ucForceScroll = false;
 let uchatAnnDraft = "";
+let uchatConnected = false;
+let uchatMqttBound = false;
+const uchatMsgTopics = new Map<string, string>();
+const uchatUsers = new Map<string, number>();
 const UC_EMOJI = ["👍", "❤️", "😂", "🔥", "😮", "😢"];
 const UC_AVATARS = ["🎮", "🚀", "😎", "🐺", "🦊", "👾", "🔥", "🌙", "⚡", "🎯", "👑", "🧩"];
 const UC_BADWORDS = /(террор|наци|фашист|смерт|убий|путин|трамп|байден|зеленск|политик|войн|пидор|гей|секс|хуй|бля|еба|сука|нахуй|шлюх|ублюд|тварь|распад|сво|цензур|навальн|хохл|москал)/i;
@@ -2350,36 +2360,79 @@ function uchatNorm(): void {
   const d = uchatData || {};
   uchatData = { closed: !!d.closed, ann: typeof d.ann === "string" ? d.ann : "", banned: Array.isArray(d.banned) ? d.banned : [], msgs: Array.isArray(d.msgs) ? d.msgs : [] };
 }
-async function uchatFetchMain(): Promise<void> {
-  try {
-    const r: Any = await invite("uchat_get", { key: UCHAT.main });
-    if (r && r.ok && r.text && r.text.trim().startsWith("{")) { uchatData = ucParse(r.text, uchatData); uchatNorm(); }
-  } catch { /* ignore */ }
+function uchatOnEvent(ev: Any): void {
+  if (!ev || typeof ev !== "object") return;
+  const kind = String(ev.kind || "");
+  if (kind === "status") { uchatConnected = !!ev.connected; if (page === "uchat") uchatRenderMsgs(); return; }
+  if (kind === "meta") {
+    if (!ev.payload) { uchatData.closed = false; uchatData.ann = ""; uchatData.banned = []; }
+    else { try { const j = JSON.parse(ev.payload); uchatData.closed = !!j.closed; uchatData.ann = typeof j.ann === "string" ? j.ann : ""; uchatData.banned = Array.isArray(j.banned) ? j.banned : []; } catch { /* ignore */ } }
+    if (page === "uchat") uchatRenderMsgs();
+    return;
+  }
+  if (kind === "msg") {
+    const id = String(ev.id || "");
+    if (!id) return;
+    if (!ev.payload) { uchatData.msgs = (uchatData.msgs || []).filter((m: UC) => m.id !== id); uchatMsgTopics.delete(id); if (page === "uchat") uchatRenderMsgs(); return; }
+    try {
+      const m = JSON.parse(ev.payload);
+      if (!m || !m.id) return;
+      uchatMsgTopics.set(m.id, String(ev.topic || ""));
+      const list: UC[] = uchatData.msgs || [];
+      const idx = list.findIndex((x: UC) => x.id === m.id);
+      if (idx >= 0) list[idx] = m; else list.push(m);
+      list.sort((a: UC, b: UC) => Number(a.ts || 0) - Number(b.ts || 0));
+      uchatData.msgs = list.slice(-150);
+      if (page === "uchat") { if (m.uid === (uchatMe()?.uid || "")) ucForceScroll = true; uchatRenderMsgs(); }
+    } catch { /* ignore */ }
+    return;
+  }
+  if (kind === "presence") {
+    const uid = String(ev.id || "");
+    if (ev.payload) { const p = ucParse(ev.payload, {}); if (p && p.nick) { p.ts = Date.now(); uchatPres[uid] = p; } } else delete uchatPres[uid];
+    if (page === "uchat") uchatUpdateHeader();
+    return;
+  }
+  if (kind === "typing") {
+    const uid = String(ev.id || "");
+    if (ev.payload) { const p = ucParse(ev.payload, {}); if (p && p.nick) { p.ts = Date.now(); uchatTyp[uid] = p; } } else delete uchatTyp[uid];
+    if (page === "uchat") uchatUpdateTyping();
+    return;
+  }
+  if (kind === "user") {
+    const uid = String(ev.id || "");
+    if (ev.payload) uchatUsers.set(uid, Date.now()); else uchatUsers.delete(uid);
+    uniqueUsers = { ok: true, count: uchatUsers.size };
+    if (page === "stats") paint(false);
+    return;
+  }
 }
-async function uchatPollSide(): Promise<void> {
-  try {
-    const [p, ty]: any = await Promise.all([invite("uchat_get", { key: UCHAT.pres }), invite("uchat_get", { key: UCHAT.typ })]);
-    if (p && p.ok && p.text && p.text.trim().startsWith("{")) uchatPres = ucParse(p.text, {});
-    if (ty && ty.ok && ty.text && ty.text.trim().startsWith("{")) uchatTyp = ucParse(ty.text, {});
-  } catch { /* ignore */ }
+function uchatUpdateHeader(): void {
+  const top = $("#ucTop"); if (!top) return;
+  top.innerHTML = `<span class="uc-online"><i></i>${uchatOnlineCount()} ${esc(L("онлайн", "online", "online", "en línea"))}</span>${uchatData.closed ? ` <span class="uc-closed-chip">${esc(L("закрыт", "closed", "geschlossen", "cerrado"))}</span>` : ""}${uchatConnected ? "" : ` <span class="uc-closed-chip">${esc(L("подключение…", "connecting…", "verbinde…", "conectando…"))}</span>`}`;
 }
-async function uchatPing(typing: boolean): Promise<void> {
-  const me = uchatMe(); if (!me) return;
+function uchatUpdateTyping(): void {
+  const typ = $("#ucTyp"); if (!typ) return;
+  const me = uchatMe(); const names = uchatTypingNames(me);
+  typ.innerHTML = names.length ? `<span class="uc-dots"><i></i><i></i><i></i></span> ${esc(names.length === 1 ? `${names[0]} ${L("печатает…", "is typing…", "tippt…", "está escribiendo…")}` : `${names.length} ${L("человек печатают…", "people are typing…", "Personen tippen…", "personas escribiendo…")}`)}` : "";
+}
+function uchatPub(topic: string, payload: string, retain: boolean): void {
+  invite("mqtt_publish", { topic, payload, retain }).catch(() => {});
+}
+function uchatPing(typing: boolean): void {
+  const me = uchatMe(); if (!me || !uchatConnected) return;
   const now = Date.now();
-  try {
-    if (typing && now - uchatLastTyp < 2500) return;
-    const key = typing ? UCHAT.typ : UCHAT.pres;
-    const r: Any = await invite("uchat_get", { key });
-    let obj: Any = r && r.ok ? ucParse(r.text, {}) : {};
-    if (!obj || typeof obj !== "object") obj = {};
-    for (const k of Object.keys(obj)) { const v = obj[k]; if (v && typeof v === "object" && now - Number(v.ts || 0) > 45000) delete obj[k]; }
-    obj[me.uid] = { nick: me.nick, av: me.av, ts: now, owner: !!me.owner };
-    if (typing) uchatLastTyp = now;
-    await invite("uchat_set", { key, value: JSON.stringify(obj) });
-    if (typing) uchatTyp = obj; else uchatPres = obj;
-  } catch { /* ignore */ }
+  if (typing) { if (now - uchatLastTyp < 2500) return; uchatLastTyp = now; }
+  const base = typing ? "larpx/uchat/typing/" : "larpx/uchat/presence/";
+  uchatPub(`${base}${me.uid}`, JSON.stringify({ uid: me.uid, nick: me.nick, av: me.av, owner: !!me.owner, typing }), false);
 }
-function uchatOnlineCount(): number { const now = Date.now(); return Object.values(uchatPres).filter((v: any) => v && now - Number(v.ts || 0) < 35000).length; }
+async function startUchatRealtime(): Promise<void> {
+  if (uchatMqttBound) return;
+  uchatMqttBound = true;
+  try { await listen("uchat-event", (e: Any) => uchatOnEvent(e && e.payload ? e.payload : e)); } catch { /* ignore */ }
+  try { await invite("mqtt_start"); } catch { /* ignore */ }
+  try { await invite("mqtt_publish", { topic: `larpx/stats/u/${deviceId()}`, payload: "1", retain: true }); } catch { /* ignore */ }
+}function uchatOnlineCount(): number { const now = Date.now(); return Object.values(uchatPres).filter((v: any) => v && now - Number(v.ts || 0) < 35000).length; }
 function uchatTypingNames(me: Any): string[] { const now = Date.now(); return Object.values(uchatTyp).filter((v: any) => v && v.nick && now - Number(v.ts || 0) < 5000 && (!me || v.nick !== me.nick)).map((v: any) => String(v.nick)).slice(0, 3); }
 function uchatFirstTs(uid: string): number { let m = 9e15; for (const x of (uchatData.msgs || [])) if (x.uid === uid && x.ts < m) m = x.ts; return m === 9e15 ? Date.now() : m; }
 function ucBadge(uid: string, role: string): string {
@@ -2499,7 +2552,7 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
   $("#ucProfClose")?.addEventListener("click", () => { uchatProfileUid = ""; uchatRenderProfile(); });
   $("#ucProfBan")?.addEventListener("click", async () => { await uchatMutate((d) => { if (!Array.isArray(d.banned)) d.banned = []; if (!d.banned.some((b: any) => b.uid === m.uid)) d.banned.push({ uid: m.uid, nick: m.nick, ts: Date.now() }); }); });
   $("#ucProfUnban")?.addEventListener("click", async () => { await uchatMutate((d) => { d.banned = (d.banned || []).filter((b: any) => b.uid !== m.uid); }); });
-  $("#ucProfDel")?.addEventListener("click", async () => { await uchatMutate((d) => { d.msgs = (d.msgs || []).filter((x: UC) => x.uid !== m.uid); }); uchatProfileUid = ""; uchatRenderMsgs(); });
+  $("#ucProfDel")?.addEventListener("click", async () => { const targets = (uchatData.msgs || []).filter((x: UC) => x.uid === m.uid); for (const tt of targets) ucDeleteMsg(tt); uchatProfileUid = ""; uchatRenderMsgs(); });
 }function uchatRenderAdmin(): void {
   const el = $("#ucAdmin"); if (!el) return;
   if (!uchatOwner()) { el.innerHTML = ""; return; }
@@ -2510,13 +2563,15 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
   $("#ucToggleClose")?.addEventListener("click", async () => { await uchatMutate((d) => { d.closed = !d.closed; }); });
   $("#ucAnnBtn")?.addEventListener("click", async () => { const v = (($("#ucAnnInput") as HTMLInputElement | null)?.value || "").trim().slice(0, 200); uchatAnnDraft = v; await uchatMutate((d) => { d.ann = v; }); });
   el.querySelectorAll<HTMLElement>("[data-uc-unban]").forEach((b) => b.addEventListener("click", async () => { const uid = b.dataset.ucUnban || "", nick = b.dataset.nick || ""; await uchatMutate((d) => { d.banned = (d.banned || []).filter((x: any) => x.uid !== uid && String(x.nick).toLowerCase() !== String(nick).toLowerCase()); }); }));
-}async function uchatMutate(fn: (d: Any) => void): Promise<void> {
-  await uchatFetchMain();
+}function ucMsgTopic(m: UC): string { return uchatMsgTopics.get(m.id) || `larpx/uchat/msg/${String(m.ts).padStart(13, "0")}-${m.id}`; }
+function ucPubMsg(m: UC): void { const tp = ucMsgTopic(m); uchatMsgTopics.set(m.id, tp); uchatPub(tp, JSON.stringify(m), true); }
+function ucDeleteMsg(m: UC): void { uchatPub(ucMsgTopic(m), "", true); uchatData.msgs = (uchatData.msgs || []).filter((x: UC) => x.id !== m.id); uchatMsgTopics.delete(m.id); }
+async function uchatMutate(fn: (d: Any) => void): Promise<void> {
   fn(uchatData);
-  await invite("uchat_set", { key: UCHAT.main, value: JSON.stringify(uchatData) });
-  uchatRenderMsgs();
-}
-function uchatSetupHtml(): string {
+  const meta = { closed: !!uchatData.closed, ann: String(uchatData.ann || ""), banned: Array.isArray(uchatData.banned) ? uchatData.banned : [] };
+  uchatPub("larpx/uchat/meta", JSON.stringify(meta), true);
+  if (page === "uchat") uchatRenderMsgs();
+}function uchatSetupHtml(): string {
   return `<div class="card uc-setup" id="ucSetup">
     <div class="uc-av-preview" id="ucAvPreview">${UC_AVATARS[0]}</div>
     <div class="uc-setup-title">${esc(L("Добро пожаловать в общий чат", "Welcome to the general chat", "Willkommen im allgemeinen Chat", "Bienvenido al chat general"))}</div>
@@ -2548,12 +2603,9 @@ function uchatSetupHtml(): string {
   return `<section class="page uchat-page"><div class="uc-shell">${me ? chat : uchatSetupHtml()}${me ? `<div id="ucProfile"></div>` : ""}</div>${me ? `<div id="ucAdmin"></div>` : ""}</section>`;
 }async function uchatTick(): Promise<void> {
   if (page !== "uchat" || document.hidden) return;
-  await uchatFetchMain();
-  await uchatPollSide();
   uchatRenderMsgs();
-  await uchatPing(false).catch(() => {});
-}
-function bindUchat(): void {
+  uchatPing(false);
+}function bindUchat(): void {
   const me = uchatMe();
   if (!me) {
     let pickAv = UC_AVATARS[0];
@@ -2578,7 +2630,7 @@ function bindUchat(): void {
     });
   }
   const me2 = uchatMe();
-  if (me2) { uchatPing(false).catch(() => {}); }
+  startUchatRealtime().catch(() => {}); if (me2) { uchatPing(false); }
   const send = async () => {
     const inp = $("#ucInput") as HTMLTextAreaElement | null;
     const text = (inp?.value || "").trim();
@@ -2587,7 +2639,6 @@ function bindUchat(): void {
     if (text.length > 500) return;
     uchatSending = true;
     try {
-      await uchatFetchMain();
       const banned = (uchatData.banned || []).some((b: any) => b.uid === me3.uid || String(b.nick).toLowerCase() === String(me3.nick).toLowerCase());
       if (banned) { toast(L("Вы забанены в чате.", "You are banned in chat.", "Du bist im Chat gebannt.", "Estás baneado en el chat."), "warn"); return; }
       if (uchatData.closed && !uchatOwner()) { toast(L("Чат закрыт администратором.", "Chat is closed by admin.", "Chat ist geschlossen.", "Chat cerrado por el admin."), "warn"); return; }
@@ -2604,7 +2655,7 @@ function bindUchat(): void {
   };
   $("#ucSend")?.addEventListener("click", send);
   ($("#ucInput") as HTMLTextAreaElement | null)?.addEventListener("keydown", (e: KeyboardEvent) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
-  ($("#ucInput") as HTMLTextAreaElement | null)?.addEventListener("input", (e: Event) => { const el = e.target as HTMLTextAreaElement; el.style.height = "auto"; el.style.height = Math.min(120, el.scrollHeight) + "px"; uchatPing(true).catch(() => {}); });
+  ($("#ucInput") as HTMLTextAreaElement | null)?.addEventListener("input", (e: Event) => { const el = e.target as HTMLTextAreaElement; el.style.height = "auto"; el.style.height = Math.min(120, el.scrollHeight) + "px"; uchatPing(true); });
   $("#ucRefresh")?.addEventListener("click", () => { uchatTick().catch(() => {}); });
   const msgsBox = $("#ucMsgs");
   if (msgsBox && !msgsBox.dataset.bound) {
@@ -2621,14 +2672,14 @@ function bindUchat(): void {
       if (pickBtn) { const id = pickBtn.dataset.ucPick || ""; ucReactPicker = ucReactPicker === id ? "" : id; uchatRenderMsgs(); return; }
       const rep = el.closest("[data-uc-react]") as HTMLElement | null;
       if (rep && me4) {
-        await uchatMutate((d) => { const m = (d.msgs || []).find((x: UC) => x.id === rep.dataset.ucReact); if (!m) return; if (!m.reacts) m.reacts = {}; const arr: string[] = m.reacts[rep.dataset.emoji || ""] || []; const i = arr.indexOf(me4.uid); if (i >= 0) arr.splice(i, 1); else arr.push(me4.uid); if (arr.length) m.reacts[rep.dataset.emoji || ""] = arr; else delete m.reacts[rep.dataset.emoji || ""]; });
+        const mm = (uchatData.msgs || []).find((x: UC) => x.id === rep.dataset.ucReact); if (mm) { if (!mm.reacts) mm.reacts = {}; const arr: string[] = mm.reacts[rep.dataset.emoji || ""] || []; const i = arr.indexOf(me4.uid); if (i >= 0) arr.splice(i, 1); else arr.push(me4.uid); if (arr.length) mm.reacts[rep.dataset.emoji || ""] = arr; else delete mm.reacts[rep.dataset.emoji || ""]; ucPubMsg(mm); uchatRenderMsgs(); }
         ucReactPicker = "";
         return;
       }
       const rb = el.closest("[data-uc-reply]") as HTMLElement | null;
       if (rb) { const m = (uchatData.msgs || []).find((x: UC) => x.id === rb.dataset.ucReply); if (m) { uchatReply = m; uchatRenderMsgs(); } return; }
       const del = el.closest("[data-uc-del]") as HTMLElement | null;
-      if (del && uchatOwner()) { await uchatMutate((d) => { d.msgs = (d.msgs || []).filter((x: UC) => x.id !== del.dataset.ucDel); }); return; }
+      if (del && uchatOwner()) { const mm = (uchatData.msgs || []).find((x: UC) => x.id === del.dataset.ucDel); if (mm) { ucDeleteMsg(mm); uchatRenderMsgs(); } return; }
       const ban = el.closest("[data-uc-ban]") as HTMLElement | null;
       if (ban && uchatOwner()) { const uid = ban.dataset.ucBan || "", nick = ban.dataset.nick || ""; await uchatMutate((d) => { if (!Array.isArray(d.banned)) d.banned = []; if (!d.banned.some((b: any) => b.uid === uid)) d.banned.push({ uid, nick, ts: Date.now() }); }); return; }
       const unb = el.closest("[data-uc-unban]") as HTMLElement | null;
