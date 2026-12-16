@@ -146,7 +146,7 @@ button, input, select { font-family: inherit; }
   transition: transform .18s ease, box-shadow .25s ease, border-color .2s ease;
 }
 .side-link img { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; }
-.side-link.tg { background: linear-gradient(135deg, rgba(34,158,217,.24), rgba(34,158,217,.08)); }
+.side-link.fluxer { background: linear-gradient(135deg, rgba(88,101,242,.32), rgba(124,92,255,.12)); }
 .side-link.gh { background: linear-gradient(135deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); }
 .side-link:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.22); box-shadow: 0 8px 20px rgba(0,0,0,.35); }
 .side-upd {
@@ -644,11 +644,11 @@ html[data-theme="ice"] .btn.turbo { background: linear-gradient(135deg, #67e8f9,
 .chat-note { margin-top: -2px; }
 
 .tg-modal { text-align: center; }
-.tg-icon { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 26px rgba(34,158,217,.45); background: #229ed9; }
+.tg-icon { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 16px; overflow: hidden; box-shadow: 0 0 26px rgba(88,101,242,.5); background: #5865F2; }
 .tg-icon img { width: 100%; height: 100%; object-fit: cover; }
 .tg-title { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
 .tg-text { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
-.btn.tg-go { background: linear-gradient(135deg, #229ed9, #2aabee); border-color: transparent; color: #fff; box-shadow: 0 8px 22px rgba(34,158,217,.35); }
+.btn.tg-go { background: linear-gradient(135deg, #5865F2, #7c5cff); border-color: transparent; color: #fff; box-shadow: 0 8px 22px rgba(88,101,242,.4); }
 .btn.tg-go:hover { filter: brightness(1.08); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -857,3 +857,40 @@ html[data-theme="ice"] .btn.turbo { background: linear-gradient(135deg, #67e8f9,
 .uc-verified:hover{transform:scale(1.15);box-shadow:0 0 8px rgba(59,130,246,.7)}
 .uc-dev:hover{filter:brightness(1.25)}
 .uc-badge{cursor:help}
+
+/* Мотивация в общем чате: уровень, XP, задания дня, вопрос дня, достижения */
+.uc-hub{padding:12px 14px;border-bottom:1px solid #243149;background:linear-gradient(135deg,rgba(52,211,153,.06),rgba(96,165,250,.06));display:flex;flex-direction:column;gap:10px}
+.uc-hub-left{display:flex;align-items:center;gap:12px}
+.uc-lvl-big{min-width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-weight:900;font-size:16px;color:#04121f;background:linear-gradient(135deg,#34d399,#60a5fa);box-shadow:0 6px 18px rgba(52,211,153,.25)}
+.uc-xp-box{flex:1;min-width:0}
+.uc-xp-line{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;color:#dbe4f2}
+.uc-xp-line b{font-size:13px}
+.uc-xp-line span{color:#8b93a7}
+.uc-streak{color:#fbbf24!important;font-weight:700}
+.uc-xp-bar{height:7px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:5px 0 4px}
+.uc-xp-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#34d399,#60a5fa);transition:width .3s ease}
+.uc-xp-hint{font-size:11.5px;color:#8b93a7}
+.uc-hub-right{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+.uc-qod{background:rgba(10,14,22,.45);border:1px solid #26344f;border-radius:12px;padding:9px 11px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.uc-qod-top{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#7dd3fc}
+.uc-qod-text{font-size:13px;color:#e9eef8;line-height:1.35}
+.uc-qod-done{font-size:12px;color:#34d399;font-weight:700}
+.uc-qod .btn{align-self:flex-start;border-radius:8px;padding:5px 10px;font-size:12px}
+.uc-quests{display:flex;flex-direction:column;gap:6px}
+.uc-quest{display:flex;align-items:center;gap:8px;background:rgba(10,14,22,.35);border:1px solid #22304a;border-radius:10px;padding:6px 8px}
+.uc-quest.done{border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.06)}
+.uc-quest-ico{font-size:15px;width:22px;text-align:center;flex:0 0 auto}
+.uc-quest-main{min-width:0;flex:1}
+.uc-quest-title{font-size:12px;color:#dce6f5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uc-quest-meta{font-size:11px;color:#8b93a7;margin-top:1px}
+.uc-hub-bottom{display:flex;flex-direction:column;gap:5px}
+.uc-ach{display:flex;flex-wrap:wrap;gap:5px}
+.uc-ach-chip{font-size:10.5px;padding:2px 7px;border-radius:99px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:#7c879b}
+.uc-ach-chip.on{color:#fde68a;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
+.uc-lb{font-size:11.5px;color:#8b93a7;display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.uc-lb b{color:#cbd5e5}
+.uc-lb span{color:#aeb9cc}
+.uc-lb span.me{color:#34d399;font-weight:800}
+.uc-lb i{font-style:normal;color:#6f7d92}
+.uc-lvl{font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;color:#04121f;background:linear-gradient(135deg,#34d399,#60a5fa);margin-left:4px}
+@media (max-width:760px){.uc-hub-right{grid-template-columns:1fr}}
