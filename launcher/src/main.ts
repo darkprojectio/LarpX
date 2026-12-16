@@ -8,7 +8,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.6.5";
+const VERSION_FALLBACK = "3.6.6";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -22,7 +22,8 @@ function L(ru: string, en: string, de: string, es: string): string {
   return l === "en" ? en : l === "de" ? de : l === "es" ? es : ru;
 }
 
-let cfg: Any = { lang: "ru", theme: "vice", sound: true, video: true, notify: true, overlay: false, overlay_autostart: true, launch_priority: false, ai_provider: "auto", runtime: "", launches: 0, profile: "s", telegram: "https://t.me/larpxcommunity" };
+const FLUXER_URL = "https://fluxer.gg/lwgea7Sl";
+let cfg: Any = { lang: "ru", theme: "vice", sound: true, video: true, notify: true, overlay: false, overlay_autostart: true, launch_priority: false, ai_provider: "auto", runtime: "", launches: 0, sessions: 0, profile: "s", fluxer: FLUXER_URL };
 let version = VERSION_FALLBACK;
 let runners: Any[] = [];
 let runtime = "";
@@ -134,7 +135,7 @@ function flagSvg(lang: Lang): string {
   if (lang === "ru") {
     inner = `<rect width="22" height="5" fill="#ffffff"/><rect y="5" width="22" height="5" fill="#0039a6"/><rect y="10" width="22" height="5" fill="#d52b1e"/>`;
   } else if (lang === "en") {
-    inner = `<rect width="22" height="15" fill="#ffffff"/><rect x="9" width="4" height="15" fill="#ce1124"/><rect y="5.5" width="22" height="4" fill="#ce1124"/>`;
+    inner = `<rect width="22" height="15" fill="#012169"/><path d="M0 0 22 15M22 0 0 15" stroke="#ffffff" stroke-width="3"/><path d="M0 0 22 15M22 0 0 15" stroke="#c8102e" stroke-width="1.3"/><path d="M11 0V15M0 7.5H22" stroke="#ffffff" stroke-width="5"/><path d="M11 0V15M0 7.5H22" stroke="#c8102e" stroke-width="3"/>`;
   } else if (lang === "de") {
     inner = `<rect width="22" height="5" fill="#141414"/><rect y="5" width="22" height="5" fill="#dd0000"/><rect y="10" width="22" height="5" fill="#ffce00"/>`;
   } else {
@@ -473,7 +474,7 @@ function buildShell() {
           ${nav.map(([p, ic, k]) => `<button class="nav-item ${p === page ? "active" : ""} ${p === "stats" ? "owner-only" : ""}" data-page="${p}"><span class="nav-ic">${ic}</span><span>${esc(t(k))}</span></button>`).join("")}
         </nav>
         <div class="side-tools">
-          <button class="side-link tg" id="sideTelegram"><img src="/media/telegram.png" alt="" /><span>Telegram</span></button>
+          <button class="side-link fluxer" id="sideFluxer"><img src="/media/fluxer.png" alt="" /><span>Fluxer</span></button>
           <button class="side-link gh" id="sideGithub"><img src="/media/github.png" alt="" /><span>GitHub</span></button>
           <button class="side-upd" id="sideUpdate">…</button>
           <div class="side-ver" id="sideVer">${esc(t("version", { v: version }))}</div>
@@ -551,7 +552,7 @@ function bindShell() {
     playCue("click");
     navigate(p);
   });
-  $("#sideTelegram")?.addEventListener("click", () => openUrl(cfg.telegram || "https://t.me/larpxcommunity"));
+  $("#sideFluxer")?.addEventListener("click", () => openUrl(FLUXER_URL));
   $("#sideGithub")?.addEventListener("click", () => openUrl("https://github.com/sunsetcomp/LarpX"));
   $("#sideUpdate")?.addEventListener("click", async () => {
     if (updateInfo.has) { showUpdateModal(); return; }
@@ -690,12 +691,16 @@ function deviceId(): string {
 async function loadStats() {
   statsLoading = true;
   uniqueLoading = true;
+  const liveUsers = uchatUsers.size;
   const [sRes, uRes]: any[] = await Promise.allSettled([
     invite("stats_cmd"),
-    invite("register_user", { user_id: deviceId() }),
+    liveUsers > 0 ? Promise.resolve({ ok: true, count: liveUsers }) : invite("register_user", { user_id: deviceId() }),
   ]);
   statsData = sRes && sRes.status === "fulfilled" ? sRes.value : { ok: false, code: 0, error: String(sRes && sRes.reason) };
-  uniqueUsers = uRes && uRes.status === "fulfilled" ? uRes.value : { ok: false, error: String(uRes && uRes.reason) };
+  const reg = uRes && uRes.status === "fulfilled" ? uRes.value : null;
+  const regCount = reg && reg.ok ? Number(reg.count || 0) : 0;
+  const liveCount = Math.max(uchatUsers.size, regCount);
+  uniqueUsers = liveCount > 0 ? { ok: true, count: liveCount } : (reg || { ok: false, error: String(uRes && uRes.reason) });
   statsLoading = false;
   uniqueLoading = false;
 }
@@ -1766,7 +1771,7 @@ function renderStats(): string {
     <div class="page-head"><div><h1 class="page-title">${esc(t("st.title"))}</h1><div class="page-sub">${esc(t("st.hint"))}</div></div>
       <div class="head-actions"><button class="btn primary" id="btnStatsRefresh">${esc(t("st.refresh"))}</button></div></div>
     <div class="card">${body}
-      <div class="hint">${esc(t("st.local", { l: cfg.launches || 0, s: "—" }))}</div>
+      <div class="hint">${esc(t("st.local", { l: cfg.launches || 0, s: cfg.sessions || 0 }))}</div>
     </div>
   </section>`;
 }
@@ -2218,24 +2223,23 @@ function hideSplash() {
   setTimeout(() => el.remove(), 700);
 }
 
-function showTelegramModal() {
+function showFluxerModal() {
   const modal = $("#modal") as HTMLElement | null;
   const box = $("#modalBox") as HTMLElement | null;
   if (!modal || !box) return;
-  const tg = cfg.telegram || "https://t.me/larpxcommunity";
   box.innerHTML = `<div class="tg-modal">
-    <div class="tg-icon"><img src="/media/telegram.png" alt=""/></div>
-    <div class="tg-title">${esc(t("notify.tg_title"))}</div>
-    <div class="tg-text">${esc(t("notify.tg_text"))}</div>
+    <div class="tg-icon"><img src="/media/fluxer.png" alt=""/></div>
+    <div class="tg-title">${esc(t("notify.fluxer_title"))}</div>
+    <div class="tg-text">${esc(t("notify.fluxer_text"))}</div>
     <div class="modal-actions">
-      <button class="btn ghost" id="tgLater">${esc(t("notify.later"))}</button>
-      <button class="btn tg-go" id="tgGo">${esc(t("notify.tg_btn"))}</button>
+      <button class="btn ghost" id="fxLater">${esc(t("notify.later"))}</button>
+      <button class="btn tg-go" id="fxGo">${esc(t("notify.fluxer_btn"))}</button>
     </div>
   </div>`;
   modal.classList.add("open");
   const close = () => { modal.classList.remove("open"); };
-  $("#tgLater")?.addEventListener("click", () => { playCue("click"); close(); });
-  $("#tgGo")?.addEventListener("click", () => { openUrl(tg); playCue("ok"); close(); });
+  $("#fxLater")?.addEventListener("click", () => { playCue("click"); close(); });
+  $("#fxGo")?.addEventListener("click", () => { openUrl(FLUXER_URL); playCue("ok"); close(); });
   modal.onclick = (e: MouseEvent) => { if (e.target === modal) close(); };
 }
 
@@ -2248,7 +2252,7 @@ function startupNotifications() {
     if (list.length) toast(t("notify.runners_found", { l: list.map((r) => portInfo(r).title).join(", ") }), "ok");
     else toast(t("notify.runners_none"), "warn");
   }, 500);
-  setTimeout(() => { if (!chatBusy) showTelegramModal(); }, 1300);
+  setTimeout(() => { if (!chatBusy) showFluxerModal(); }, 1300);
 }
 
 
@@ -2369,6 +2373,7 @@ let ucForceScroll = false;
 let uchatAnnDraft = "";
 let uchatConnected = false;
 let uchatMqttBound = false;
+let ucAnsweringQuestion = false;
 const uchatMsgTopics = new Map<string, string>();
 const uchatUsers = new Map<string, number>();
 const ucSendTimes: number[] = [];
@@ -2425,7 +2430,18 @@ function uchatSaveCache(): void {
 function uchatOnEvent(ev: Any): void {
   if (!ev || typeof ev !== "object") return;
   const kind = String(ev.kind || "");
-  if (kind === "status") { uchatConnected = !!ev.connected; if (page === "uchat") uchatRenderMsgs(); return; }
+  if (kind === "status") {
+    uchatConnected = !!ev.connected;
+    if (uchatConnected) {
+      uchatUsers.set(deviceId(), Date.now());
+      uniqueUsers = { ok: true, count: uchatUsers.size };
+      uchatPub(`larpx/stats/u/${deviceId()}`, "1", true);
+      const meS = uchatMe(); if (meS) uchatPing(false);
+      if (page === "stats" && !statsLoading) paint(false);
+    }
+    if (page === "uchat") uchatRenderMsgs();
+    return;
+  }
   if (kind === "meta") {
     if (!ev.payload) { uchatData.closed = false; uchatData.ann = ""; uchatData.banned = []; }
     else { try { const j = JSON.parse(ev.payload); uchatData.closed = !!j.closed; uchatData.ann = typeof j.ann === "string" ? j.ann : ""; uchatData.banned = Array.isArray(j.banned) ? j.banned : []; } catch { /* ignore */ } }
@@ -2523,6 +2539,191 @@ function ucDateLabel(ts: number): string {
   if (k(d) === k(y)) return L("Вчера", "Yesterday", "Gestern", "Ayer");
   try { return d.toLocaleDateString(); } catch { return ""; }
 }
+// ---------- Мотивация в общем чате: XP, уровни, серия, задания дня, вопрос дня, достижения ----------
+type UcProg = { xp: number; streak: number; lastBonusDay: string; day: string; msg: number; react: number; reply: number; totalMsg: number; totalReact: number; totalReply: number; answered: string; claimed: string[]; ach: string[] };
+const UC_PROG_KEY = "larpx.uchat.progress";
+const UC_QUESTIONS: [string, string, string, string][] = [
+  ["Какой раннер ты используешь — larpcity, CNF Larp или VODKA?", "Which runner do you use — larpcity, CNF Larp or VODKA?", "Welchen Runner nutzt du — larpcity, CNF Larp oder VODKA?", "¿Qué runner usas: larpcity, CNF Larp o VODKA?"],
+  ["Какой FPS у тебя в городе и на каких настройках?", "What FPS do you get in the city and on which settings?", "Welche FPS hast du in der Stadt und mit welchen Einstellungen?", "¿Cuántos FPS tienes en la ciudad y con qué ajustes?"],
+  ["Дай один совет новичку, который только запустил GTA VI Recomp.", "Give one tip to a newcomer who just launched GTA VI Recomp.", "Gib einem Neuling einen Tipp, der gerade GTA VI Recomp gestartet hat.", "Da un consejo a un novato que acaba de lanzar GTA VI Recomp."],
+  ["Любимая игра всех времён — какая и почему?", "Favorite game of all time — which one and why?", "Lieblingsspiel aller Zeiten — welches und warum?", "Juego favorito de todos los tiempos: ¿cuál y por qué?"],
+  ["Какой пресет графики ты ставишь: качество или производительность?", "Which graphics preset do you pick: quality or performance?", "Welche Grafik-Voreinstellung wählst du: Qualität oder Leistung?", "¿Qué preajuste gráfico eliges: calidad o rendimiento?"],
+  ["Что тебе больше всего нравится в LarpX Next?", "What do you like most about LarpX Next?", "Was gefällt dir an LarpX Next am meisten?", "¿Qué es lo que más te gusta de LarpX Next?"],
+  ["Расскажи, какую игру ты бы хотел пройти на следующей неделе.", "Tell us which game you want to finish next week.", "Erzähl, welches Spiel du nächste Woche durchspielen willst.", "Cuéntanos qué juego quieres pasarte la próxima semana."],
+  ["Какой у тебя ПК: видеокарта, процессор и сколько оперативки?", "What's your PC: GPU, CPU and how much RAM?", "Was für einen PC hast du: GPU, CPU und wie viel RAM?", "¿Qué PC tienes: GPU, CPU y cuánta RAM?"],
+];
+const UC_ACH: [string, string, string, string, string][] = [
+  ["first", "Первый шаг", "First step", "Erster Schritt", "Primer paso"],
+  ["talker", "Душа компании", "Life of the party", "Seele der Party", "Alma de la fiesta"],
+  ["reactor", "Реактор", "Reactor", "Reaktor", "Reactor"],
+  ["helper", "Помощник", "Helper", "Helfer", "Ayudante"],
+  ["streak3", "Серия 3 дня", "3-day streak", "3-Tage-Serie", "Racha de 3 días"],
+  ["level3", "Уровень 3", "Level 3", "Level 3", "Nivel 3"],
+];
+function ucLevel(xp: number): number { return 1 + Math.floor(Math.max(0, xp) / 100); }
+function ucProgLoad(): UcProg {
+  const today = ucDayKey(Date.now());
+  let raw: Record<string, any> | null = null;
+  try { raw = JSON.parse(localStorage.getItem(UC_PROG_KEY) || "null"); } catch { raw = null; }
+  const p: UcProg = {
+    xp: Number(raw && raw.xp) || 0,
+    streak: Number(raw && raw.streak) || 0,
+    lastBonusDay: String(raw && raw.lastBonusDay || ""),
+    day: String(raw && raw.day || ""),
+    msg: Number(raw && raw.msg) || 0,
+    react: Number(raw && raw.react) || 0,
+    reply: Number(raw && raw.reply) || 0,
+    totalMsg: Number(raw && raw.totalMsg) || 0,
+    totalReact: Number(raw && raw.totalReact) || 0,
+    totalReply: Number(raw && raw.totalReply) || 0,
+    answered: String(raw && raw.answered || ""),
+    claimed: raw && Array.isArray(raw.claimed) ? raw.claimed.map(String) : [],
+    ach: raw && Array.isArray(raw.ach) ? raw.ach.map(String) : [],
+  };
+  if (p.day !== today) { p.day = today; p.msg = 0; p.react = 0; p.reply = 0; p.claimed = []; p.answered = ""; }
+  return p;
+}
+function ucProgSave(p: UcProg): void { try { localStorage.setItem(UC_PROG_KEY, JSON.stringify(p)); } catch { /* ignore */ } }
+function ucAchTitle(id: string): string { const a = UC_ACH.find((x) => x[0] === id); return a ? L(a[1], a[2], a[3], a[4]) : id; }
+function ucUnlockAch(p: UcProg, id: string, newly: string[]): void { if (!p.ach.includes(id)) { p.ach.push(id); newly.push(id); } }
+function ucQuestionToday(): [string, string, string, string] {
+  const key = ucDayKey(Date.now());
+  let h = 0; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 9973;
+  return UC_QUESTIONS[h % UC_QUESTIONS.length];
+}
+function ucLevelChip(): string {
+  const p = ucProgLoad();
+  const lvl = ucLevel(p.xp);
+  return `<span class="uc-lvl" title="${esc(L("Твой уровень за активность в чате", "Your chat activity level", "Dein Chat-Aktivitätslevel", "Tu nivel de actividad en el chat"))}">Lv.${lvl}</span>`;
+}
+function ucTopChat(p: UcProg): { nick: string; xp: number; me: boolean }[] {
+  const me = uchatMe();
+  const mp = new Map<string, { nick: string; count: number }>();
+  (uchatData.msgs || []).forEach((m: UC) => { const e = mp.get(m.uid) || { nick: m.nick, count: 0 }; e.count += 1; mp.set(m.uid, e); });
+  if (me) { const e = mp.get(me.uid) || { nick: me.nick, count: 0 }; mp.set(me.uid, e); }
+  const arr: { nick: string; xp: number; me: boolean }[] = [];
+  mp.forEach((v, uid) => { const mine = !!(me && uid === me.uid); arr.push({ nick: v.nick, xp: mine ? p.xp : v.count * 5, me: mine }); });
+  arr.sort((a, b) => b.xp - a.xp);
+  return arr.slice(0, 5);
+}
+function uchatHubHtml(): string {
+  const me = uchatMe();
+  if (!me) return "";
+  const p = ucProgLoad();
+  const today = ucDayKey(Date.now());
+  const lvl = ucLevel(p.xp);
+  const inLvl = p.xp - (lvl - 1) * 100;
+  const pct = Math.max(0, Math.min(100, inLvl));
+  const q = ucQuestionToday();
+  const qText = L(q[0], q[1], q[2], q[3]);
+  const answered = p.answered === today;
+  const bonusGot = p.lastBonusDay === today;
+  const streakTxt = p.streak > 0 ? `🔥 ${p.streak} ${L("дн. подряд", "day streak", "Tage Serie", "días seguidos")}` : L("серия ещё не начата", "no streak yet", "noch keine Serie", "aún sin racha");
+  const quests = [
+    { key: "msg", icon: "💬", title: L("Напиши сообщение в чат", "Send a message to the chat", "Schreibe eine Nachricht", "Envía un mensaje al chat"), cur: Math.min(p.msg, 1), goal: 1, reward: 30 },
+    { key: "reply", icon: "↩", title: L("Ответь кому-нибудь", "Reply to someone", "Antworte jemandem", "Responde a alguien"), cur: Math.min(p.reply, 1), goal: 1, reward: 25 },
+    { key: "react", icon: "😊", title: L("Поставь 3 реакции", "Give 3 reactions", "Gib 3 Reaktionen", "Da 3 reacciones"), cur: Math.min(p.react, 3), goal: 3, reward: 20 },
+  ];
+  const qHtml = quests.map((qs) => {
+    const done = p.claimed.includes(qs.key);
+    return `<div class="uc-quest ${done ? "done" : ""}"><div class="uc-quest-ico">${done ? "✅" : qs.icon}</div><div class="uc-quest-main"><div class="uc-quest-title">${esc(qs.title)}</div><div class="uc-quest-meta">${qs.cur}/${qs.goal} · +${qs.reward} XP${done ? " · ✓" : ""}</div></div></div>`;
+  }).join("");
+  const achHtml = UC_ACH.map((a) => {
+    const on = p.ach.includes(a[0]);
+    return `<span class="uc-ach-chip ${on ? "on" : ""}" title="${esc(on ? L("Получено", "Unlocked", "Freigeschaltet", "Desbloqueado") : L("Ещё не получено", "Locked", "Noch gesperrt", "Bloqueado"))}">${on ? "🏅 " : "🔒 "}${esc(L(a[1], a[2], a[3], a[4]))}</span>`;
+  }).join("");
+  const top = ucTopChat(p);
+  const topHtml = top.length ? `<div class="uc-lb">🏆 <b>${esc(L("Топ чата", "Chat top", "Chat-Top", "Top del chat"))}:</b> ${top.map((u, i) => `<span class="${u.me ? "me" : ""}">${i + 1}. ${esc(u.nick)} <i>${u.xp} XP</i></span>`).join(" · ")}</div>` : "";
+  const nextHint = lvl >= 1 ? L(`До Lv.${lvl + 1}: ${Math.max(0, 100 - inLvl)} XP`, `To Lv.${lvl + 1}: ${Math.max(0, 100 - inLvl)} XP`, `Bis Lv.${lvl + 1}: ${Math.max(0, 100 - inLvl)} XP`, `Hasta Nv.${lvl + 1}: ${Math.max(0, 100 - inLvl)} XP`) : "";
+  return `<div class="uc-hub">
+    <div class="uc-hub-left">
+      <div class="uc-lvl-big">Lv.${lvl}</div>
+      <div class="uc-xp-box">
+        <div class="uc-xp-line"><b>${esc(L("Твой прогресс", "Your progress", "Dein Fortschritt", "Tu progreso"))}</b><span>${p.xp} XP</span><span class="uc-streak">${esc(streakTxt)}</span></div>
+        <div class="uc-xp-bar"><i style="width:${pct}%"></i></div>
+        <div class="uc-xp-hint">${esc(nextHint)} · ${bonusGot ? esc(L("Бонус дня получен ✓", "Daily bonus claimed ✓", "Tagesbonus erhalten ✓", "Bono diario recibido ✓")) : esc(L("Первое сообщение сегодня: +50 XP 🔥", "First message today: +50 XP 🔥", "Erste Nachricht heute: +50 XP 🔥", "Primer mensaje hoy: +50 XP 🔥"))}</div>
+      </div>
+    </div>
+    <div class="uc-hub-right">
+      <div class="uc-qod">
+        <div class="uc-qod-top"><span>💡 ${esc(L("Вопрос дня", "Question of the day", "Frage des Tages", "Pregunta del día"))} · +30 XP</span></div>
+        <div class="uc-qod-text">${esc(qText)}</div>
+        ${answered ? `<div class="uc-qod-done">✓ ${esc(L("Ты уже ответил сегодня", "You answered today", "Du hast heute geantwortet", "Ya respondiste hoy"))}</div>` : `<button class="btn small primary" id="ucAnswerQ">${ucAnsweringQuestion ? esc(L("Напиши ответ в чат…", "Write your answer…", "Schreib deine Antwort…", "Escribe tu respuesta…")) : esc(L("Ответить (+30 XP)", "Answer (+30 XP)", "Antworten (+30 XP)", "Responder (+30 XP)"))}</button>`}
+      </div>
+      <div class="uc-quests">${qHtml}</div>
+    </div>
+    <div class="uc-hub-bottom"><div class="uc-ach">${achHtml}</div>${topHtml}</div>
+  </div>`;
+}
+function uchatRenderHub(): void {
+  const box = $("#ucHub");
+  if (!box) return;
+  box.innerHTML = uchatHubHtml();
+  const ans = $("#ucAnswerQ");
+  if (ans) ans.addEventListener("click", () => {
+    ucAnsweringQuestion = true;
+    uchatRenderHub();
+    const inp = $("#ucInput") as HTMLTextAreaElement | null;
+    if (inp) { inp.focus(); inp.placeholder = L("Ответь на вопрос дня и получи +30 XP…", "Answer the question of the day for +30 XP…", "Beantworte die Frage des Tages für +30 XP…", "Responde la pregunta del día y gana +30 XP…"); }
+  });
+}
+function ucOnUserMessage(hadReply: boolean): void {
+  const p = ucProgLoad();
+  const oldLvl = ucLevel(p.xp);
+  const today = ucDayKey(Date.now());
+  const yKey = ucDayKey(Date.now() - 86400000);
+  const bonuses: { amount: number; label: string }[] = [];
+  if (p.lastBonusDay !== today) {
+    p.streak = p.lastBonusDay === yKey ? p.streak + 1 : 1;
+    p.lastBonusDay = today;
+    p.xp += 50;
+    bonuses.push({ amount: 50, label: L("Бонус дня", "Daily bonus", "Tagesbonus", "Bono diario") });
+  }
+  p.msg += 1; p.totalMsg += 1;
+  if (p.msg <= 20) p.xp += 5;
+  if (hadReply) { p.reply += 1; p.totalReply += 1; if (p.reply <= 5) p.xp += 10; }
+  if (ucAnsweringQuestion) {
+    ucAnsweringQuestion = false;
+    if (p.answered !== today) { p.answered = today; p.xp += 30; bonuses.push({ amount: 30, label: L("Ответ на вопрос дня", "Question of the day", "Frage des Tages", "Pregunta del día") }); }
+  }
+  const claim = (key: string, ok: boolean, reward: number, label: string) => {
+    if (ok && !p.claimed.includes(key)) { p.claimed.push(key); p.xp += reward; bonuses.push({ amount: reward, label }); }
+  };
+  claim("msg", p.msg >= 1, 30, L("Задание: сообщение", "Quest: message", "Aufgabe: Nachricht", "Misión: mensaje"));
+  claim("reply", p.reply >= 1, 25, L("Задание: ответ", "Quest: reply", "Aufgabe: Antwort", "Misión: respuesta"));
+  claim("react", p.react >= 3, 20, L("Задание: реакции", "Quest: reactions", "Aufgabe: Reaktionen", "Misión: reacciones"));
+  const newly: string[] = [];
+  ucUnlockAch(p, "first", newly);
+  if (p.totalMsg >= 10) ucUnlockAch(p, "talker", newly);
+  if (p.totalReact >= 5) ucUnlockAch(p, "reactor", newly);
+  if (p.totalReply >= 3) ucUnlockAch(p, "helper", newly);
+  if (p.streak >= 3) ucUnlockAch(p, "streak3", newly);
+  if (ucLevel(p.xp) >= 3) ucUnlockAch(p, "level3", newly);
+  ucProgSave(p);
+  const totalBonus = bonuses.reduce((s, b) => s + b.amount, 0);
+  const lvlNow = ucLevel(p.xp);
+  const msg: string[] = [];
+  if (totalBonus > 0) msg.push(`+${totalBonus} XP · ${bonuses.map((b) => b.label).join(" · ")}`);
+  if (lvlNow > oldLvl) msg.push(`🎉 ${L("Новый уровень", "Level up", "Neues Level", "Nuevo nivel")} ${lvlNow}!`);
+  if (newly.length) msg.push(`🏅 ${L("Достижение", "Achievement", "Erfolg", "Logro")}: ${newly.map(ucAchTitle).join(", ")}`);
+  if (msg.length) toast(msg.join(" · "), "ok");
+  if (page === "uchat") uchatRenderHub();
+}
+function ucOnReaction(adding: boolean): void {
+  if (!adding) return;
+  const p = ucProgLoad();
+  p.react += 1; p.totalReact += 1;
+  if (p.react <= 10) p.xp += 2;
+  let note = "";
+  if (p.react >= 3 && !p.claimed.includes("react")) { p.claimed.push("react"); p.xp += 20; note = `+20 XP · ${L("Задание: 3 реакции", "Quest: 3 reactions", "Aufgabe: 3 Reaktionen", "Misión: 3 reacciones")}`; }
+  const newly: string[] = [];
+  if (p.totalReact >= 5) ucUnlockAch(p, "reactor", newly);
+  if (ucLevel(p.xp) >= 3) ucUnlockAch(p, "level3", newly);
+  ucProgSave(p);
+  const parts: string[] = []; if (note) parts.push(note); if (newly.length) parts.push(`🏅 ${L("Достижение", "Achievement", "Erfolg", "Logro")}: ${newly.map(ucAchTitle).join(", ")}`);
+  if (parts.length) toast(parts.join(" · "), "ok");
+  if (page === "uchat") uchatRenderHub();
+}
 function ucMsgHtml(m: UC, me: Any, first = true): string {
   const mine = !!(me && m.uid === me.uid);
   const isOwnerMsg = m.role === "owner";
@@ -2545,7 +2746,7 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
     ${mine ? "" : (first ? `<div class="uc-av" data-uc-profile="${esc(m.uid)}">${esc(m.av || "👤")}</div>` : `<div class="uc-av-sp"></div>`)}
     <div class="uc-bubble-wrap">
       <div class="uc-main">
-        ${first ? `<div class="uc-meta"><span class="uc-nick" data-uc-profile="${esc(m.uid)}">${esc(m.nick)}</span>${ucBadge(m.uid, m.role, m.nick)}</div>` : ""}
+        ${first ? `<div class="uc-meta"><span class="uc-nick" data-uc-profile="${esc(m.uid)}">${esc(m.nick)}</span>${ucBadge(m.uid, m.role, m.nick)}${mine ? ucLevelChip() : ""}</div>` : ""}
         ${reply}
         <div class="uc-text">${ucLinkify(m.text)}</div>
         <div class="uc-foot"><span class="uc-time">${time}</span></div>
@@ -2605,6 +2806,7 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
   if (sb) sb.disabled = !canWrite;
   const rb = $("#ucReplyBar");
   if (rb) rb.innerHTML = uchatReply ? `<div class="uc-repbar">↩ <span>${esc(L("Ответ", "Reply", "Antwort", "Respuesta"))}</span> <b>${esc(uchatReply.nick)}</b>: ${esc(String(uchatReply.text).slice(0, 70))} <button class="uc-x" id="ucReplyCancel">✕</button></div>` : "";
+  uchatRenderHub();
   uchatRenderProfile();
   uchatRenderAdmin();
 }function uchatRenderProfile(): void {
@@ -2664,6 +2866,7 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
       <div class="uc-head-actions"><button class="uc-icon-btn" id="ucRefresh" title="${esc(t("refresh"))}">⟳</button></div>
     </div>
     <div id="ucBanner"></div>
+    <div id="ucHub"></div>
     <div class="uc-msgs" id="ucMsgs"></div>
     <div class="uc-typing-row"><div class="uc-typing" id="ucTyp"></div></div>
     <div id="ucReplyBar"></div>
@@ -2716,9 +2919,11 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
       if (uchatData.closed && !uchatOwner()) { toast(L("Чат закрыт администратором.", "Chat is closed by admin.", "Chat ist geschlossen.", "Chat cerrado por el admin."), "warn"); return; }
       const flood = ucFloodCheck(text);
       if (flood) { toast(flood, "warn"); playCue("warn"); return; }
+      const hadReply = !!uchatReply;
       const msg: UC = { id: "m" + ucId(), uid: me3.uid, nick: me3.nick, av: me3.av, role: uchatOwner() ? "owner" : "user", text, ts: Date.now(), replyTo: uchatReply?.id };
       uchatData.msgs = [...(uchatData.msgs || []), msg].sort((a: UC, b: UC) => a.ts - b.ts).slice(-150);
       ucPubMsg(msg); ucFloodAccept(text);
+      ucOnUserMessage(hadReply);
       if (inp) { inp.value = ""; inp.style.height = "auto"; }
       uchatReply = null;
       playCue("ok");
@@ -2747,7 +2952,7 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
       if (pickBtn) { const id = pickBtn.dataset.ucPick || ""; ucReactPicker = ucReactPicker === id ? "" : id; uchatRenderMsgs(); return; }
       const rep = el.closest("[data-uc-react]") as HTMLElement | null;
       if (rep && me4) {
-        const mm = (uchatData.msgs || []).find((x: UC) => x.id === rep.dataset.ucReact); if (mm) { if (!mm.reacts) mm.reacts = {}; const arr: string[] = mm.reacts[rep.dataset.emoji || ""] || []; const i = arr.indexOf(me4.uid); if (i >= 0) arr.splice(i, 1); else arr.push(me4.uid); if (arr.length) mm.reacts[rep.dataset.emoji || ""] = arr; else delete mm.reacts[rep.dataset.emoji || ""]; ucPubMsg(mm); uchatRenderMsgs(); }
+        const mm = (uchatData.msgs || []).find((x: UC) => x.id === rep.dataset.ucReact); if (mm) { if (!mm.reacts) mm.reacts = {}; const arr: string[] = mm.reacts[rep.dataset.emoji || ""] || []; const i = arr.indexOf(me4.uid); const adding = i < 0; if (i >= 0) arr.splice(i, 1); else arr.push(me4.uid); if (arr.length) mm.reacts[rep.dataset.emoji || ""] = arr; else delete mm.reacts[rep.dataset.emoji || ""]; ucPubMsg(mm); if (adding) ucOnReaction(true); uchatRenderMsgs(); }
         ucReactPicker = "";
         return;
       }
