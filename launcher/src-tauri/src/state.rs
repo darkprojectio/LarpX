@@ -4,9 +4,9 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::sync::{Arc, Mutex};
 
-pub const APP_VERSION: &str = "3.6.5";
+pub const APP_VERSION: &str = "3.6.6";
 pub const REPO: &str = "sunsetcomp/LarpX";
-pub const TELEGRAM_DEFAULT: &str = "https://t.me/larpxcommunity";
+pub const FLUXER_DEFAULT: &str = "https://fluxer.gg/lwgea7Sl";
 pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
@@ -20,8 +20,9 @@ pub struct UiConfig {
     pub owner: bool,
     pub runtime: String,
     pub launches: i64,
+    pub sessions: i64,
     pub profile: String,
-    pub telegram: String,
+    pub fluxer: String,
     pub overlay: bool,
     pub overlay_autostart: bool,
     pub launch_priority: bool,
@@ -38,8 +39,9 @@ impl Default for UiConfig {
             owner: false,
             runtime: String::new(),
             launches: 0,
+            sessions: 0,
             profile: "s".into(),
-            telegram: TELEGRAM_DEFAULT.into(),
+            fluxer: FLUXER_DEFAULT.into(),
             overlay: false,
             overlay_autostart: true,
             launch_priority: false,
