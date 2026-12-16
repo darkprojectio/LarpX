@@ -8,7 +8,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.5.0";
+const VERSION_FALLBACK = "3.6.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -2295,6 +2295,10 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
+  { v: "3.6.0", d: "16.12.2026", items: [
+    L("Общий чат: антифлуд — кулдаун 1.5 с, не более 5 сообщений за 10 с и 15 в минуту, защита от повторов и спама одинаковыми символами", "Community chat: anti-flood — 1.5 s cooldown, max 5 messages per 10 s and 15 per minute, protection against repeats and character spam", "Community-Chat: Anti-Flood — 1,5 s Abklingzeit, max. 5 Nachrichten pro 10 s und 15 pro Minute, Schutz vor Wiederholungen", "Chat general: antiflood — espera de 1,5 s, máx. 5 mensajes cada 10 s y 15 por minuto, protección contra repeticiones"),
+    L("Флудеры на приёме автоматически игнорируются на 30 секунд у всех участников", "Flooders are automatically ignored for 30 seconds by all participants", "Flooder werden von allen Teilnehmern automatisch 30 Sekunden lang ignoriert", "Los flooders se ignoran automáticamente durante 30 segundos")
+  ] },
   { v: "3.5.0", d: "16.12.2026", items: [
     L("Общий чат переведён на реальное время (MQTT): сообщения, реакции, ответы, онлайн и «печатает…» приходят мгновенно, без опроса раз в 4 секунды", "Community chat moved to real-time (MQTT): messages, reactions, replies, online and typing arrive instantly, no 4-second polling", "Community-Chat auf Echtzeit (MQTT): Nachrichten, Reaktionen, Antworten, Online und Tippen kommen sofort", "Chat general en tiempo real (MQTT): mensajes, reacciones, respuestas, en línea y escribiendo llegan al instante"),
     L("История чата хранится на брокере, модерация и закрытие чата работают мгновенно для всех", "Chat history is stored on the broker; moderation and chat closing apply instantly for everyone", "Chat-Verlauf wird auf dem Broker gespeichert; Moderation und Schließen wirken sofort", "El historial se guarda en el broker; moderación y cierre se aplican al instante")
@@ -2348,6 +2352,27 @@ let uchatConnected = false;
 let uchatMqttBound = false;
 const uchatMsgTopics = new Map<string, string>();
 const uchatUsers = new Map<string, number>();
+const ucSendTimes: number[] = [];
+let ucLastSentText = "";
+let ucLastSentAt = 0;
+const ucFloodSeen: Record<string, number[]> = {};
+const ucFloodMuted: Record<string, number> = {};
+const UC_FLOOD = { minGapMs: 1500, shortMs: 10000, shortMax: 5, longMs: 60000, longMax: 15, dupMs: 30000 };
+function ucFloodCheck(raw: string): string | null {
+  const now = Date.now();
+  const text = raw.replace(/\s+/g, " ").trim().toLowerCase();
+  while (ucSendTimes.length && now - ucSendTimes[0] > UC_FLOOD.longMs) ucSendTimes.shift();
+  const last = ucSendTimes.length ? ucSendTimes[ucSendTimes.length - 1] : 0;
+  if (last && now - last < UC_FLOOD.minGapMs) return L("Антифлуд: слишком быстро! Подожди " + Math.ceil((UC_FLOOD.minGapMs - (now - last)) / 1000) + " с.", "Anti-flood: too fast! Wait " + Math.ceil((UC_FLOOD.minGapMs - (now - last)) / 1000) + " s.", "Anti-Flood: zu schnell! Warte " + Math.ceil((UC_FLOOD.minGapMs - (now - last)) / 1000) + " s.", "Antiflood: demasiado rápido. Espera " + Math.ceil((UC_FLOOD.minGapMs - (now - last)) / 1000) + " s.");
+  const inShort = ucSendTimes.filter((t) => now - t <= UC_FLOOD.shortMs);
+  if (inShort.length >= UC_FLOOD.shortMax) { const wait = Math.ceil((UC_FLOOD.shortMs - (now - inShort[0])) / 1000); return L("Антифлуд: не более " + UC_FLOOD.shortMax + " сообщений за 10 с. Подожди " + wait + " с.", "Anti-flood: max " + UC_FLOOD.shortMax + " messages per 10 s. Wait " + wait + " s.", "Anti-Flood: max. " + UC_FLOOD.shortMax + " Nachrichten pro 10 s. Warte " + wait + " s.", "Antiflood: máx. " + UC_FLOOD.shortMax + " mensajes cada 10 s. Espera " + wait + " s."); }
+  if (ucSendTimes.length >= UC_FLOOD.longMax) { const wait = Math.ceil((UC_FLOOD.longMs - (now - ucSendTimes[0])) / 1000); return L("Антифлуд: лимит " + UC_FLOOD.longMax + " сообщений в минуту. Подожди " + wait + " с.", "Anti-flood: limit " + UC_FLOOD.longMax + " messages per minute. Wait " + wait + " s.", "Anti-Flood: Limit " + UC_FLOOD.longMax + " Nachrichten pro Minute. Warte " + wait + " s.", "Antiflood: límite de " + UC_FLOOD.longMax + " mensajes por minuto. Espera " + wait + " s."); }
+  if (ucLastSentText && text === ucLastSentText && now - ucLastSentAt < UC_FLOOD.dupMs) return L("Антифлуд: не повторяй одно и то же сообщение.", "Anti-flood: do not repeat the same message.", "Anti-Flood: wiederhole nicht dieselbe Nachricht.", "Antiflood: no repitas el mismo mensaje.");
+  if (/(.)\1{11,}/.test(text)) return L("Антифлуд: слишком много одинаковых символов подряд.", "Anti-flood: too many repeated characters.", "Anti-Flood: zu viele wiederholte Zeichen.", "Antiflood: demasiados caracteres repetidos.");
+  if (text.length > 500) return L("Слишком длинное сообщение — до 500 символов.", "Message too long — max 500 characters.", "Nachricht zu lang — max. 500 Zeichen.", "Mensaje demasiado largo — máx. 500 caracteres.");
+  return null;
+}
+function ucFloodAccept(raw: string): void { const now = Date.now(); ucSendTimes.push(now); ucLastSentText = raw.replace(/\s+/g, " ").trim().toLowerCase(); ucLastSentAt = now; }
 const UC_EMOJI = ["👍", "❤️", "😂", "🔥", "😮", "😢"];
 const UC_AVATARS = ["🎮", "🚀", "😎", "🐺", "🦊", "👾", "🔥", "🌙", "⚡", "🎯", "👑", "🧩"];
 const UC_BADWORDS = /(террор|наци|фашист|смерт|убий|путин|трамп|байден|зеленск|политик|войн|пидор|гей|секс|хуй|бля|еба|сука|нахуй|шлюх|ублюд|тварь|распад|сво|цензур|навальн|хохл|москал)/i;
@@ -2377,6 +2402,13 @@ function uchatOnEvent(ev: Any): void {
     try {
       const m = JSON.parse(ev.payload);
       if (!m || !m.id) return;
+      if (!ev.retained && m.uid && m.uid !== (uchatMe()?.uid || "")) {
+        const now = Date.now();
+        if (ucFloodMuted[m.uid] && ucFloodMuted[m.uid] > now) return;
+        const arr = (ucFloodSeen[m.uid] || []).filter((t) => now - t <= 10000);
+        arr.push(now); ucFloodSeen[m.uid] = arr;
+        if (arr.length > 8) { ucFloodMuted[m.uid] = now + 30000; return; }
+      }
       uchatMsgTopics.set(m.id, String(ev.topic || ""));
       const list: UC[] = uchatData.msgs || [];
       const idx = list.findIndex((x: UC) => x.id === m.id);
@@ -2642,9 +2674,11 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
       const banned = (uchatData.banned || []).some((b: any) => b.uid === me3.uid || String(b.nick).toLowerCase() === String(me3.nick).toLowerCase());
       if (banned) { toast(L("Вы забанены в чате.", "You are banned in chat.", "Du bist im Chat gebannt.", "Estás baneado en el chat."), "warn"); return; }
       if (uchatData.closed && !uchatOwner()) { toast(L("Чат закрыт администратором.", "Chat is closed by admin.", "Chat ist geschlossen.", "Chat cerrado por el admin."), "warn"); return; }
+      const flood = ucFloodCheck(text);
+      if (flood) { toast(flood, "warn"); playCue("warn"); return; }
       const msg: UC = { id: "m" + ucId(), uid: me3.uid, nick: me3.nick, av: me3.av, role: uchatOwner() ? "owner" : "user", text, ts: Date.now(), replyTo: uchatReply?.id };
-      uchatData.msgs = [...(uchatData.msgs || []), msg].slice(-150);
-      await invite("uchat_set", { key: UCHAT.main, value: JSON.stringify(uchatData) });
+      uchatData.msgs = [...(uchatData.msgs || []), msg].sort((a: UC, b: UC) => a.ts - b.ts).slice(-150);
+      ucPubMsg(msg); ucFloodAccept(text);
       if (inp) { inp.value = ""; inp.style.height = "auto"; }
       uchatReply = null;
       playCue("ok");
