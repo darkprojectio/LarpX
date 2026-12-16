@@ -2285,9 +2285,6 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
-  { v: "3.4.0", d: "16.12.2026", items: [
-    L("Статистика: добавлен счётчик уникальных пользователей (анонимный ID устройства)", "Stats: added unique users counter (anonymous device ID)", "Statistik: Zähler für einzigartige Nutzer (anonyme Geräte-ID)", "Estadísticas: contador de usuarios únicos (ID anónimo del dispositivo)")
-  ] },
   { v: "3.3.0", d: "16.12.2026", items: [
     L("Новая архитектура: сетевой слой net.rs, модули community.rs и update.rs с юнит-тестами", "New architecture: net.rs network layer, community.rs and update.rs modules with unit tests", "Neue Architektur: net.rs-Netzwerkschicht, Module community.rs und update.rs mit Unit-Tests", "Nueva arquitectura: capa net.rs, módulos community.rs y update.rs con pruebas"),
     L("Конфигурация ИИ вынесена в aiConfig.ts; добавлены CI, скрипты сборки/версии/проверки i18n", "AI config moved to aiConfig.ts; added CI, build/version/i18n scripts", "KI-Konfiguration in aiConfig.ts; CI, Build-/Versions-/i18n-Skripte", "Configuración de IA en aiConfig.ts; CI y scripts de compilación/versión/i18n"),
