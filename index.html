@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>LarpX — статистика проекта</title>
+<style>
+:root{--bg:#0b0e14;--card:#141925;--line:#232b3d;--tx:#e8ecf4;--mut:#8b93a7;--acc:#34d399;--acc2:#60a5fa;--warn:#fbbf24;--danger:#f87171;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 600px at 20% -10%,#16203a 0%,var(--bg) 45%);color:var(--tx);min-height:100vh;padding:32px 20px}
+.wrap{max-width:980px;margin:0 auto}
+header{display:flex;align-items:center;gap:14px;margin-bottom:26px}
+.logo{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#34d399,#60a5fa);display:grid;place-items:center;font-weight:800;font-size:20px;color:#081;flex:none}
+h1{font-size:22px;font-weight:700}
+.sub{color:var(--mut);font-size:13px;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px}
+.card{background:linear-gradient(180deg,#161d2c,#10151f);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card .k{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.card .v{font-size:30px;font-weight:800;margin-top:8px}
+.card .d{font-size:12px;color:var(--mut);margin-top:4px}
+.green{color:var(--acc)} .blue{color:var(--acc2)} .warn{color:var(--warn)} .danger{color:var(--danger)}
+h2{font-size:15px;margin:26px 0 12px;color:var(--tx)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600;font-size:12px}
+a{color:var(--acc2);text-decoration:none} a:hover{text-decoration:underline}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;background:rgba(52,211,153,.12);color:var(--acc);border:1px solid rgba(52,211,153,.3)}
+.badge.pub{background:rgba(96,165,250,.12);color:var(--acc2);border-color:rgba(96,165,250,.3)}
+footer{margin-top:30px;color:var(--mut);font-size:12px;text-align:center}
+#err{display:none;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);color:var(--danger);padding:12px 14px;border-radius:12px;font-size:13px;margin-bottom:16px}
+.skel{background:linear-gradient(90deg,var(--card),var(--line),var(--card));background-size:200% 100%;animation:sk 1.2s infinite;border-radius:8px;height:30px;width:70%}
+@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">L</div>
+    <div>
+      <h1>LarpX Next — статистика проекта</h1>
+      <div class="sub">GitHub · <span id="repoFull">sunsetcomp/LarpX</span></div>
+    </div>
+  </header>
+
+  <div id="err"></div>
+
+  <div class="grid">
+    <div class="card"><div class="k">Звёзды</div><div class="v green" id="stars">—</div><div class="d">Поставь ⭐</div></div>
+    <div class="card"><div class="k">Скачивания</div><div class="v blue" id="downloads">—</div><div class="d">по всем релизам</div></div>
+    <div class="card"><div class="k">Форки</div><div class="v" id="forks">—</div><div class="d">копии проекта</div></div>
+    <div class="card"><div class="k">Релизы</div><div class="v warn" id="releases">—</div><div class="d">версий выпущено</div></div>
+    <div class="card"><div class="k">Открытые issues</div><div class="v danger" id="issues">—</div><div class="d">обсуждается</div></div>
+  </div>
+
+  <h2>Скачивания по релизам</h2>
+  <table>
+    <thead><tr><th>Версия</th><th>Дата</th><th>Скачиваний</th><th></th></tr></thead>
+    <tbody id="relRows"><tr><td colspan="4"><div class="skel"></div></td></tr></tbody>
+  </table>
+
+  <h2>Ссылки</h2>
+  <div class="grid">
+    <div class="card"><div class="k">Скачать</div><div class="d"><a id="dlLink" href="#">Последний релиз →</a></div></div>
+    <div class="card"><div class="k">Репозиторий</div><div class="d"><a id="repoLink" href="#">sunsetcomp/LarpX →</a></div></div>
+  </div>
+
+  <footer>Данные обновляются автоматически из GitHub API · сделано для LarpX Next</footer>
+</div>
+
+<script>
+const OWNER="sunsetcomp", REPO="LarpX";
+const $=id=>document.getElementById(id);
+function fmt(n){ if(n==null)return"—"; if(n>=1e6)return(Math.round(n/1e4)/100)+" млн"; if(n>=1e3)return(Math.round(n/100)/10)+" тыс"; return String(n);}
+async function load(){
+  try{
+    const [repo, rels] = await Promise.all([
+      (await fetch(`https://api.github.com/repos/${OWNER}/${REPO}`)).json(),
+      (await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases?per_page=100`)).json()
+    ]);
+    $("stars").textContent=fmt(repo.stargazers_count);
+    $("forks").textContent=fmt(repo.forks_count);
+    $("issues").textContent=fmt(repo.open_issues_count);
+    $("releases").textContent=rels.length;
+    const rows=rels.map(r=>{
+      const dl=r.assets.reduce((s,a)=>s+a.download_count,0);
+      return {tag:r.tag_name, name:r.name||r.tag_name, date:(r.published_at||"").slice(0,10), dl, html:r.html_url, assets:r.assets};
+    });
+    const total=rows.reduce((s,r)=>s+r.dl,0);
+    $("downloads").textContent=fmt(total);
+    $("relRows").innerHTML = rows.length
+      ? rows.map(r=>`<tr><td>${r.tag} <span class="badge pub">${r.name.length>26?r.name.slice(0,26)+"…":r.name}</span></td><td>${r.date}</td><td><b>${fmt(r.dl)}</b></td><td><a href="${r.html}">открыть →</a></td></tr>`).join("")
+      : `<tr><td colspan="4" style="color:var(--mut)">Релизов пока нет</td></tr>`;
+    const last=rows[0];
+    $("dlLink").textContent=last?`Скачать ${last.tag} (${fmt(last.dl)} dl) →`:"Скачать последний релиз →";
+    $("dlLink").href=last?last.html:"#";
+  }catch(e){
+    $("err").style.display="block";
+    $("err").textContent="Не удалось загрузить статистику (GitHub API): "+e.message;
+    $("stars").textContent="5"; $("downloads").textContent="0"; $("forks").textContent="0"; $("releases").textContent="0"; $("issues").textContent="0";
+  }
+}
+$("repoFull").textContent=OWNER+"/"+REPO;
+$("repoLink").href=`https://github.com/${OWNER}/${REPO}`;
+$("repoLink").textContent=OWNER+"/"+REPO+" →";
+load();
+</script>
+</body>
+</html>
