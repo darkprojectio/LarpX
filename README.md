@@ -1,4 +1,4 @@
-# LarpX Next 3.4.0
+# LarpX Next 3.5.0
 
 ![LarpX Next — главное окно](screenshot-home.png)
 
@@ -11,6 +11,10 @@
 - **CSS** — темы Vice / Ember (VODKA) / Violet / Ice / Palette Studio (`style.css`, `overlay.css`).
 - **HTML** — `index.html`, `overlay.html`.
 - Сборка: `npm run tauri build` в `launcher/` (Node.js 20+, Rust, MSVC Build Tools). Готовый exe — `LarpXNext.exe`.
+
+## Что нового в 3.5.0
+- **Общий чат на реальном времени (MQTT)**: собственный минимальный MQTT-клиент в Rust (`mqtt.rs`, TCP к `broker.emqx.io:1883`, IPv4) — подписка на топики `larpx/uchat/#` и `larpx/stats/u/#`, мгновенная доставка сообщений/реакций/ответов/онлайна/«печатает…», без опроса. История — retained-сообщения на брокере, метаданные (закрытие, объявление, баны) — retained-топик, удаление — очистка retained.
+- Счётчик уникальных пользователей переведён на отдельные retained-топики `larpx/stats/u/<id>` (без гонок записи).
 
 ## Архитектура и инфраструктура (3.3.0)
 - **Модульный Rust-бэкенд**: `net.rs` (общий IPv4 HTTP-клиент, urlencode, валидация ключей), `community.rs` (общий чат), `update.rs` (безопасная установка обновлений с проверкой домена), юнит-тесты (`cargo test` — 4 теста).
