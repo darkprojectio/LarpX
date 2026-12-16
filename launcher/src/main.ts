@@ -8,7 +8,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.6.3";
+const VERSION_FALLBACK = "3.6.4";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -419,7 +419,7 @@ function renderLogBox(id: string): string {
 // ---------- shell ----------
 function refreshOwnerNav() {
   const isOwner = uchatOwner() || ownerPc;
-  document.querySelectorAll<HTMLElement>('.nav-item[data-page="stats"]').forEach((b) => { b.style.display = isOwner ? "" : "none"; });
+  document.querySelectorAll<HTMLElement>('.nav-item[data-page="stats"]').forEach((b) => { b.classList.toggle("owner-only", !isOwner); b.style.display = isOwner ? "flex" : "none"; });
   if (page === "stats" && !isOwner) page = "home";
 }
 function buildShell() {
