@@ -8,6 +8,7 @@
 [![⬇️ СКАЧАТЬ ЛАУНЧЕР](https://img.shields.io/badge/%D0%A1%D0%9A%D0%90%D0%A7%D0%90%D0%A2%D0%AC-%D0%9B%D0%90%D0%A3%D0%9D%D0%A7%D0%95%D0%A0-f97316?style=for-the-badge&logo=windows&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/releases/latest)
 [![Релизы и исходники](https://img.shields.io/badge/%D0%A0%D0%95%D0%9B%D0%98%D0%97%D0%AB-%D0%98%20%D0%98%D0%A1%D0%A5%D0%9E%D0%94%D0%9D%D0%98%D0%9A%D0%98-3b82f6?style=for-the-badge&logo=github&logoColor=white&labelColor=1e3a8a)](https://github.com/sunsetcomp/LarpX/releases)
 [![Telegram](https://img.shields.io/badge/TELEGRAM-%D0%9A%D0%90%D0%9D%D0%90%D0%9B-06b6d4?style=for-the-badge&logo=telegram&logoColor=white&labelColor=0e7490)](https://t.me/larpxcommunity)
+[![💬 ОБСУЖДЕНИЯ](https://img.shields.io/badge/%D0%9E%D0%91%D0%A1%D0%A3%D0%96%D0%94%D0%95%D0%9D%D0%98%D0%AF-%D0%A1%D0%9E%D0%9E%D0%91%D0%A9%D0%95%D0%A1%D0%A2%D0%92%D0%9E-fb7185?style=for-the-badge&logo=githubdiscussions&logoColor=white&labelColor=9f1239)](https://github.com/sunsetcomp/LarpX/discussions)
 [![Сайт проекта](https://img.shields.io/badge/%D0%9E%D0%A2%D0%9A%D0%A0%D0%AB%D0%A2%D0%AC-%D0%A1%D0%90%D0%99%D0%A2-ec4899?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=7c3aed)](https://sunsetcomp.github.io/LarpX/)
 
 </div>
