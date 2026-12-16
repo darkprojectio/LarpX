@@ -1,0 +1,23 @@
+{
+    "name":  "larpx-next",
+    "version":  "3.3.0",
+    "private":  true,
+    "type":  "module",
+    "scripts":  {
+                    "dev":  "vite --host 127.0.0.1 --port 1430 --strictPort",
+                    "build":  "tsc --noEmit \u0026\u0026 vite build",
+                    "tauri":  "tauri",
+                    "typecheck":  "tsc --noEmit",
+                    "check:i18n":  "node ../scripts/check-i18n.mjs",
+                    "version:bump":  "node ../scripts/bump-version.mjs"
+                },
+    "dependencies":  {
+                         "@tauri-apps/api":  "^2",
+                         "@tauri-apps/plugin-dialog":  "^2"
+                     },
+    "devDependencies":  {
+                            "@tauri-apps/cli":  "^2",
+                            "typescript":  "~5.9.3",
+                            "vite":  "^7.3.0"
+                        }
+}
