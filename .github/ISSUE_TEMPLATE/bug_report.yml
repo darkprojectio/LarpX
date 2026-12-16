@@ -1,0 +1,21 @@
+name: Баг-репорт
+description: Сообщить об ошибке в LarpX Next
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes: { label: Версия лаунчера, placeholder: "3.3.0" }
+    validations: { required: true }
+  - type: dropdown
+    id: area
+    attributes:
+      label: Где проблема?
+      options: [Запуск игры, ИИ-чат, Общий чат, Настройки, Инструменты, Твики, Оверлей, Обновление]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: Что произошло и что ожидалось? }
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes: { label: Логи / скриншоты, description: "data\\logs или data\\last-error.log" }
