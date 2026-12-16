@@ -2306,9 +2306,6 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
-  { v: "3.6.2", d: "16.12.2026", items: [
-    L("Общий чат: галочка верификации и значок разработчика </> у аккаунта sunset, подсказки при наведении на значки", "Community chat: verification check and developer badge </> for sunset, tooltips on badge hover", "Community-Chat: Verifizierungshaken und Entwickler-Badge </> für sunset, Tooltips beim Überfahren", "Chat general: marca de verificación e insignia de desarrollador </> para sunset, tooltips al pasar el cursor")
-  ] },
   { v: "3.6.1", d: "16.12.2026", items: [
     L("Исправлено автообновление: ссылка на файл больше не теряется, установка стала надёжнее", "Fixed in-app update: the download link is no longer lost and installation is more reliable", "In-App-Update behoben: Download-Link geht nicht mehr verloren, Installation zuverlässiger", "Actualización corregida: el enlace de descarga ya no se pierde y la instalación es más fiable")
   ] },
