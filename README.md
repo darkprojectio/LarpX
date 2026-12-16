@@ -1,4 +1,4 @@
-# LarpX Next 3.2.2
+# LarpX Next 3.3.0
 
 ![LarpX Next — главное окно](screenshot-home.png)
 
@@ -11,6 +11,13 @@
 - **CSS** — темы Vice / Ember (VODKA) / Violet / Ice / Palette Studio (`style.css`, `overlay.css`).
 - **HTML** — `index.html`, `overlay.html`.
 - Сборка: `npm run tauri build` в `launcher/` (Node.js 20+, Rust, MSVC Build Tools). Готовый exe — `LarpXNext.exe`.
+
+## Архитектура и инфраструктура (3.3.0)
+- **Модульный Rust-бэкенд**: `net.rs` (общий IPv4 HTTP-клиент, urlencode, валидация ключей), `community.rs` (общий чат), `update.rs` (безопасная установка обновлений с проверкой домена), юнит-тесты (`cargo test` — 4 теста).
+- **Модульный фронтенд**: конфигурация моделей и лимитов ИИ вынесена в `aiConfig.ts`.
+- **CI**: GitHub Actions (`.github/workflows/ci.yml`) — сборка фронтенда, проверка i18n, `cargo test`.
+- **Инструменты**: `scripts/build.ps1`, `scripts/bump-version.mjs`, `scripts/check-i18n.mjs`, `scripts/release.ps1`, `.editorconfig`, `.gitignore`, шаблоны issue.
+- **Документация**: `ARCHITECTURE.md`, `CONTRIBUTING.md`, `SECURITY.md`.
 
 ## Что нового в 3.2.2
 - **Общий чат в стиле Telegram**: группировка сообщений, пузырьки с хвостиками, разделители дат («Сегодня»/«Вчера»), плавающая панель действий (реакция/ответ/удаление/бан) при наведении, выбор реакций, мини-профиль с числом сообщений и кнопками бана/удаления, сворачиваемая админ-панель, индикатор «печатает…» с анимацией, круглая кнопка отправки, исправлен сброс прокрутки при обновлении чата.
