@@ -1,0 +1,2682 @@
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { t, setLang, getLang, LANG_ORDER, LANG_SHORT, LANG_NAMES, type Lang } from "./i18n";
+import "./style.css";
+import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAiProvider, paidDailyKey } from "./aiConfig";
+
+type Any = Record<string, any>;
+
+const VERSION_FALLBACK = "3.3.0";
+const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
+const URL_VODKA = "https://officialnetleek.netlify.app";
+const URL_BUILDWATCH = "https://buildwatch.online/";
+const URL_MODS = "https://gtavimods.org/ru/u/sunsetcomp";
+const OWNER_NICK = "sunsetcomp";
+const UCHAT = { main: "larpx_uchat_main_2026", pres: "larpx_uchat_pres_2026", typ: "larpx_uchat_typ_2026" };
+function L(ru: string, en: string, de: string, es: string): string {
+  const l = getLang();
+  return l === "en" ? en : l === "de" ? de : l === "es" ? es : ru;
+}
+
+let cfg: Any = { lang: "ru", theme: "vice", sound: true, video: true, notify: true, overlay: false, overlay_autostart: true, launch_priority: false, ai_provider: "auto", runtime: "", launches: 0, profile: "s", telegram: "https://t.me/larpxcommunity" };
+let version = VERSION_FALLBACK;
+let runners: Any[] = [];
+let runtime = "";
+let runtimeKind = "none";
+let gameDir = "";
+let profile: Any = { profile: "s", fps: "60", budget: 4200, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full", res: "default", extra: {} };
+let gameState = "ready";
+let running = false;
+let page = "home";
+let booted = false;
+let overlayVisible = false;
+let ovSelected = new Set<string>();
+let chatMsgs: ChatMsg[] = loadChat();
+let chatBusy = false;
+let chatWait = 0;
+let aiProvider = "auto";
+let lastQ = "";
+let lastA = "";
+let lastProvider = "";
+let chatSettingsOpen = false;
+let customPalette: { accent: string; accent2: string; bg: string } = loadPalette();
+
+function loadPalette(): { accent: string; accent2: string; bg: string } {
+  try {
+    const p = JSON.parse(localStorage.getItem("larpx.palette") || "");
+    if (p && p.accent) return { accent: String(p.accent), accent2: String(p.accent2 || p.accent), bg: String(p.bg || "#0b0910") };
+  } catch { /* ignore */ }
+  return { accent: "#ff7a1a", accent2: "#ff4d2e", bg: "#0b0910" };
+}
+function savePalette() { try { localStorage.setItem("larpx.palette", JSON.stringify(customPalette)); } catch { /* ignore */ } }
+function hexRgba(hex: string, a: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return `rgba(255,122,26,${a})`;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+const CHAT_EMOJI = ["👍", "❤️", "🔥", "😂", "😮", "👎"];
+
+let tweaks: Any[] = [];
+let tweakMap = new Map<string, Any>();
+let selectedTweaks = new Set<string>();
+let tweakQuery = "";
+let tweakRisk = "all";
+let setups: Any[] = [];
+
+let shaderData: Any[] = [];
+let integrity: Any[] = [];
+let diskData: Any | null = null;
+let procItems: Any[] = [];
+let procSelected = new Set<number>();
+let overlayItems: Any[] = [];
+let vaultFiles: string[] = [];
+let vaultDir = "";
+let crashData: Any | null = null;
+let crashLog: string[] = [];
+let statsData: Any | null = null;
+let statsLoading = false;
+let logText = "";
+let logPath = "";
+let appLogText = "";
+let updateInfo: Any = { kind: "idle", latest: "", url: "", has: false };
+let shaderLog = "";
+let busy = false;
+
+const GROUP: Record<string, string[]> = {
+  "Безопасность": ["Безопасность", "Security", "Sicherheit", "Seguridad"],
+  "Ввод": ["Ввод", "Input", "Eingabe", "Entrada"],
+  "Графика": ["Графика", "Graphics", "Grafik", "Gráficos"],
+  "Диск": ["Диск", "Disk", "Datenträger", "Disco"],
+  "Звук": ["Звук", "Sound", "Sound", "Sonido"],
+  "Игры": ["Игры", "Gaming", "Spiele", "Juegos"],
+  "Магазин": ["Магазин", "Store", "Store", "Tienda"],
+  "Питание": ["Питание", "Power", "Energie", "Energía"],
+  "Поиск": ["Поиск", "Search", "Suche", "Búsqueda"],
+  "Приватность": ["Приватность", "Privacy", "Datenschutz", "Privacidad"],
+  "Проводник": ["Проводник", "Explorer", "Explorer", "Explorador"],
+  "Сеть": ["Сеть", "Network", "Netzwerk", "Red"],
+  "Система": ["Система", "System", "System", "Sistema"],
+};
+const LANG_I: Record<Lang, number> = { ru: 0, en: 1, de: 2, es: 3 };
+
+function groupName(g: string): string {
+  const row = GROUP[g];
+  return row ? row[LANG_I[getLang()]] : g;
+}
+function kindText(kind: string): string {
+  if (kind === "larp") return "launch.ps1 · series-s/x";
+  if (kind === "vodka") return "vodka-launcher.exe";
+  if (kind === "direct") return "bin\\larp.exe";
+  return "—";
+}
+function runnerKindLabel(kind: string): string {
+  return kindText(kind);
+}
+
+function esc(v: any): string {
+  return String(v ?? "").replace(/[&<>"']/g, (c) =>
+    c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : c === '"' ? "&quot;" : "&#39;"
+  );
+}
+const $ = <T extends Element = HTMLElement>(sel: string): T | null => document.querySelector(sel) as T | null;
+
+function flagSvg(lang: Lang): string {
+  const open = `<svg viewBox="0 0 22 15" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">`;
+  let inner = "";
+  if (lang === "ru") {
+    inner = `<rect width="22" height="5" fill="#ffffff"/><rect y="5" width="22" height="5" fill="#0039a6"/><rect y="10" width="22" height="5" fill="#d52b1e"/>`;
+  } else if (lang === "en") {
+    inner = `<rect width="22" height="15" fill="#ffffff"/><rect x="9" width="4" height="15" fill="#ce1124"/><rect y="5.5" width="22" height="4" fill="#ce1124"/>`;
+  } else if (lang === "de") {
+    inner = `<rect width="22" height="5" fill="#141414"/><rect y="5" width="22" height="5" fill="#dd0000"/><rect y="10" width="22" height="5" fill="#ffce00"/>`;
+  } else {
+    inner = `<rect width="22" height="15" fill="#aa151b"/><rect y="3.75" width="22" height="7.5" fill="#f1bf00"/><rect x="7.4" y="5" width="3.6" height="5" rx=".7" fill="#aa151b"/><rect x="8.2" y="5.9" width="2" height="3.2" rx=".4" fill="#f1bf00"/>`;
+  }
+  return `${open}${inner}</svg>`;
+}
+
+function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
+
+// ---------- sound ----------
+let audioCtx: AudioContext | null = null;
+function playCue(kind: "ok" | "start" | "error" | "warn" | "click") {
+  if (!cfg.sound) return;
+  try {
+    if (!audioCtx) audioCtx = new AudioContext();
+    const ctx = audioCtx;
+    const now = ctx.currentTime;
+    const tone = (freq: number, start: number, dur: number, type: OscillatorType = "sine", vol = 0.06) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0, now + start);
+      g.gain.linearRampToValueAtTime(vol, now + start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+      o.connect(g).connect(ctx.destination);
+      o.start(now + start);
+      o.stop(now + start + dur + 0.02);
+    };
+    if (kind === "ok") { tone(660, 0, 0.12); tone(990, 0.08, 0.16); }
+    else if (kind === "start") { tone(440, 0, 0.12, "triangle"); tone(660, 0.09, 0.16, "triangle"); tone(880, 0.18, 0.22, "triangle"); }
+    else if (kind === "error") { tone(220, 0, 0.18, "sawtooth", 0.05); tone(160, 0.14, 0.24, "sawtooth", 0.05); }
+    else if (kind === "warn") { tone(420, 0, 0.14, "square", 0.04); tone(330, 0.12, 0.18, "square", 0.04); }
+    else { tone(720, 0, 0.05, "sine", 0.035); }
+  } catch { /* ignore */ }
+}
+
+function toast(text: string, kind: "info" | "ok" | "warn" | "error" = "info") {
+  const box = $("#toasts");
+  if (!box) return;
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.innerHTML = `<span class="toast-dot"></span><span>${esc(text)}</span>`;
+  box.appendChild(el);
+  requestAnimationFrame(() => el.classList.add("show"));
+  setTimeout(() => {
+    el.classList.remove("show");
+    setTimeout(() => el.remove(), 300);
+  }, 4200);
+}
+
+function confirmModal(message: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const modal = $("#modal") as HTMLElement;
+    const box = $("#modalBox") as HTMLElement;
+    box.innerHTML = `<div class="modal-text">${esc(message)}</div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="mCancel">${esc(t("nav.settings")) ? esc(cancelLabel()) : ""}</button>
+        <button class="btn primary" id="mOk">${esc(okLabel())}</button>
+      </div>`;
+    modal.classList.add("open");
+    const done = (v: boolean) => {
+      modal.classList.remove("open");
+      resolve(v);
+    };
+    $("#mOk")?.addEventListener("click", () => { playCue("click"); done(true); });
+    $("#mCancel")?.addEventListener("click", () => { done(false); });
+    modal.onclick = (e: MouseEvent) => { if (e.target === modal) done(false); };
+  });
+}
+function cancelLabel(): string {
+  return getLang() === "ru" ? "Отмена" : getLang() === "de" ? "Abbrechen" : getLang() === "es" ? "Cancelar" : "Cancel";
+}
+function okLabel(): string {
+  return getLang() === "ru" ? "Продолжить" : getLang() === "de" ? "Fortfahren" : getLang() === "es" ? "Continuar" : "Continue";
+}
+
+// ---------- backend calls ----------
+async function call<T = Any>(cmd: string, args?: Any): Promise<T> {
+  return invite<T>(cmd, args);
+}
+async function invite<T = Any>(cmd: string, args?: Any): Promise<T> {
+  return invoke<T>(cmd, args);
+}
+
+type ChatMsg = { role: "user" | "assistant"; text: string; time: number; reactions: Record<string, { n: number; mine: boolean }>; model?: string; provider?: string; rating?: number };
+
+function loadChat(): ChatMsg[] {
+  try {
+    const raw = localStorage.getItem("larpx.chat.v1");
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((m: Any) => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string").slice(-80).map((m: Any) => ({
+      role: m.role, text: String(m.text), time: Number(m.time) || Date.now(), model: m.model ? String(m.model) : undefined,
+      provider: m.provider ? String(m.provider) : undefined, rating: m.rating ? Number(m.rating) : undefined,
+      reactions: (m.reactions && typeof m.reactions === "object") ? m.reactions : {},
+    }));
+  } catch { return []; }
+}
+function saveChat() {
+  try { localStorage.setItem("larpx.chat.v1", JSON.stringify(chatMsgs.slice(-80))); } catch { /* ignore */ }
+}
+
+async function persist(patch: Any) {
+  Object.assign(cfg, patch);
+  try { await invite("save_settings", { patch }); } catch { /* ignore */ }
+}
+
+async function openUrl(url: string) {
+  try { await invite("open_url", { url }); } catch { /* ignore */ }
+}
+
+function applyTheme() {
+  const th = cfg.theme || "vice";
+  document.documentElement.dataset.theme = th;
+  const r = document.documentElement.style;
+  if (th === "custom") {
+    r.setProperty("--accent", customPalette.accent);
+    r.setProperty("--accent2", customPalette.accent2);
+    r.setProperty("--accent-soft", hexRgba(customPalette.accent, 0.18));
+    r.setProperty("--accent2-soft", hexRgba(customPalette.accent2, 0.16));
+    r.setProperty("--bg", customPalette.bg);
+  } else {
+    ["--accent", "--accent2", "--accent-soft", "--accent2-soft", "--bg"].forEach((k) => r.removeProperty(k));
+  }
+  try { localStorage.setItem("larpx.theme", th); localStorage.setItem("larpx.palette", JSON.stringify(customPalette)); } catch { /* ignore */ }
+}
+
+function updateVideo() {
+  const v = $("#bgVideo") as HTMLVideoElement | null;
+  if (!v) return;
+  const on = !!cfg.video;
+  v.classList.toggle("hidden", !on);
+  $("#appRoot")?.classList.toggle("video-on", on);
+  if (on) {
+    v.play().catch(() => { $("#appRoot")?.classList.add("no-video"); });
+  } else {
+    v.pause();
+  }
+}
+
+async function toggleOverlay(force?: boolean) {
+  const show = typeof force === "boolean" ? force : !overlayVisible;
+  try {
+    const res = await invite<Any>("overlay_toggle", { show });
+    overlayVisible = !!res.visible;
+    $("#btnOverlayTop")?.classList.toggle("on", overlayVisible);
+    document.querySelectorAll<HTMLElement>("[data-overlay-btn]").forEach((b) => {
+      b.textContent = t(overlayVisible ? "ov.hide" : "ov.show");
+      if (b.classList.contains("primary") || b.classList.contains("ghost")) {
+        b.classList.toggle("primary", overlayVisible);
+        b.classList.toggle("ghost", !overlayVisible);
+      }
+    });
+    if (typeof force !== "boolean") {
+      toast(t(overlayVisible ? "t.overlay_on" : "t.overlay_off"), "info");
+      playCue("click");
+    }
+  } catch (e) {
+    toast(String(e), "error");
+  }
+}
+
+// ---------- state UI ----------
+function updateStateUI() {
+  const st = $("#statePill");
+  const txt = $("#stateText");
+  if (st && txt) {
+    st.dataset.state = gameState;
+    const key = gameState === "running" ? "state.running" : gameState === "stopped" ? "state.stopped" : gameState === "closed" ? "state.closed" : "state.ready";
+    txt.textContent = t(key);
+  }
+  const top = $("#btnLaunchTop");
+  if (top) top.textContent = running ? t("stop") : (runtimeKind === "vodka" ? t("open_vodka") : t("btn.start_game"));
+  const big = $("#btnLaunchBig");
+  if (big) big.textContent = running ? t("stop") : t("btn.start_game");
+}
+
+async function handleGameStatus(gs: Any) {
+  if (!gs) return;
+  if (gs.running && !running) {
+    running = true;
+    gameState = "running";
+    updateStateUI();
+  } else if (!gs.running && running) {
+    running = false;
+    gameState = gs.error_line ? "closed" : "stopped";
+    updateStateUI();
+    if (gs.error_line) {
+      toast(t("t.game_exited_err", { e: gs.error_line }), "error");
+      playCue("error");
+    } else {
+      toast(t("t.game_exited"), "warn");
+      playCue("warn");
+    }
+    if (page === "home" || page === "logs") refreshLog();
+  }
+}
+
+async function startOrStop() {
+  if (running) {
+    try { await invite("stop_game"); } catch { /* ignore */ }
+    running = false;
+    gameState = "stopped";
+    updateStateUI();
+    toast(t("t.stopped"), "warn");
+    playCue("click");
+    return;
+  }
+  if (!runtime || runtimeKind === "none") {
+    toast(t("t.no_runner"), "warn");
+    playCue("warn");
+    return;
+  }
+  try {
+    const res = await invite("launch_game_cmd", { gameDir, turbo: !!cfg.launch_priority });
+    if (res.ok) {
+      running = true;
+      gameState = "running";
+      updateStateUI();
+      if (res.kind === "vodka") {
+        toast(t("t.vodka_opened"), "ok");
+      } else {
+        toast(t("t.game_started"), "ok");
+      }
+      playCue("start");
+      if (cfg.overlay_autostart && !overlayVisible) await toggleOverlay(true);
+      if (page === "home" || page === "logs") refreshLog();
+    } else {
+      const map: Record<string, string> = {
+        no_game: "t.no_game", not_runner: "t.no_runner", no_runtime: "t.no_runner", broken_dirs: "int.j_broken", no_exe: "int.bin_noexe",
+      };
+      const key = map[res.error] || "";
+      toast(key ? t(key) : String(res.error || "error"), "error");
+      playCue("error");
+    }
+  } catch (e) {
+    toast(String(e), "error");
+    playCue("error");
+  }
+}
+
+// ---------- data loaders ----------
+async function refreshRunners(deep = false) {
+  try {
+    const res = await invite("scan_runners_cmd", { deep });
+    runners = res.runners || [];
+    runtime = res.runtime || "";
+    runtimeKind = res.runtime_kind || "none";
+    if (runtime && !runners.find((r) => r.path === runtime)) {
+      runners = [{ path: runtime, name: runtime.split(/[\\/]/).pop() || runtime, kind: runtimeKind === "none" ? "direct" : runtimeKind }, ...runners];
+    }
+  } catch { /* ignore */ }
+}
+
+async function refreshGameDir() {
+  try {
+    const res = await invite("find_game_dir_cmd");
+    gameDir = res.game_dir || gameDir;
+  } catch { /* ignore */ }
+}
+
+async function refreshLog() {
+  try {
+    const res = await invite("read_play_log_cmd");
+    logText = res.text || "";
+    logPath = res.path || "";
+    const boxes = document.querySelectorAll<HTMLElement>(".logbox");
+    boxes.forEach((b) => {
+      b.textContent = logText || t("log.empty");
+      b.scrollTop = b.scrollHeight;
+    });
+  } catch { /* ignore */ }
+}
+
+function renderLogBox(id: string): string {
+  return `<pre class="logbox" id="${id}">${esc(logText || t("log.empty"))}</pre>`;
+}
+
+// ---------- shell ----------
+function buildShell() {
+  const app = $("#app") as HTMLElement;
+  const nav = [
+    ["home", "⌂", "nav.home"],
+    ["runners", "▤", "nav.runners"],
+    ["settings", "⚙", "nav.settings"],
+    ["tools", "🛠", "nav.tools"],
+    ["tweaks", "✦", "nav.tweaks"],
+    ["chat", "💬", "nav.chat"],
+    ["uchat", "👥", "nav.uchat"],
+    ["news", "📰", "nav.news"],
+    ["stats", "📊", "nav.stats"],
+    ["logs", "≡", "nav.logs"],
+  ];
+  app.innerHTML = `
+  <div class="app" id="appRoot">
+    <video id="bgVideo" class="bg-video" src="/media/trailer.mp4" autoplay muted loop playsinline></video>
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="bg-veil"></div>
+    <header class="titlebar" id="titlebar" data-tauri-drag-region>
+      <div class="tb-left" data-tauri-drag-region>
+        <img class="tb-logo" src="/media/avatar-small.png" alt="LarpX" />
+        <span class="tb-title">LarpX Next</span>
+        <span class="tb-sub">v${esc(version)}</span>
+      </div>
+      <div class="tb-right">
+        <div class="state-pill" id="statePill" data-state="${gameState}"><span class="dot"></span><span id="stateText"></span></div>
+        <button class="tbtn lang" id="btnLang" title="${esc(t("hint.lang"))}"><span class="flag">${flagSvg(getLang())}</span><span>${LANG_SHORT[getLang()]}</span></button>
+        <button class="tbtn" id="btnTheme" title="${esc(t("hint.theme"))}">◑</button>
+        <button class="tbtn" id="btnSound" title="${esc(t("hint.sound"))}">♪</button>
+        <button class="tbtn" id="btnVideo" title="${esc(t("hint.video"))}">▦</button>
+        <button class="tbtn" id="btnOverlayTop" title="${esc(t("ov.show"))}">◈</button>
+        <span class="tb-sep"></span>
+        <button class="tbtn win" id="btnMin" title="Minimize">—</button>
+        <button class="tbtn win" id="btnMax" title="Maximize">▢</button>
+        <button class="tbtn win close" id="btnClose" title="Close">✕</button>
+      </div>
+    </header>
+    <div class="body">
+      <aside class="sidebar">
+        <div class="side-brand">
+          <img class="avatar" src="/media/avatar.png" alt="LarpX" />
+          <div>
+            <div class="brand">larpx</div>
+            <div class="brand-sub">GTA VI LAUNCHER · NEXT</div>
+          </div>
+        </div>
+        <nav class="nav" id="nav">
+          ${nav.map(([p, ic, k]) => `<button class="nav-item ${p === page ? "active" : ""}" data-page="${p}"><span class="nav-ic">${ic}</span><span>${esc(t(k))}</span></button>`).join("")}
+        </nav>
+        <div class="side-tools">
+          <button class="side-link tg" id="sideTelegram"><img src="/media/telegram.png" alt="" /><span>Telegram</span></button>
+          <button class="side-link gh" id="sideGithub"><img src="/media/github.png" alt="" /><span>GitHub</span></button>
+          <button class="side-upd" id="sideUpdate">…</button>
+          <div class="side-ver" id="sideVer">${esc(t("version", { v: version }))}</div>
+        </div>
+      </aside>
+      <main class="content" id="view"></main>
+    </div>
+    <div class="toasts" id="toasts"></div>
+    <div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
+  </div>`;
+  applyTheme();
+  updateVideo();
+  updateStateUI();
+  $("#btnOverlayTop")?.classList.toggle("on", overlayVisible);
+  bindShell();
+  renderSideUpdate();
+}
+
+function bindShell() {
+  // window controls
+  const win = getCurrentWindow();
+  $("#btnMin")?.addEventListener("click", () => { win.minimize().catch(() => {}); });
+  $("#btnMax")?.addEventListener("click", () => { win.toggleMaximize().catch(() => {}); });
+  $("#btnClose")?.addEventListener("click", () => { win.close().catch(() => {}); });
+  const tb = $("#titlebar");
+  tb?.addEventListener("mousedown", (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    if (e.button === 0) win.startDragging().catch(() => {});
+  });
+  $("#btnLang")?.addEventListener("click", async () => {
+    const i = LANG_ORDER.indexOf(getLang());
+    const next = LANG_ORDER[(i + 1) % LANG_ORDER.length];
+    await persist({ lang: next } as Any);
+    setLang(next);
+    playCue("click");
+    booted && await remount();
+  });
+  $("#btnTheme")?.addEventListener("click", async () => {
+    const order = ["vice", "ember", "violet", "ice", "custom"];
+    const next = order[(order.indexOf(cfg.theme || "vice") + 1) % order.length];
+    await persist({ theme: next });
+    applyTheme();
+    if (page === "settings") paint(false);
+    playCue("click");
+  });
+  $("#btnSound")?.addEventListener("click", async () => {
+    await persist({ sound: !cfg.sound });
+    const b = $("#btnSound") as HTMLElement;
+    b.classList.toggle("off", !cfg.sound);
+    if (cfg.sound) playCue("ok");
+  });
+  $("#btnVideo")?.addEventListener("click", async () => {
+    await persist({ video: !cfg.video });
+    updateVideo();
+    ($("#btnVideo") as HTMLElement).classList.toggle("off", !cfg.video);
+    playCue("click");
+  });
+  $("#btnOverlayTop")?.addEventListener("click", () => toggleOverlay());
+  const vid = $("#bgVideo") as HTMLVideoElement | null;
+  if (vid) {
+    vid.addEventListener("error", () => {
+      vid.classList.add("hidden");
+      $("#appRoot")?.classList.add("no-video");
+    });
+  }
+  ($("#btnSound") as HTMLElement)?.classList.toggle("off", !cfg.sound);
+  ($("#btnVideo") as HTMLElement)?.classList.toggle("off", !cfg.video);
+
+  // nav
+  $("#nav")?.addEventListener("click", (e: MouseEvent) => {
+    const b = (e.target as HTMLElement).closest(".nav-item") as HTMLElement | null;
+    if (!b) return;
+    const p = b.dataset.page || "home";
+    playCue("click");
+    navigate(p);
+  });
+  $("#sideTelegram")?.addEventListener("click", () => openUrl(cfg.telegram || "https://t.me/larpxcommunity"));
+  $("#sideGithub")?.addEventListener("click", () => openUrl("https://github.com/sunsetcomp/LarpX"));
+  $("#sideUpdate")?.addEventListener("click", async () => {
+    if (updateInfo.has) { showUpdateModal(); return; }
+    await checkUpdates(true);
+    if (updateInfo.has) showUpdateModal();
+  });
+}
+
+function renderSideUpdate() {
+  const el = $("#sideUpdate");
+  if (!el) return;
+  el.classList.remove("has-update", "err");
+  if (updateInfo.kind === "checking") {
+    el.textContent = t("st.loading");
+  } else if (updateInfo.kind === "done") {
+    if (updateInfo.has) {
+      el.textContent = t("update_available", { v: updateInfo.latest });
+      el.classList.add("has-update");
+    } else {
+      el.textContent = t("up_to_date");
+    }
+  } else if (updateInfo.kind === "error") {
+    el.textContent = t("t.check_update_err") || t("check_update");
+    el.classList.add("err");
+  } else {
+    el.textContent = t("check_update");
+  }
+  const ver = $("#sideVer");
+  if (ver) ver.textContent = t("version", { v: version });
+}
+
+async function checkUpdates(showToast = false) {
+  updateInfo = { kind: "checking", has: false, latest: "", url: "" };
+  renderSideUpdate();
+  try {
+    const r = await invite("check_update");
+    if (r && r.ok) {
+      updateInfo = { kind: "done", has: !!r.has_update, latest: r.latest || "", url: r.url || "", asset: r.asset || "", body: r.body || "" };
+      if (showToast) {
+        if (r.has_update) toast(t("update_available", { v: r.latest }), "ok");
+        else toast(t("up_to_date"), "info");
+      }
+    } else {
+      updateInfo = { kind: "error" };
+      if (showToast) toast(t("st.error", { c: r && r.code ? r.code : "?" }), "warn");
+    }
+  } catch (e) {
+    updateInfo = { kind: "error" };
+    if (showToast) toast(String(e), "warn");
+  }
+  renderSideUpdate();
+}
+
+// ---------- navigation & painting ----------
+const LOADED: Record<string, boolean> = {};
+
+async function navigate(p: string) {
+  page = p;
+  document.querySelectorAll<HTMLElement>(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
+  await preload(p);
+  paint();
+}
+
+async function preload(p: string) {
+  try {
+    if (p === "home") {
+      await refreshLog();
+    } else if (p === "runners") {
+      await refreshRunners(false);
+    } else if (p === "settings") {
+      await loadProfileFromBackend();
+    } else if (p === "tools") {
+      await Promise.all([loadShaders(), loadVault(), loadDisk(), loadOverlays(), loadVramProcs()]);
+    } else if (p === "tweaks") {
+      if (tweaks.length === 0) await loadTweaks();
+      await loadSetups();
+    } else if (p === "stats") {
+      if (!statsData) await loadStats();
+    } else if (p === "logs") {
+      await refreshLog();
+      try { appLogText = (await invite("app_log")).text || ""; } catch { /* ignore */ }
+    }
+  } catch (e) {
+    toast(String(e), "error");
+  }
+}
+
+async function loadProfileFromBackend() {
+  try {
+    const p = await invite<any>("get_profile");
+    if (p) profile = { ...profile, ...p };
+    if (!profile.extra || typeof profile.extra !== "object") profile.extra = {};
+  } catch { /* ignore */ }
+}
+
+async function loadTweaks() {
+  try {
+    const arr = await invite<Any[]>("get_tweaks");
+    tweaks = Array.isArray(arr) ? arr : [];
+    tweakMap = new Map(tweaks.map((x) => [x.id, x]));
+  } catch { /* ignore */ }
+}
+
+async function loadSetups() {
+  try { setups = (await invite("setups_list")).items || []; } catch { setups = []; }
+}
+async function loadShaders() {
+  try { shaderData = (await invite("shaders_scan")).items || []; } catch { shaderData = []; }
+}
+async function loadVault() {
+  try { const r = await invite("vault_list"); vaultFiles = r.items || []; vaultDir = r.dir || ""; } catch { vaultFiles = []; }
+}
+async function loadDisk() {
+  try { diskData = await invite("disk_report"); } catch { diskData = null; }
+}
+async function loadOverlays() {
+  try { overlayItems = (await invite("overlays_scan")).items || []; } catch { overlayItems = []; }
+}
+async function loadVramProcs() {
+  try { procItems = (await invite("vram_candidates")).items || []; } catch { procItems = []; }
+}
+async function loadStats() {
+  statsLoading = true;
+  try {
+    statsData = await invite("stats_cmd");
+  } catch (e) {
+    statsData = { ok: false, code: 0, error: String(e) };
+  }
+  statsLoading = false;
+}
+
+let paintTimer: number | null = null;
+function paint(animate = true) {
+  const view = $("#view");
+  if (!view) return;
+  if (page !== "uchat" && uchatTimer) { clearInterval(uchatTimer); uchatTimer = null; }
+  let html = "";
+  switch (page) {
+    case "home": html = renderHome(); break;
+    case "runners": html = renderRunners(); break;
+    case "settings": html = renderSettings(); break;
+    case "tools": html = renderTools(); break;
+    case "tweaks": html = renderTweaks(); break;
+    case "chat": html = renderChat(); break;
+    case "uchat": html = renderUchat(); break;
+    case "news": html = renderNews(); break;
+    case "stats": html = renderStats(); break;
+    case "logs": html = renderLogs(); break;
+    default: html = renderHome();
+  }
+  view.innerHTML = html;
+  view.classList.remove("in");
+  void view.offsetWidth;
+  if (animate) view.classList.add("in");
+  bindPage();
+  updateStateUI();
+}
+
+function bindPage() {
+  if (page === "home") bindHome();
+  else if (page === "runners") bindRunners();
+  else if (page === "settings") bindSettings();
+  else if (page === "tools") bindTools();
+  else if (page === "tweaks") bindTweaks();
+  else if (page === "chat") bindChat();
+  else if (page === "uchat") bindUchat();
+  else if (page === "news") bindNews();
+  else if (page === "stats") bindStats();
+  else if (page === "logs") bindLogs();
+}
+
+async function remount() {
+  buildShell();
+  await navigate(page);
+}
+
+// ---------- HOME ----------
+function portInfo(r: Any): { title: string; pct: number; cls: string } {
+  const n = String(r.name || "").toLowerCase();
+  const p = String(r.path || "").toLowerCase();
+  if (n.includes("cnf") || p.includes("cnf")) return { title: "CNF Larp", pct: 90, cls: "c-yellow" };
+  if (n.includes("vodka") || p.includes("vodka") || n.includes("pivo") || p.includes("pivo")) return { title: "VODKA", pct: 94, cls: "c-green" };
+  if (n.includes("larp") || p.includes("larp")) return { title: "larpcity", pct: 92, cls: "c-green" };
+  return { title: r.name || String(r.path || "").split(/[\\/]/).pop() || "Port", pct: 90, cls: "c-green" };
+}
+
+function runnerCard(r: Any): string {
+  const active = r.path === runtime;
+  const kind = r.kind || "larp";
+  const info = portInfo(r);
+  return `<button class="runner-card ${info.cls} ${active ? "active" : ""}" data-path="${esc(r.path)}">
+    <div class="rc-top">
+      <span class="rc-name">${esc(info.title)}</span>
+      ${active ? `<span class="rc-badge">${esc(t("active_badge"))}</span>` : ""}
+    </div>
+    <div class="rc-kind">${esc(runnerKindLabel(kind))}</div>
+    <div class="rc-bar"><span style="--w:${info.pct}%"></span></div>
+    <div class="rc-ready"><b>${info.pct}%</b><span>ready</span></div>
+    <div class="rc-path" title="${esc(r.path)}">${esc(r.path)}</div>
+  </button>`;
+}
+
+function renderHome(): string {
+  const allCards = runners.filter((r) => r && r.kind !== "none");
+  const hasVodka = allCards.some((r) => /vodka/i.test(String(r.path)) && !/pivo/i.test(String(r.path)));
+  const cards = allCards.filter((r) => !(hasVodka && /pivo/i.test(String(r.path))));
+  const gpu = buildSysChip();
+  return `<section class="page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">${esc(t("home.title"))}</h1>
+        <div class="chips">
+          <span class="chip accent">${esc(t("home.active", { n: cards.length }))}</span>
+          <span class="chip" id="chipSys">${esc(gpu)}</span>
+          <span class="chip ${gameDir ? "ok" : "warn"}">${esc(t(gameDir ? "home.game_found" : "home.game_missing"))}</span>
+        </div>
+      </div>
+      <div class="head-actions">
+        <button class="btn primary glow launch" id="btnLaunchTop">${esc(running ? t("stop") : (runtimeKind === "vodka" ? t("open_vodka") : t("btn.start_game")))}</button>
+      </div>
+    </div>
+    ${cards.length === 0
+      ? `<div class="card empty">${esc(t("no_runners"))}</div>`
+      : `<div class="cards-grid" id="runnerCards">${cards.map(runnerCard).join("")}</div>`}
+    <div class="home-actions">
+      <button class="btn turbo glow2" id="btnTurbo" title="${esc(t("btn.turbo_hint"))}">${esc(t("btn.turbo"))}</button>
+      <button class="btn blue" id="btnAddPort">${esc(t("btn.add_port"))}</button>
+      <button class="btn ghost" id="btnGameFolder">${esc(t("btn.game_folder"))}</button>
+      <button class="btn ${overlayVisible ? "primary" : "ghost"}" id="btnOverlayHome" data-overlay-btn>${esc(t(overlayVisible ? "ov.hide" : "ov.show"))}</button>
+    </div>
+    <div class="card log-card">
+      <div class="card-head"><h3>${esc(t("log.title"))}</h3><button class="btn small" id="btnOpenLog">${esc(t("logs.open"))}</button></div>
+      ${renderLogBox("homeLog")}
+    </div>
+    <div class="card links-card">
+      <div class="card-head"><h3>${esc(t("links.title"))}</h3></div>
+      <div class="links-row">
+        <button class="btn link-btn dl5" id="btnDlss5" title="${esc(t("dl5.hint"))}"><span class="dl5-badge">DLSS</span><span class="dl5-num">5</span></button>
+        <button class="btn link-btn" id="btnDlVodka">${esc(t("dl.vodka"))}</button>
+        <button class="btn link-btn" id="btnDlLarp">${esc(t("dl.larp"))}</button>
+        <button class="btn link-btn cyan" id="btnSaves">${esc(t("btn.saves"))}</button>
+        <button class="btn link-btn cyan" id="btnPorts">${esc(t("btn.ports"))}</button>
+        <button class="btn link-btn violet" id="btnMods">${esc(t("btn.mods"))}</button>
+      </div>
+    </div>
+  </section>`;
+}
+
+function buildSysChip(): string {
+  return sysChipCache || "";
+}
+let sysChipCache = "";
+
+function bindHome() {
+  $("#btnLaunchTop")?.addEventListener("click", startOrStop);
+  $("#runnerCards")?.addEventListener("click", async (e: MouseEvent) => {
+    const card = (e.target as HTMLElement).closest(".runner-card") as HTMLElement | null;
+    if (!card || !card.dataset.path) return;
+    setRuntimeFromCard(card.dataset.path);
+  });
+  $("#btnAddPort")?.addEventListener("click", addPortFlow);
+  $("#btnGameFolder")?.addEventListener("click", pickGameFolder);
+  $("#btnOverlayHome")?.addEventListener("click", () => toggleOverlay());
+  $("#btnOpenLog")?.addEventListener("click", () => openFolder(runtime ? runtime + "\\logs" : ""));
+  $("#btnTurbo")?.addEventListener("click", turboFlow);
+  $("#btnDlss5")?.addEventListener("click", () => openUrl(URL_DLSS5));
+  $("#btnDlVodka")?.addEventListener("click", () => openUrl(URL_VODKA));
+  $("#btnDlLarp")?.addEventListener("click", () => openUrl(URL_VODKA));
+  $("#btnPorts")?.addEventListener("click", () => openUrl(URL_BUILDWATCH));
+  $("#btnMods")?.addEventListener("click", () => openUrl(URL_MODS));
+  $("#btnSaves")?.addEventListener("click", savesFlow);
+}
+
+async function setRuntimeFromCard(path: string) {
+  try {
+    const res = await invite("set_runtime_cmd", { path });
+    if (res.ok) {
+      runtime = path;
+      runtimeKind = res.kind;
+      if (res.profile) profile = { ...profile, ...res.profile };
+      playCue("click");
+      if (page === "home") paint(false); else paint(false);
+      toast(t("t.port_added", { n: path.split(/[\\/]/).pop() || path }), "ok");
+    } else {
+      toast(t("t.not_runner"), "warn");
+    }
+  } catch (e) { toast(String(e), "error"); }
+}
+
+async function addPortFlow() {
+  try {
+    const sel = await openDialog({ directory: true, multiple: false, title: t("btn.add_port") });
+    if (!sel || Array.isArray(sel)) return;
+    const res = await invite("add_runner_folder", { folder: sel });
+    if (res.ok) {
+      if (res.kind === "runtime") {
+        runtime = res.path;
+        runtimeKind = res.runner_kind || "larp";
+        await refreshRunners(false);
+        toast(t("t.port_added", { n: res.name || res.path }), "ok");
+      } else {
+        gameDir = res.path;
+        toast(t("t.game_dir_set", { p: res.path }), "ok");
+      }
+      playCue("ok");
+      if (page === "home") paint(false);
+    } else {
+      toast(t("t.not_runner"), "warn");
+      playCue("warn");
+    }
+  } catch (e) { toast(String(e), "error"); }
+}
+
+async function pickGameFolder() {
+  try {
+    const sel = await openDialog({ directory: true, multiple: false, title: t("btn.game_folder") });
+    if (!sel || Array.isArray(sel)) return;
+    const res = await invite("add_runner_folder", { folder: sel });
+    if (res.ok && res.kind === "game") {
+      gameDir = res.path;
+      toast(t("t.game_dir_set", { p: res.path }), "ok");
+      playCue("ok");
+      if (page === "home") paint(false);
+    } else if (res.ok && res.kind === "runtime") {
+      // picked a runner folder: treat its parent Game if exists
+      const maybeGame = String(res.path).replace(/[\\/][^\\/]+$/, "\\Game");
+      const res2 = await invite("add_runner_folder", { folder: maybeGame });
+      if (res2.ok && res2.kind === "game") {
+        gameDir = res2.path;
+        toast(t("t.game_dir_set", { p: res2.path }), "ok");
+        if (page === "home") paint(false);
+      } else {
+        toast(t("t.not_runner"), "warn");
+      }
+    } else {
+      toast(t("no_game"), "warn");
+    }
+  } catch (e) { toast(String(e), "error"); }
+}
+
+async function turboFlow() {
+  if (busy) return;
+  busy = true;
+  try {
+    let cands: Any[] = [];
+    try { cands = (await invite("vram_candidates")).items || []; } catch { /* ignore */ }
+    let closeApps = false;
+    if (cands.length > 0) {
+      const list = cands.slice(0, 6).map((c) => `${c.name} (${c.mb} MB)`).join(", ");
+      const ok = await confirmModal(t("t.turbo_confirm", { l: list }));
+      if (!ok) { busy = false; return; }
+      closeApps = true;
+    }
+    const res = await invite("turbo_cmd", { gameDir, closeApps });
+    if (res && res.ok) {
+      if (res.profile) { profile = { ...profile, ...res.profile }; profile.profile = "s"; }
+      const labels: string[] = [];
+      for (const a of res.actions || []) {
+        if (a === "preset") labels.push(t("t.turbo_preset"));
+        else if (a.startsWith("tweaks:")) labels.push(t("t.turbo_tweaks", { t: a.slice(7) }));
+        else if (a === "vodka_rt") labels.push(t("t.turbo_vodka"));
+        else if (a.startsWith("apps:")) labels.push(t("t.turbo_apps", { n: a.slice(5) }));
+        else if (a === "priority") labels.push(t("t.turbo_prio"));
+      }
+      toast(t("t.turbo_done", { a: labels.join("; ") }), "ok");
+      playCue("ok");
+      if (page === "home") paint(false);
+    }
+  } catch (e) {
+    toast(String(e), "error");
+    playCue("error");
+  }
+  busy = false;
+}
+
+async function savesFlow() {
+  if (busy) return;
+  busy = true;
+  toast(t("t.saves_wait"), "info");
+  try {
+    const res = await invite("saves_install");
+    if (res.ok) { toast(t("t.saves_done"), "ok"); playCue("ok"); }
+    else {
+      const err = res.error === "no_data" ? t("int.folder") : res.error;
+      toast(t("t.saves_err", { e: err }), "error");
+      playCue("error");
+    }
+  } catch (e) { toast(t("t.saves_err", { e: String(e) }), "error"); }
+  busy = false;
+}
+
+async function openFolder(path: string) {
+  try { await invite("open_folder", { path: path || "" }); } catch { /* ignore */ }
+}
+
+// ---------- RUNNERS ----------
+function renderRunners(): string {
+  const list = runners.filter((r) => r && r.kind !== "none");
+  return `<section class="page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">${esc(t("nav.runners"))}</h1>
+        <div class="page-sub">${esc(t("runners.hint"))}</div>
+      </div>
+      <div class="head-actions">
+        <button class="btn ghost" id="btnDeepScan">${esc(t("deep_scan"))}</button>
+        <button class="btn ghost" id="btnRescan">${esc(t("refresh"))}</button>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip ${runtime ? "ok" : "warn"}">${esc(runtime ? runtime + " · " + kindText(runtimeKind) : t("runtime.none"))}</span>
+    </div>
+    ${list.length === 0 ? `<div class="card empty">${esc(t("nothing_found"))}</div>` : `<div class="runners-list">${list.map((r) => {
+      const active = r.path === runtime;
+      return `<div class="runner-row ${active ? "active" : ""}">
+        <div class="rr-main">
+          <div class="rr-name">${esc(r.name)} ${active ? `<span class="rc-badge">${esc(t("active_badge"))}</span>` : ""}</div>
+          <div class="rr-kind">${esc(runnerKindLabel(r.kind))}</div>
+          <div class="rr-path">${esc(r.path)}</div>
+        </div>
+        <button class="btn ${active ? "ghost" : "primary"}" data-use="${esc(r.path)}" ${active ? "disabled" : ""}>${esc(t("set_active"))}</button>
+      </div>`;
+    }).join("")}</div>`}
+  </section>`;
+}
+
+function bindRunners() {
+  $("#btnDeepScan")?.addEventListener("click", async () => {
+    $("#btnDeepScan")!.setAttribute("disabled", "1");
+    toast(t("st.loading"), "info");
+    await refreshRunners(true);
+    paint(false);
+  });
+  $("#btnRescan")?.addEventListener("click", async () => {
+    await refreshRunners(false);
+    paint(false);
+  });
+  document.querySelectorAll<HTMLElement>("[data-use]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      if (b.dataset.use) await setRuntimeFromCard(b.dataset.use);
+      paint(false);
+    });
+  });
+}
+
+// ---------- SETTINGS ----------
+function seg(field: string, value: string, opts: [string, string][]): string {
+  return `<div class="seg" data-field="${field}">${opts.map(([v, label]) =>
+    `<button type="button" data-val="${esc(v)}" class="${value === v ? "on" : ""}">${esc(label)}</button>`).join("")}</div>`;
+}
+
+function extraDefs(): { field: string; label: string; opts: [string, string][] }[] {
+  const q: [string, string][] = [["low", t("opt.low")], ["medium", t("opt.medium")], ["high", t("opt.high")], ["ultra", t("opt.ultra")]];
+  const q3: [string, string][] = q.slice(0, 3);
+  return [
+    { field: "gfx_preset", label: "set.x.gfx", opts: [["0", t("opt.low")], ["1", t("opt.medium")], ["2", t("opt.high")], ["3", t("opt.ultra")]] },
+    { field: "dir_shadow", label: "set.x.dir", opts: q },
+    { field: "gi", label: "set.x.gi", opts: q },
+    { field: "lighting", label: "set.x.lighting", opts: q },
+    { field: "local_shadow", label: "set.x.local_shadow", opts: q },
+    { field: "reflection", label: "set.x.reflection", opts: q },
+    { field: "particle", label: "set.x.particle", opts: q },
+    { field: "volumetrics", label: "set.x.volumetrics", opts: q },
+    { field: "water", label: "set.x.water", opts: q },
+    { field: "mirror", label: "set.x.mirror", opts: q },
+    { field: "bvh", label: "set.x.bvh", opts: q },
+    { field: "texture_q", label: "set.x.tex", opts: q },
+    { field: "hair", label: "set.x.hair", opts: q3 },
+    { field: "lod_bias", label: "set.x.lod", opts: [["0", "0"], ["1", "1"]] },
+    { field: "hd_count", label: "set.x.hd", opts: [["0", "0"], ["4", "4"], ["8", "8"]] },
+    { field: "first_person", label: "set.x.fpv", opts: [["off", t("opt.off")], ["on", t("opt.on")]] },
+    { field: "sharpening", label: "set.x.sharp", opts: [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"]] },
+  ];
+}
+
+function folderEntries(): { key: string; path: string }[] {
+  const list = runners.filter((r) => r && r.kind !== "none");
+  const find = (re: RegExp, not?: RegExp) => {
+    const hit = list.find((r) => {
+      const hay = String(r.path || "") + " " + String(r.name || "");
+      return re.test(hay) && (!not || !not.test(hay));
+    });
+    return hit ? String(hit.path || "") : "";
+  };
+  const larp = find(/larp/i, /cnf/i) || (runtimeKind === "larp" ? runtime : "");
+  return [
+    { key: "folder.game", path: gameDir || "" },
+    { key: "folder.larp", path: larp },
+    { key: "folder.cnf", path: find(/cnf/i) },
+    { key: "folder.vodka", path: find(/vodka/i) },
+  ];
+}
+
+function folderRowsHtml(): string {
+  const rows = folderEntries().map((e) => {
+    const has = !!e.path;
+    return `<div class="folder-row ${has ? "" : "miss"}">
+      <div class="folder-info">
+        <div class="folder-name">${esc(t(e.key))}</div>
+        <div class="folder-path" title="${esc(e.path)}">${esc(has ? e.path : t("folder.missing"))}</div>
+      </div>
+      <button class="btn small ${has ? "primary" : "ghost"}" data-open-folder="${esc(e.path)}" ${has ? "" : "disabled"}>${esc(t("btn.open_folder"))}</button>
+    </div>`;
+  }).join("");
+  const dataRow = `<div class="folder-row">
+      <div class="folder-info">
+        <div class="folder-name">${esc(t("folder.data"))}</div>
+        <div class="folder-path">ui.json · tweaks.json · logs</div>
+      </div>
+      <button class="btn small ghost" id="btnOpenDataFolder">${esc(t("btn.open_folder"))}</button>
+    </div>`;
+  return rows + dataRow;
+}
+
+function renderSettings(): string {
+  const pr = profile;
+  const ex = (pr.extra && typeof pr.extra === "object") ? pr.extra : {};
+  const fpsOpts: [string, string][] = [["30", "30"], ["40", "40"], ["60", "60"]];
+  const upOpts: [string, string][] = [["dlss", "DLSS"], ["fsr", "FSR"], ["off", "Off"]];
+  const modeOpts: [string, string][] = [["native", "Native"], ["quality", "Quality"], ["balanced", "Balanced"], ["performance", "Performance"]];
+  const fgOpts: [string, string][] = [["off", "Off"], ["2x", "2x"], ["3x", "3x"], ["4x", "4x"]];
+  const refOpts: [string, string][] = [["off", "Off"], ["on", "On"], ["boost", "Boost"]];
+  const texOpts: [string, string][] = [["full", t("tex.full")], ["1 level down", t("tex.1")], ["2 levels down", t("tex.2")]];
+  const themes: [string, string][] = [["vice", t("theme.vice")], ["ember", t("theme.ember")], ["violet", t("theme.violet")], ["ice", t("theme.ice")], ["custom", t("theme.custom")]];
+  const curTheme = cfg.theme || "vice";
+  const curLang = getLang();
+  return `<section class="page">
+    <div class="page-head"><div><h1 class="page-title">${esc(t("nav.settings"))}</h1><div class="page-sub">${esc(t("profile.note"))}</div></div></div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><h3>${esc(t("set.profile"))}</h3></div>
+        ${seg("profile", pr.profile, [["s", "Series S"], ["x", "Series X"]])}
+        <div class="field"><label>${esc(t("set.fps"))}</label>${seg("fps", pr.fps, fpsOpts)}</div>
+        <div class="field"><label>${esc(t("set.budget"))}</label>
+          <div class="range-row"><input type="range" id="budgetRange" min="1500" max="8000" step="100" value="${esc(pr.budget)}" /><span class="range-val" id="budgetVal">${esc(pr.budget)}</span></div>
+          <div class="hint">${esc(t("set.budget_hint"))}</div>
+        </div>
+        <div class="field"><label>${esc(t("set.upscaler"))}</label>${seg("upscaler", pr.upscaler, upOpts)}</div>
+        <div class="field"><label>${esc(t("set.mode"))}</label>${seg("mode", pr.mode, modeOpts)}</div>
+        <div class="field"><label>${esc(t("set.fg"))}</label>${seg("fg", pr.fg, fgOpts)}</div>
+        <div class="field"><label>${esc(t("set.reflex"))}</label>${seg("reflex", pr.reflex, refOpts)}</div>
+        <div class="field"><label>${esc(t("set.tex"))}</label>${seg("tex", pr.tex, texOpts)}</div>
+        <div class="field"><label>${esc(t("set.res"))}</label><input class="input" id="resInput" value="${esc(pr.res)}"placeholder="default" /></div>
+        <div class="row-end"><button class="btn primary glow" id="btnSaveProfile">${esc(t("btn.apply_profile"))}</button></div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="card-head"><h3>${esc(t("quick.title"))}</h3></div>
+          <div class="quick-list">
+            <button class="qbtn" data-q="speed"><b>${esc(t("quick.max"))}</b><span>60 fps · 2200 MB · DLSS performance · −2</span></button>
+            <button class="qbtn" data-q="balance"><b>${esc(t("quick.bal"))}</b><span>40 fps · 3000 MB · DLSS quality · −1</span></button>
+            <button class="qbtn" data-q="quality"><b>${esc(t("quick.qual"))}</b><span>60 fps · 5000 MB · DLSS quality · full</span></button>
+          </div>
+          <div class="hint">${esc(t("profile.note"))}</div>
+        </div>
+        <div class="card behavior-card">
+          <div class="card-head"><h3>${esc(t("set.behavior"))}</h3></div>
+          <div class="field"><label>${esc(t("set.theme_l"))}</label>
+            <div class="seg" id="segTheme">${themes.map(([v, l]) => `<button type="button" data-theme-val="${v}" class="${curTheme === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
+          </div>
+          <div class="field"><label>${esc(t("set.palette"))}</label>
+            <div class="palette-row">
+              <label class="pal-item"><input type="color" id="palAccent" value="${esc(customPalette.accent)}"/><span>${esc(t("set.pal_acc"))}</span></label>
+              <label class="pal-item"><input type="color" id="palAccent2" value="${esc(customPalette.accent2)}"/><span>${esc(t("set.pal_acc2"))}</span></label>
+              <label class="pal-item"><input type="color" id="palBg" value="${esc(customPalette.bg)}"/><span>${esc(t("set.pal_bg"))}</span></label>
+            </div>
+          </div>
+          <div class="field"><label>${esc(t("set.lang_l"))}</label>
+            <div class="lang-grid" id="langGrid">${LANG_ORDER.map((l) => `<button type="button" class="lang-btn ${curLang === l ? "on" : ""}" data-lang-val="${l}"><span class="flag">${flagSvg(l)}</span><span>${esc(LANG_NAMES[l])}</span></button>`).join("")}</div>
+          </div>
+          <label class="checkline"><input type="checkbox" id="chkSound" ${cfg.sound ? "checked" : ""}/> <span>${esc(t("set.sound_on"))}</span></label>
+          <label class="checkline"><input type="checkbox" id="chkVideo" ${cfg.video ? "checked" : ""}/> <span>${esc(t("set.video_on"))}</span></label>
+          <label class="checkline"><input type="checkbox" id="chkOvAuto" ${cfg.overlay_autostart ? "checked" : ""}/> <span>${esc(t("set.overlay_auto"))}</span></label>
+          <label class="checkline"><input type="checkbox" id="chkPriority" ${cfg.launch_priority ? "checked" : ""}/> <span>${esc(t("set.priority"))}</span></label>
+          <label class="checkline"><input type="checkbox" id="chkNotify" ${cfg.notify !== false ? "checked" : ""}/> <span>${esc(t("hint.notify"))}</span></label>
+          <div class="row-btns" style="justify-content:flex-start;margin-top:12px">
+            <button class="btn ${overlayVisible ? "primary" : "ghost"}" id="btnOverlaySettings" data-overlay-btn>${esc(t(overlayVisible ? "ov.hide" : "ov.show"))}</button>
+          </div>
+          <div class="hint" style="margin-top:8px">${esc(t("set.overlay_hint"))}</div>
+        </div>
+      </div>
+    </div>
+    <div class="card folders-card">
+      <div class="card-head"><h3>${esc(t("set.folders"))}</h3><button class="btn small ghost" id="btnRescanAll">${esc(t("btn.rescan_all"))}</button></div>
+      <div class="hint">${esc(t("set.folders_hint"))}</div>
+      <div class="folder-grid">${folderRowsHtml()}</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>${esc(t("set.extra"))}</h3><button class="btn small primary" id="btnSaveProfile2">${esc(t("set.extra_save"))}</button></div>
+      <div class="hint">${esc(t("set.extra_hint"))}</div>
+      <div class="extra-grid">${extraDefs().map((d) => `<div class="field compact"><label>${esc(t(d.label))}</label><select class="input select wide" data-xfield="${d.field}">${d.opts.map(([v, l]) => `<option value="${esc(v)}" ${String(ex[d.field] ?? "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`).join("")}</div>
+    </div>
+  </section>`;
+}
+
+function syncSegUI() {
+  document.querySelectorAll<HTMLElement>(".seg").forEach((s) => {
+    const f = s.dataset.field || "";
+    const v = String((profile as Any)[f] ?? "");
+    s.querySelectorAll<HTMLElement>("button").forEach((b) => b.classList.toggle("on", b.dataset.val === v));
+  });
+}
+
+async function saveProfileFlow(silent = false) {
+  if (!runtime) { toast(t("t.no_runner"), "warn"); return; }
+  try {
+    const copy: Any = { ...profile };
+    const r = parseInt((($("#budgetRange") as HTMLInputElement)?.value) || "4200", 10);
+    profile.budget = r;
+    copy.budget = r;
+    const res = await invite("save_profile", { profile: copy });
+    if (res && res.ok) {
+      await persist({ profile: copy.profile, runtime } as Any);
+      if (!silent) { toast(t("profile.saved"), "ok"); playCue("ok"); }
+    }
+  } catch (e) { toast(String(e), "error"); }
+}
+
+function bindSettings() {
+  document.querySelectorAll<HTMLElement>(".seg button").forEach((b) => {
+    b.addEventListener("click", () => {
+      const segEl = b.closest(".seg") as HTMLElement;
+      const f = segEl.dataset.field || "";
+      profile[f] = b.dataset.val || "";
+      syncSegUI();
+      playCue("click");
+    });
+  });
+  const range = $("#budgetRange") as HTMLInputElement | null;
+  range?.addEventListener("input", () => {
+    profile.budget = parseInt(range.value, 10);
+    const lab = $("#budgetVal");
+    if (lab) lab.textContent = range.value;
+  });
+  $("#resInput")?.addEventListener("input", (e: Event) => { profile.res = (e.target as HTMLInputElement).value.trim(); });
+  $("#btnSaveProfile")?.addEventListener("click", () => saveProfileFlow(false));
+  $("#btnSaveProfile2")?.addEventListener("click", () => saveProfileFlow(false));
+  document.querySelectorAll<HTMLElement>("#segTheme button").forEach((b) => {
+    b.addEventListener("click", async () => {
+      await persist({ theme: b.dataset.themeVal || "vice" });
+      applyTheme();
+      playCue("click");
+      paint(false);
+    });
+  });
+  document.querySelectorAll<HTMLElement>(".lang-btn").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const l = b.dataset.langVal as Lang;
+      if (!l || l === getLang()) return;
+      await persist({ lang: l });
+      setLang(l);
+      playCue("click");
+      await remount();
+    });
+  });
+  const bindChk = (id: string, key: string, after?: (v: boolean) => void) => {
+    const el = $(id) as HTMLInputElement | null;
+    el?.addEventListener("change", async () => {
+      await persist({ [key]: el.checked });
+      if (after) after(el.checked);
+      playCue("click");
+    });
+  };
+  bindChk("#chkSound", "sound", (v) => { $("#btnSound")?.classList.toggle("off", !v); });
+  bindChk("#chkVideo", "video", () => updateVideo());
+  bindChk("#chkOvAuto", "overlay_autostart");
+  bindChk("#chkPriority", "launch_priority");
+  bindChk("#chkNotify", "notify");
+  const bindPal = (id: string, key: "accent" | "accent2" | "bg") => {
+    const el = $(id) as HTMLInputElement | null;
+    el?.addEventListener("input", async () => {
+      customPalette[key] = el.value;
+      savePalette();
+      if (cfg.theme !== "custom") { await persist({ theme: "custom" }); }
+      applyTheme();
+    });
+  };
+  bindPal("#palAccent", "accent");
+  bindPal("#palAccent2", "accent2");
+  bindPal("#palBg", "bg");
+  document.querySelectorAll<HTMLElement>("[data-open-folder]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const p = b.dataset.openFolder || "";
+      if (p) { openFolder(p); playCue("click"); }
+    });
+  });
+  $("#btnOpenDataFolder")?.addEventListener("click", async () => { try { await invite("open_data_folder"); } catch { /* ignore */ } });
+  $("#btnRescanAll")?.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    const b = $("#btnRescanAll") as HTMLButtonElement | null;
+    if (b) { b.disabled = true; b.textContent = t("st.loading"); }
+    toast(t("splash.runners"), "info");
+    await refreshRunners(true);
+    await refreshGameDir();
+    busy = false;
+    playCue("ok");
+    const found = runners.filter((r) => r && r.kind !== "none").length;
+    toast(t("notify.runners_found", { l: found ? runners.filter((r) => r && r.kind !== "none").map((r) => portInfo(r).title).join(", ") : "—" }), found ? "ok" : "warn");
+    if (gameDir) toast(t("notify.game_found", { p: gameDir }), "ok");
+    paint(false);
+  });
+  $("#btnOverlaySettings")?.addEventListener("click", async () => { await toggleOverlay(); });
+  document.querySelectorAll<HTMLSelectElement>("select[data-xfield]").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      if (!profile.extra || typeof profile.extra !== "object") profile.extra = {};
+      profile.extra[sel.dataset.xfield || ""] = sel.value;
+      playCue("click");
+    });
+  });
+  document.querySelectorAll<HTMLElement>(".qbtn").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const q = b.dataset.q;
+      const sets: Record<string, Any> = {
+        speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
+        balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
+        quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
+      };
+      if (q && sets[q]) {
+        Object.assign(profile, sets[q]);
+        await saveProfileFlow(true);
+        toast(t("profile.saved") + " · " + t(q === "speed" ? "quick.max" : q === "balance" ? "quick.bal" : "quick.qual"), "ok");
+        playCue("ok");
+        paint(false);
+      }
+    });
+  });
+}
+
+// ---------- TOOLS ----------
+function fmtBytes(b: number): string {
+  if (b >= 1073741824) return (b / 1073741824).toFixed(2) + " GB";
+  if (b >= 1048576) return Math.round(b / 1048576) + " MB";
+  return Math.round(b / 1024) + " KB";
+}
+function shaderLine(s: Any): string {
+  const name = s.key === "current" ? "LarpX" : s.label;
+  if (!s.ok) return `${name} — ${t("sh.nofolder")}`;
+  return `${name} — ${t("sh.files", { n: s.files, sz: fmtBytes(s.bytes || 0) })} · ${t("sh.detail", { a: s.shaders, b: s.pipelines })}`;
+}
+
+function integrityLabel(it: Any): [string, string] {
+  const k = it.k;
+  const sub = it.sub;
+  const d = it.d || "";
+  if (k === "game") return [t("int.game"), sub === "present" ? t("int.present") : t("int.missing")];
+  if (k === "runner") return [t("int.runner"), sub === "ok" ? d : t("int.runner_broken")];
+  if (k === "bin") {
+    if (sub === "no_exe") return [t("int.bin"), t("int.bin_noexe")];
+    if (sub === "ok_dlss") return [t("int.bin"), t("int.bin_ok", { n: d })];
+    if (sub === "no_dlss") return [t("int.bin"), t("int.bin_nodlss")];
+    return [t("int.bin"), t("int.bin_unused")];
+  }
+  if (k === "junction") return [t("int.junction"), sub === "ok" ? t("int.j_ok") : t("int.j_broken", { d })];
+  return [t("int.folder"), sub === "ok" ? d : t("int.f_notset")];
+}
+
+function renderTools(): string {
+  const diskKeys: Record<string, string> = { logs: "disk.logs", reports: "disk.reports", setups: "disk.setups", backup: "disk.backup", cache: "disk.cache" };
+  const clearKey: Record<string, string> = { logs: "disk.clear_logs", reports: "disk.clear_reports", cache: "disk.clear_cache" };
+  const disks: Any[] = (diskData && Array.isArray(diskData.drives)) ? diskData.drives : [];
+  const drivesHtml = disks.length > 0
+    ? disks.map((d: Any) => {
+        const used = Number(d.used_gb) || 0;
+        const total = Number(d.total_gb) || 0;
+        const free = Number(d.free_gb) || 0;
+        const pct = total > 0 ? Math.min(100, (used / total) * 100) : 0;
+        return `<div class="drive-row ${d.active ? "active" : ""}">
+          <div class="drive-head">
+            <span class="drive-letter">${esc(d.drive || "")}${d.active ? ` <em>${esc(t("disk.active"))}</em>` : ""}</span>
+            <span class="drive-free">${esc(t("disk.free_full", { f: free, t: total }))}</span>
+          </div>
+          <div class="drive-bar"><span style="width:${pct.toFixed(1)}%"></span></div>
+          <div class="drive-used">${esc(t("disk.used", { u: used }))}</div>
+        </div>`;
+      }).join("")
+    : `<div class="hint">${diskData ? esc(t("disk.free_full", { f: diskData.free_gb ?? 0, t: diskData.total_gb ?? 0 })) : "…"}</div>`;
+  const diskHtml = !diskData ? `<div class="hint">…</div>` : `
+    <div class="drive-list">${drivesHtml}</div>
+    ${(diskData.items || []).map((d: Any) => `<div class="row">
+      <span class="row-name">${esc(t(diskKeys[d.key] || d.key))}</span>
+      <span class="row-val">${d.files} · ${fmtBytes(d.bytes || 0)}</span>
+      ${clearKey[d.key] ? `<button class="btn small" data-clear="${d.key}">${esc(t(clearKey[d.key]))}</button>` : ""}
+    </div>`).join("")}`;
+  const intHtml = integrity.length === 0 ? `<div class="hint">${esc(t("int.check"))}</div>` : integrity.map((it) => {
+    const [name, detail] = integrityLabel(it);
+    return `<div class="row ${it.ok ? "ok" : "bad"}"><span class="row-mark">${it.ok ? "✔" : "✖"}</span><span class="row-name">${esc(name)}</span><span class="row-val">${esc(detail)}</span></div>`;
+  }).join("");
+  const procHtml = procItems.length === 0 ? `<div class="hint">${esc(t("proc.hint"))}</div>` : procItems.map((p: Any) =>
+    `<label class="row proc-row"><input type="checkbox" data-pid="${p.pid}" ${procSelected.has(p.pid) ? "checked" : ""}/><span class="row-name">${esc(p.name)}</span><span class="row-val">${p.mb} MB</span><span class="row-pid">#${p.pid}</span></label>`).join("");
+  const ovHtml = overlayItems.length === 0 ? `<div class="hint">${esc(t("ov.none"))}</div>` : overlayItems.map((o: Any) => {
+    const noteKey = o.id === "discord" ? "ov.discord" : o.id === "nvidia" ? "ov.nvidia" : o.id === "gamebar" ? "ov.gamebar" : o.id === "rtss" ? "ov.rtss" : "ov.obs";
+    const hits = (o.hits || []).map((h: Any) => h.name).join(", ");
+    const sel = ovSelected.has(o.id);
+    return `<label class="row ov-row ${o.running ? "bad" : "ok"} ${sel ? "sel" : ""}">
+      <input type="checkbox" data-ov="${esc(o.id)}" ${sel ? "checked" : ""} />
+      <span class="row-name">${esc(o.label)}</span>
+      <span class="row-val">${o.running ? esc(hits) : "—"} · ${esc(t(noteKey))}</span>
+    </label>`;
+  }).join("");
+  const vaultHtml = vaultFiles.length === 0 ? `<div class="hint">${esc(t("vault.none"))}</div>` : vaultFiles.map((f) => `
+    <div class="row"><span class="row-name">${esc(f)}</span><button class="btn small primary" data-vault="${esc(f)}">${esc(t("set_active"))}</button></div>`).join("");
+  const crashHtml = crashData ? `
+    ${(crashData.errors && crashData.errors.length ? `<div class="err-list">${crashData.errors.map((e: string) => `<div>• ${esc(e)}</div>`).join("")}</div>` : `<div class="row ok"><span class="row-mark">✔</span><span>${esc(t("crash.ok"))}</span></div>`)}
+    ${(crashData.hotspots && crashData.hotspots.length ? `<div class="warn-block"><b>${esc(t("crash.hot"))}</b>${crashData.hotspots.map((h: string) => `<div>• ${esc(h)}</div>`).join("")}</div>` : "")}
+    ${(crashData.empty_dlls && crashData.empty_dlls.length ? `<div class="warn-block"><b>${esc(t("crash.dlls"))}</b> ${esc(crashData.empty_dlls.join(", "))}</div>` : "")}` : "";
+  const crashLogHtml = crashLog.length ? `<pre class="logbox small-box">${esc(crashLog.join("\r\n"))}</pre>` : "";
+  return `<section class="page">
+    <div class="page-head"><div><h1 class="page-title">${esc(t("tools.title"))}</h1></div></div>
+    <div class="grid-2 tools-grid">
+      <div class="card">
+        <div class="card-head"><h3>${esc(t("sh.title"))}</h3><div class="row-btns">
+          <button class="btn small" id="btnShRescan">${esc(t("sh.rescan"))}</button>
+          <button class="btn small primary" id="btnShImport">${esc(t("sh.import_larp"))}</button>
+          <button class="btn small" id="btnShCnf">${esc(t("sh.import_cnf"))}</button>
+        </div></div>
+        <div class="hint">${esc(t("sh.intro"))}</div>
+        ${shaderData.map((s) => `<div class="row"><span class="row-name">${esc(shaderLine(s))}</span></div>`).join("")}
+        <label class="checkline"><input type="checkbox" id="chkDstorage" checked/> <span>${esc(t("sh.dstorage"))}</span></label>
+        ${shaderLog ? `<pre class="logbox small-box" id="shaderLog">${esc(shaderLog)}</pre>` : ""}
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>${esc(t("int.title"))}</h3><div class="row-btns">
+          <button class="btn small primary" id="btnIntCheck">${esc(t("int.check"))}</button>
+          <button class="btn small" id="btnIntFix">${esc(t("int.fix"))}</button>
+        </div></div>
+        <div id="intList">${intHtml}</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>${esc(t("disk.title"))}</h3><button class="btn small" id="btnDiskRefresh">${esc(t("refresh"))}</button></div>
+        ${diskHtml}
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>${esc(t("proc.title"))}</h3><div class="row-btns">
+          <button class="btn small" id="btnProcRefresh">${esc(t("proc.refresh"))}</button>
+          <button class="btn small danger" id="btnProcClose">${esc(t("proc.close"))}</button>
+        </div></div>
+        <div class="hint">${esc(t("proc.hint"))}</div>
+        <div class="proc-list">${procHtml}</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>${esc(t("ov.title"))}</h3><div class="row-btns">
+          <button class="btn small" id="btnOvScan">${esc(t("sh.rescan"))}</button>
+          <button class="btn small danger" id="btnOvDisable">${esc(t("ov.disable"))}</button>
+        </div></div>
+        <div class="proc-list">${ovHtml}</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>${esc(t("vault.title"))}</h3><button class="btn small" id="btnVaultOpen">${esc(t("vault.open"))}</button></div>
+        ${vaultHtml}
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>${esc(t("crash.title"))}</h3><div class="row-btns">
+          <button class="btn small primary" id="btnCrashRun">${esc(t("crash.run"))}</button>
+          <button class="btn small" id="btnCrashFix">${esc(t("crash.fix"))}</button>
+        </div></div>
+        ${crashHtml}${crashLogHtml}
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>${esc(t("report.title"))}</h3></div>
+        <div class="hint">${esc(t("report.desc"))}</div>
+        <div class="row-btns wrap">
+          <button class="btn small primary" id="btnReport">${esc(t("report.make"))}</button>
+          <button class="btn small" id="btnWarm" title="${esc(t("warm.hint"))}">${esc(t("warm.btn"))}</button>
+          <button class="btn small" id="btnDataFolder">${esc(t("data_folder"))}</button>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
+function bindTools() {
+  const rerender = () => paint(false);
+  $("#btnShRescan")?.addEventListener("click", async () => { await loadShaders(); rerender(); });
+  const importShaders = async (which: string) => {
+    const ds = ($("#chkDstorage") as HTMLInputElement | null)?.checked ?? true;
+    shaderLog = t("sh.copying", { src: which === "cnf" ? "CNF-Larp" : "Larp" });
+    rerender();
+    try {
+      const res = await invite("shaders_import", { which, dstorage: ds });
+      if (res.ok) {
+        shaderLog = t("sh.done") + "\r\n" + (res.log || "");
+        toast(t("sh.done"), "ok");
+        playCue("ok");
+      } else {
+        shaderLog = t("sh.error", { e: res.error || res.code || "?" });
+        toast(shaderLog, "error");
+        playCue("error");
+      }
+    } catch (e) { shaderLog = t("sh.error", { e: String(e) }); toast(shaderLog, "error"); }
+    await loadShaders();
+    await rerender();
+  };
+  $("#btnShImport")?.addEventListener("click", () => importShaders("larp"));
+  $("#btnShCnf")?.addEventListener("click", () => importShaders("cnf"));
+
+  $("#btnIntCheck")?.addEventListener("click", async () => {
+    try { integrity = (await invite("integrity_cmd", { gameDir })).items || []; } catch { integrity = []; }
+    rerender();
+  });
+  $("#btnIntFix")?.addEventListener("click", async () => {
+    try {
+      const res = await invite("integrity_fix");
+      const n = (res.fixed || []).length;
+      toast(n ? res.fixed.join("; ") : t("int.j_ok"), n ? "ok" : "info");
+      integrity = (await invite("integrity_cmd", { gameDir })).items || [];
+      rerender();
+    } catch (e) { toast(String(e), "error"); }
+  });
+
+  $("#btnDiskRefresh")?.addEventListener("click", async () => { await loadDisk(); rerender(); });
+  document.querySelectorAll<HTMLElement>("[data-clear]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const what = b.dataset.clear || "";
+      if (what === "cache") {
+        const ok = await confirmModal(t("confirm.clear_cache"));
+        if (!ok) return;
+      }
+      try {
+        const res = await invite("disk_clear", { kind: what });
+        toast(t("disk.cleared", { n: res.removed || 0, sz: fmtBytes(res.bytes || 0) }), "ok");
+        await loadDisk();
+        rerender();
+      } catch (e) { toast(String(e), "error"); }
+    });
+  });
+
+  document.querySelectorAll<HTMLInputElement>("input[data-ov]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const id = cb.dataset.ov || "";
+      if (cb.checked) ovSelected.add(id); else ovSelected.delete(id);
+      cb.closest(".ov-row")?.classList.toggle("sel", cb.checked);
+    });
+  });
+  document.querySelectorAll<HTMLInputElement>(".proc-row input[type=checkbox]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const pid = parseInt(cb.dataset.pid || "0", 10);
+      if (cb.checked) procSelected.add(pid); else procSelected.delete(pid);
+    });
+  });
+  $("#btnProcRefresh")?.addEventListener("click", async () => { await loadVramProcs(); rerender(); });
+  $("#btnProcClose")?.addEventListener("click", async () => {
+    const pids = Array.from(procSelected);
+    if (pids.length === 0) { toast(t("tw.nothing"), "warn"); return; }
+    try {
+      const res = await invite("close_pids", { pids });
+      toast(t("proc.closed", { n: res.closed || 0, mb: res.freed_mb || 0 }), "ok");
+      procSelected.clear();
+      await loadVramProcs();
+      rerender();
+    } catch (e) { toast(String(e), "error"); }
+  });
+
+  $("#btnOvScan")?.addEventListener("click", async () => { await loadOverlays(); rerender(); });
+  $("#btnOvDisable")?.addEventListener("click", async () => {
+    const ids = overlayItems.map((o: Any) => o.id as string).filter((id) => ovSelected.has(id));
+    if (ids.length === 0) { toast(t("t.ov_none"), "warn"); return; }
+    try {
+      const res = await invite<any>("overlays_disable", { ids });
+      toast(t("ov.closed", { n: (res.closed || []).length }), "ok");
+      playCue("ok");
+      ovSelected.clear();
+      await loadOverlays();
+      rerender();
+    } catch (e) { toast(String(e), "error"); }
+  });
+
+  $("#btnVaultOpen")?.addEventListener("click", () => openFolder(vaultDir));
+  document.querySelectorAll<HTMLElement>("[data-vault]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const f = b.dataset.vault || "";
+      try {
+        const res = await invite("vault_apply", { file: f });
+        if (res.ok) { toast(t("vault.done", { f, n: res.applied || 0 }), "ok"); playCue("ok"); }
+        else {
+          const key = res.error === "no_settings" ? "vault.no_settings" : res.error === "not_found" ? "vault.none" : "";
+          toast(key ? t(key) : String(res.error || "error"), "warn");
+        }
+      } catch (e) { toast(String(e), "error"); }
+    });
+  });
+
+  $("#btnCrashRun")?.addEventListener("click", async () => {
+    try {
+      crashData = await invite("crash_diag", { gameDir });
+      crashLog = [];
+      rerender();
+    } catch (e) { toast(String(e), "error"); }
+  });
+  $("#btnCrashFix")?.addEventListener("click", async () => {
+    try {
+      const res = await invite("crash_fix");
+      crashLog = res.log || [];
+      toast(crashLog.join("\n") || t("sh.done"), "ok");
+      rerender();
+    } catch (e) { toast(String(e), "error"); }
+  });
+  $("#btnReport")?.addEventListener("click", async () => {
+    try {
+      const res = await invite("report_cmd", { gameDir });
+      if (res.ok) { toast(t("report.done", { p: res.path }), "ok"); playCue("ok"); }
+      else toast(String(res.error), "error");
+    } catch (e) { toast(String(e), "error"); }
+  });
+  $("#btnWarm")?.addEventListener("click", async () => {
+    try {
+      const res = await invite("warm_shaders_cmd", { gameDir });
+      if (res.ok) { toast(t("warm.started"), "ok"); playCue("start"); running = true; gameState = "running"; updateStateUI(); }
+      else toast(t("t.no_game"), "warn");
+    } catch (e) { toast(String(e), "error"); }
+  });
+  $("#btnDataFolder")?.addEventListener("click", async () => { try { await invite("open_data_folder"); } catch { /* ignore */ } });
+}
+
+// ---------- TWEAKS ----------
+function tweakName(tw: Any): string {
+  return getLang() === "ru" ? (tw.ru || tw.en || "") : (tw.en || tw.ru || "");
+}
+
+function filteredTweaks(): Any[] {
+  const q = tweakQuery.trim().toLowerCase();
+  return tweaks.filter((tw) => {
+    if (tweakRisk !== "all" && tw.risk !== tweakRisk) return false;
+    if (!q) return true;
+    const hay = [tw.ru, tw.en, tw.group, groupName(tw.group), tw.path, tw.name].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function tweaksListHtml(): string {
+  const list = filteredTweaks();
+  if (list.length === 0) return `<div class="hint">${esc(t("nothing_found"))}</div>`;
+  return list.map((tw) => {
+    const risk = tw.risk || "safe";
+    return `<label class="tw-row risk-${esc(risk)} ${selectedTweaks.has(tw.id) ? "sel" : ""}" title="${esc(tw.path + "\\" + tw.name + " = " + tw.value)}">
+      <input type="checkbox" data-tw="${esc(tw.id)}" ${selectedTweaks.has(tw.id) ? "checked" : ""}/>
+      <span class="tw-name">${esc(tweakName(tw))}</span>
+      <span class="tw-group">${esc(groupName(tw.group || ""))}</span>
+      <span class="tw-risk">${esc(t("tw.risk." + risk))}</span>
+    </label>`;
+  }).join("");
+}
+
+function renderTweaks(): string {
+  const list = filteredTweaks();
+  const riskOpts: [string, string][] = [["all", t("tw.risk.all")], ["safe", t("tw.risk.safe")], ["warn", t("tw.risk.warn")], ["danger", t("tw.risk.danger")]];
+  const setupsHtml = setups.length === 0 ? `<div class="hint">${esc(t("tw.setup_none"))}</div>` : setups.map((s: Any) => {
+    const name = typeof s === "string" ? s : s.file || s.name;
+    return `<div class="row"><span class="row-name">${esc(name)}</span>
+      <span class="row-btns"><button class="btn small primary" data-setup-apply="${esc(name)}">${esc(t("tw.setup_apply"))}</button>
+      <button class="btn small" data-setup-del="${esc(name)}">${esc(t("tw.setup_del"))}</button></span></div>`;
+  }).join("");
+  return `<section class="page">
+    <div class="page-head"><div><h1 class="page-title">${esc(t("tw.title"))}</h1></div></div>
+    <div class="card">
+      <div class="tw-toolbar">
+        <input class="input grow" id="twSearch" placeholder="${esc(t("tw.search"))}" value="${esc(tweakQuery)}"/>
+        <select class="input select" id="twRisk">${riskOpts.map(([v, l]) => `<option value="${v}" ${tweakRisk === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        <button class="btn primary" id="twApply">${esc(t("tw.apply"))}</button>
+        <button class="btn ghost" id="twRollback">${esc(t("tw.rollback"))}</button>
+        <span class="hint" id="twCount">${esc(t("tw.count", { a: tweaks.length, b: list.length }))}</span>
+      </div>
+      <div class="tw-list" id="twList">${tweaksListHtml()}</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>${esc(t("tw.setups"))}</h3></div>
+      <div class="tw-toolbar">
+        <input class="input" id="setupName" placeholder="${esc(t("tw.setup_name"))}"/>
+        <button class="btn primary" id="setupSave">${esc(t("tw.setup_save"))}</button>
+      </div>
+      <div id="setupList">${setupsHtml}</div>
+    </div>
+  </section>`;
+}
+
+function bindTweakList() {
+  const listEl = $("#twList");
+  if (!listEl) return;
+  listEl.querySelectorAll<HTMLInputElement>("input[data-tw]").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const id = cb.dataset.tw || "";
+      if (cb.checked) selectedTweaks.add(id); else selectedTweaks.delete(id);
+      const row = cb.closest(".tw-row");
+      row?.classList.toggle("sel", cb.checked);
+    });
+  });
+  const cnt = $("#twCount");
+  if (cnt) cnt.textContent = t("tw.count", { a: tweaks.length, b: filteredTweaks().length });
+}
+
+async function applySelectedTweaks(silent = false): Promise<boolean> {
+  const ids = Array.from(selectedTweaks);
+  if (ids.length === 0) { toast(t("tw.nothing"), "warn"); return false; }
+  const danger = ids.filter((id) => tweakMap.get(id)?.risk === "danger").length;
+  if (danger > 0) {
+    const ok = await confirmModal(t("tw.danger_confirm", { n: danger }));
+    if (!ok) return false;
+  }
+  try {
+    const res = await invite("apply_tweaks", { ids });
+    if (!silent) toast(t("tw.applied", { ok: res.ok, fail: res.fail }), res.fail ? "warn" : "ok");
+    playCue(res.fail ? "warn" : "ok");
+    return true;
+  } catch (e) { toast(String(e), "error"); return false; }
+}
+
+function bindSetups() {
+  $("#setupList")?.querySelectorAll<HTMLElement>("[data-setup-apply]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const file = b.dataset.setupApply || "";
+      try {
+        const res = await invite("setup_apply", { file });
+        if (!res.ok) { toast(t("nothing_found"), "warn"); return; }
+        const ids: string[] = Array.isArray(res.tweaks) ? res.tweaks : [];
+        selectedTweaks = new Set(ids);
+        if (res.game && runtime) {
+          profile = { ...profile, ...res.game, profile: profile.profile };
+          try { await invite("save_profile", { profile }); } catch { /* ignore */ }
+        }
+        await applySelectedTweaks(false);
+        paint(false);
+      } catch (e) { toast(String(e), "error"); }
+    });
+  });
+  $("#setupList")?.querySelectorAll<HTMLElement>("[data-setup-del]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const file = b.dataset.setupDel || "";
+      const ok = await confirmModal(t("tw.setup_confirm", { n: file }));
+      if (!ok) return;
+      try { await invite("setup_delete", { file }); await loadSetups(); paint(false); } catch { /* ignore */ }
+    });
+  });
+}
+
+function bindTweaks() {
+  bindTweakList();
+  $("#twSearch")?.addEventListener("input", (e: Event) => {
+    tweakQuery = (e.target as HTMLInputElement).value;
+    const l = $("#twList");
+    if (l) l.innerHTML = tweaksListHtml();
+    bindTweakList();
+  });
+  $("#twRisk")?.addEventListener("change", (e: Event) => {
+    tweakRisk = (e.target as HTMLSelectElement).value;
+    const l = $("#twList");
+    if (l) l.innerHTML = tweaksListHtml();
+    bindTweakList();
+  });
+  $("#twApply")?.addEventListener("click", async () => { await applySelectedTweaks(false); });
+  $("#twRollback")?.addEventListener("click", async () => {
+    try {
+      const res = await invite("rollback_tweaks");
+      if (res.ok) { toast(t("tw.restored", { n: res.restored || 0 }), "ok"); playCue("ok"); }
+      else toast(t("tw.no_backup"), "warn");
+    } catch (e) { toast(String(e), "error"); }
+  });
+  $("#setupSave")?.addEventListener("click", async () => {
+    const nameEl = $("#setupName") as HTMLInputElement | null;
+    const name = (nameEl?.value || "").trim() || ("setup-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, ""));
+    try {
+      const res = await invite("setup_save", { name, ids: Array.from(selectedTweaks), game: { ...profile } });
+      if (res.ok) {
+        toast(t("tw.setup_saved", { n: name }), "ok");
+        if (nameEl) nameEl.value = "";
+        await loadSetups();
+        paint(false);
+      }
+    } catch (e) { toast(String(e), "error"); }
+  });
+  bindSetups();
+}
+
+// ---------- STATS ----------
+function renderStats(): string {
+  let body = "";
+  if (statsLoading || !statsData) {
+    body = `<div class="hint">${esc(t("st.loading"))}</div>`;
+  } else if (!statsData.ok) {
+    body = `<div class="warn-block">${esc(t("st.error", { c: statsData.code || statsData.error || "?" }))}</div>`;
+  } else {
+    const rows = (statsData.rows || []).map((r: Any) => {
+      const when = r.when ? String(r.when).replace("T", " ").slice(0, 16) : "";
+      const assets = (r.assets || []).map((a: Any) => `<div class="stat-asset">└ ${esc(a.name)} · ${a.mb} MB · ${a.count}</div>`).join("");
+      return `<div class="stat-row"><div class="stat-head"><span class="stat-tag">${esc(r.tag)}</span><span class="stat-count">${r.count} ${esc(t("st.downloads"))}</span><span class="stat-when">${esc(when)}</span></div>${assets}</div>`;
+    }).join("");
+    body = `<div class="stat-total">${esc(t("st.total", { n: statsData.total || 0 }))}</div>
+      <div class="hint">${esc(t("st.repo", { s: statsData.stars, f: statsData.forks, i: statsData.issues }))}</div>
+      <div class="stats-list">${rows}</div>`;
+  }
+  return `<section class="page">
+    <div class="page-head"><div><h1 class="page-title">${esc(t("st.title"))}</h1><div class="page-sub">${esc(t("st.hint"))}</div></div>
+      <div class="head-actions"><button class="btn primary" id="btnStatsRefresh">${esc(t("st.refresh"))}</button></div></div>
+    <div class="card">${body}
+      <div class="hint">${esc(t("st.local", { l: cfg.launches || 0, s: "—" }))}</div>
+    </div>
+  </section>`;
+}
+
+function bindStats() {
+  $("#btnStatsRefresh")?.addEventListener("click", async () => {
+    paint(false);
+    await loadStats();
+    paint(false);
+  });
+}
+
+// ---------- LOGS ----------
+function renderLogs(): string {
+  return `<section class="page">
+    <div class="page-head"><div><h1 class="page-title">${esc(t("nav.logs"))}</h1><div class="page-sub">${esc(logPath || "")}</div></div>
+      <div class="head-actions"><button class="btn ghost" id="btnLogRefresh">${esc(t("refresh"))}</button><button class="btn ghost" id="btnLogOpen">${esc(t("logs.open"))}</button></div></div>
+    <div class="card">${renderLogBox("logsBox")}</div>
+    <div class="card"><div class="card-head"><h3>app.log</h3></div><pre class="logbox small-box" id="appLogBox">${esc(appLogText || "—")}</pre></div>
+  </section>`;
+}
+
+function bindLogs() {
+  $("#btnLogRefresh")?.addEventListener("click", async () => {
+    await refreshLog();
+    try { appLogText = (await invite("app_log")).text || ""; } catch { /* ignore */ }
+    paint(false);
+  });
+  $("#btnLogOpen")?.addEventListener("click", () => {
+    const dir = logPath ? logPath.replace(/[\\/][^\\/]+$/, "") : (runtime ? runtime + "\\logs" : "");
+    openFolder(dir);
+  });
+}
+
+// ---------- system chip ----------
+async function pollSystem() {
+  try {
+    const info = await invite("system_info");
+    const g = info.gpu || {};
+    const vram = g.ok ? `${g.vram_used_gb ?? 0}/${g.vram_gb} GB VRAM` : "VRAM —";
+    sysChipCache = `${g.ok ? g.name : "GPU"} · ${vram} · CPU ${info.cpu_pct ?? 0}% · RAM ${info.ram_used_gb ?? 0}/${info.ram_total_gb ?? 0} GB`;
+    const el = $("#chipSys");
+    if (el) el.textContent = sysChipCache;
+  } catch { /* ignore */ }
+}
+
+// ---------- CHAT ----------
+function chatTime(ts: number): string {
+  try { return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; }
+}
+
+function mdLite(src: string): string {
+  const codes: string[] = [];
+  let s = esc(src);
+  s = s.replace(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g, (_m, c) => {
+    const i = codes.length;
+    codes.push(`<pre class="chat-code">${String(c).replace(/\n$/, "")}</pre>`);
+    return `\u0001${i}\u0001`;
+  });
+  s = s.replace(/`([^`\n]+)`/g, `<code class="chat-inline">$1</code>`);
+  s = s.replace(/\*\*([^*]+)\*\*/g, `<b>$1</b>`);
+  s = s.replace(/^#{1,4}\s?(.+)$/gm, `<b class="chat-h">$1</b>`);
+  s = s.replace(/^\s*[-•*]\s+(.+)$/gm, `<div class="chat-li">• $1</div>`);
+  s = s.replace(/^\s*(\d+[.)])\s+(.+)$/gm, `<div class="chat-li">$1 $2</div>`);
+  s = s.replace(/\n{2,}/g, `<div class="chat-gap"></div>`);
+  s = s.replace(/\n/g, `<br>`);
+  s = s.replace(/\u0001(\d+)\u0001/g, (_m, i) => codes[Number(i)] || "");
+  return s;
+}
+
+function aiProviderLabel(): string {
+  return MODEL_LABELS[aiProvider] || t("ai.auto");
+}
+function chatMsgsHtml(): string {
+  const parts: string[] = [];
+  if (chatMsgs.length === 0) {
+    parts.push(`<div class="msg assistant"><div class="msg-avatar ai">AI</div><div class="msg-body"><div class="msg-bubble">${mdLite(t("chat.welcome"))}</div></div></div>`);
+  }
+  chatMsgs.forEach((m, i) => {
+    const reacts = CHAT_EMOJI.map((e) => {
+      const r = (m.reactions || {})[e];
+      const n = r && r.n ? r.n : 0;
+      return `<button class="react ${r && r.mine ? "mine" : ""}" data-react="${i}" data-emoji="${e}" title="${e}">${e}${n > 0 ? `<b>${n}</b>` : ""}</button>`;
+    }).join("");
+    const avatar = m.role === "assistant" ? `<div class="msg-avatar ai">AI</div>` : `<div class="msg-avatar user"><img src="/media/avatar-small.png" alt=""/></div>`;
+    const rate = m.role === "assistant" ? (m.rating
+      ? `<div class="msg-rate"><span class="rated">★ ${m.rating}/10</span></div>`
+      : `<div class="msg-rate"><span class="rate-lbl">${esc(t("rating.title"))}</span><span class="rate-btns">${Array.from({ length: 10 }, (_, k) => `<button class="rate-btn" data-rate="${i}" data-val="${k + 1}">${k + 1}</button>`).join("")}</span></div>`) : "";
+    parts.push(`<div class="msg ${m.role}">
+      ${avatar}
+      <div class="msg-body">
+        <div class="msg-bubble">${mdLite(m.text)}</div>
+        <div class="msg-meta"><span>${esc(chatTime(m.time))}</span>${m.model ? `<span class="msg-model">· ${esc(m.model)}</span>` : ""}<button class="msg-copy" data-copy="${i}" title="copy">⧉</button></div>
+        <div class="msg-reactions">${reacts}</div>
+        ${rate}
+      </div>
+    </div>`);
+  });
+  if (chatBusy) {
+    parts.push(`<div class="msg assistant typing"><div class="msg-avatar ai">AI</div><div class="msg-body"><div class="msg-bubble"><span class="typing-dots"><i></i><i></i><i></i></span> ${esc(chatWait > 0 ? t("chat.wait", { s: chatWait }) : t("chat.thinking"))}</div></div></div>`);
+  }
+  return parts.join("");
+}
+function renderChatMessages() {
+  const box = $("#chatScroll");
+  if (!box) return;
+  box.innerHTML = chatMsgsHtml();
+}
+
+function scrollChat() {
+  const s = $("#chatScroll");
+  if (s) s.scrollTop = s.scrollHeight;
+}
+
+function aiSettingsHtml(): string {
+  if (!chatSettingsOpen) return "";
+  const provs: [string, string][] = [["auto", t("ai.auto")], ["am/laguna-xs-2.1", MODEL_LABELS["am/laguna-xs-2.1"]], ["am/nemotron-3.5-lightning-30b-a3b", MODEL_LABELS["am/nemotron-3.5-lightning-30b-a3b"]], ["am/nemotron-3-nano-omni-30b-a3b-reasoning", MODEL_LABELS["am/nemotron-3-nano-omni-30b-a3b-reasoning"]], ["ag/gemini-2.5-flash-lite", MODEL_LABELS["ag/gemini-2.5-flash-lite"]], ["ag/gemini-3.5-flash-lite", MODEL_LABELS["ag/gemini-3.5-flash-lite"]], ["cc/claude-haiku-5-5", MODEL_LABELS["cc/claude-haiku-5-5"]], ["am/nemotron-3-ultra-550b-a55b", MODEL_LABELS["am/nemotron-3-ultra-550b-a55b"]], ["pollinations", "GPT-6 Luna"]];
+  return `<div class="ai-panel">
+    <div class="ai-panel-head"><b>${esc(t("ai.settings"))}</b><span class="hint">${esc(t("ai.provider"))}</span></div>
+    <div class="ai-prov-grid">${provs.map(([v, k]) => `<button class="ai-prov ${aiProvider === v ? "on" : ""}" data-provider="${v}">${esc(k)}</button>`).join("")}</div>
+    <div class="hint" style="margin-top:6px">${esc(L("Бесплатные модели — без лимита. Платные (Gemini, Claude): " + paidUsed() + "/" + DAILY_PAID_LIMIT + " за сегодня", "Free models — unlimited. Paid (Gemini, Claude): " + paidUsed() + "/" + DAILY_PAID_LIMIT + " today", "Kostenlose Modelle — unbegrenzt. Kostenpflichtig (Gemini, Claude): " + paidUsed() + "/" + DAILY_PAID_LIMIT + " heute", "Modelos gratis — sin límite. De pago (Gemini, Claude): " + paidUsed() + "/" + DAILY_PAID_LIMIT + " hoy"))}</div>
+    <div class="hint vpn-note">${esc(t("ai.vpn_hint"))}</div>
+  </div>`;
+}
+
+function renderChat(): string {
+  const quick = ["chat.q1", "chat.q2", "chat.q3", "chat.q4", "chat.q5", "chat.q6", "chat.q7", "chat.q8", "chat.q9", "chat.q10", "chat.q11", "chat.q12", "chat.q13", "chat.q14"];
+  return `<section class="page chat-page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">${esc(t("chat.title"))}</h1>
+        <div class="page-sub">${esc(t("chat.sub"))}</div>
+      </div>
+      <div class="head-actions">
+        <span class="chip accent chat-model-chip">✦ ${esc(aiProviderLabel())}</span>
+        <button class="btn ghost small" id="btnChatAiSettings">⚙ ${esc(t("ai.settings"))}</button>
+        <button class="btn ghost small" id="btnChatClear">${esc(t("chat.clear"))}</button>
+      </div>
+    </div>
+    <div class="card chat-card">
+      ${aiSettingsHtml()}
+      <div class="chat-scroll" id="chatScroll">${chatMsgsHtml()}</div>
+      <div class="chat-quick">${quick.map((k) => `<button class="chat-q" data-chat-q="${k}">${esc(t(k))}</button>`).join("")}</div>
+      <div class="chat-input-row">
+        <textarea class="chat-input" id="chatInput" rows="1" placeholder="${esc(t("chat.placeholder"))}"></textarea>
+        <button class="btn primary chat-send" id="btnChatSend">${esc(t("chat.send"))}</button>
+      </div>
+      <div class="hint chat-note">${esc(t("chat.context_note"))}</div>
+    </div>
+  </section>`;
+}
+function bindChat() {
+  scrollChat();
+  const send = async () => {
+    const inp = $("#chatInput") as HTMLTextAreaElement | null;
+    const text = (inp?.value || "").trim();
+    if (!text || chatBusy) return;
+    if (inp) inp.value = "";
+    await sendChat(text);
+  };
+  $("#btnChatSend")?.addEventListener("click", send);
+  const inp = $("#chatInput") as HTMLTextAreaElement | null;
+  inp?.addEventListener("keydown", (e: KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+  inp?.addEventListener("input", () => {
+    inp.style.height = "auto";
+    inp.style.height = Math.min(120, inp.scrollHeight) + "px";
+  });
+  document.querySelectorAll<HTMLElement>(".chat-q").forEach((b) => {
+    b.addEventListener("click", () => {
+      const k = b.dataset.chatQ || "";
+      if (k) sendChat(t(k));
+    });
+  });
+  $("#btnChatAiSettings")?.addEventListener("click", () => {
+    chatSettingsOpen = !chatSettingsOpen;
+    playCue("click");
+    paint(false);
+  });
+  document.querySelectorAll<HTMLElement>(".ai-prov").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const v = b.dataset.provider || "auto";
+      aiProvider = v;
+      await persist({ ai_provider: v });
+      playCue("click");
+      paint(false);
+    });
+  });
+  $("#chatScroll")?.addEventListener("click", async (e: MouseEvent) => {
+    const el = e.target as HTMLElement;
+    const rateBtn = el.closest(".rate-btn") as HTMLElement | null;
+    if (rateBtn) {
+      const i = parseInt(rateBtn.dataset.rate || "-1", 10);
+      const val = parseInt(rateBtn.dataset.val || "0", 10);
+      const m = chatMsgs[i];
+      if (!m || m.rating || val < 1) return;
+      m.rating = Math.min(10, Math.max(1, val));
+      saveChat();
+      renderChatMessages();
+      playCue("ok");
+      const q = [...chatMsgs.slice(0, i)].reverse().find((x) => x.role === "user")?.text || "";
+      try {
+        const res: any = await invite("feedback_send", { rating: m.rating, comment: "", question: q, answer: m.text, provider: m.provider || m.model || "" });
+        if (res && res.remote) toast(t("rating.thanks"), "ok"); else toast(t("rating.local"), "warn");
+      } catch { toast(t("rating.local"), "warn"); }
+      return;
+    }
+    const reactBtn = el.closest(".react") as HTMLElement | null;
+    if (reactBtn) {
+      const i = parseInt(reactBtn.dataset.react || "-1", 10);
+      const emoji = reactBtn.dataset.emoji || "";
+      const m = chatMsgs[i];
+      if (!m || !emoji) return;
+      if (!m.reactions) m.reactions = {};
+      const r = m.reactions[emoji] || { n: 0, mine: false };
+      if (r.mine) { r.n = Math.max(0, r.n - 1); r.mine = false; }
+      else { r.n += 1; r.mine = true; }
+      if (r.n <= 0) delete m.reactions[emoji]; else m.reactions[emoji] = r;
+      playCue("click");
+      saveChat();
+      renderChatMessages();
+      return;
+    }
+    const copyBtn = el.closest(".msg-copy") as HTMLElement | null;
+    if (copyBtn) {
+      const i = parseInt(copyBtn.dataset.copy || "-1", 10);
+      const m = chatMsgs[i];
+      if (m) {
+        try { await navigator.clipboard.writeText(m.text); toast(t("t.copied"), "ok"); } catch { /* ignore */ }
+      }
+    }
+  });
+  $("#btnChatClear")?.addEventListener("click", async () => {
+    const ok = await confirmModal(t("chat.clear") + "?");
+    if (!ok) return;
+    chatMsgs = [];
+    saveChat();
+    renderChatMessages();
+  });
+}
+async function buildPcContext(): Promise<string> {
+  const lines: string[] = [];
+  try {
+    const info: Any = await invite("system_info");
+    const g: Any = info.gpu || {};
+    lines.push(g.ok ? `GPU: ${g.name}, ${g.util}%, ${g.temp}C, VRAM ${g.vram_used_gb}/${g.vram_gb}GB` : "GPU: nvidia-smi недоступен");
+    lines.push(`CPU ${info.cpu_pct}%, RAM ${info.ram_used_gb}/${info.ram_total_gb}GB`);
+  } catch { /* ignore */ }
+  try {
+    const d: Any = await invite("disk_report");
+    const ds = (d.drives || []).map((x: Any) => `${x.drive} ${x.free_gb}/${x.total_gb}GB${x.active ? "*" : ""}`).join(" ");
+    if (ds) lines.push(`Диски(свободно/всего): ${ds}`);
+  } catch { /* ignore */ }
+  try {
+    const gs: Any = await invite("game_status");
+    lines.push(`Игра: ${gs.running ? "запущена pid " + (gs.pid || "?") : "не запущена"}${gs.error_line ? "; ошибка: " + String(gs.error_line).slice(0, 120) : ""}`);
+  } catch { /* ignore */ }
+  lines.push(`Игра в: ${gameDir || "нет"}; раннер: ${runtime || "нет"} (${runtimeKind})`);
+  if (runners.length) lines.push(`Раннеры: ${runners.map((r: Any) => `${r.name}[${r.kind}]`).join(", ")}`);
+  lines.push(`Настройки: ${profile.profile || "?"} fps=${profile.fps || "?"} budget=${profile.budget || "?"} upscaler=${profile.upscaler || "?"} fg=${profile.fg || "?"}; оверлей=${!!overlayVisible}`);
+  try {
+    const v: Any = await invite("vram_candidates");
+    const it = (v.items || []).slice(0, 5).map((p: Any) => `${p.name} ${p.mb}MB`).join(", ");
+    if (it) lines.push(`Топ VRAM/RAM: ${it}`);
+  } catch { /* ignore */ }
+  try {
+    const c: Any = await invite("crash_diag", { gameDir });
+    const errs: string[] = (c.errors || []).slice(0, 3), hot: string[] = (c.hotspots || []).slice(0, 3), dlls: string[] = (c.empty_dlls || []).slice(0, 4);
+    if (errs.length || hot.length || dlls.length) lines.push((`Краши: ${errs.join(" | ") || "нет"}${hot.length ? "; места: " + hot.join(" | ") : ""}${dlls.length ? "; пустые DLL: " + dlls.join(",") : ""}`).slice(0, 420));
+  } catch { /* ignore */ }
+  try {
+    const lg: Any = await invite("read_play_log_cmd");
+    const raw = String(lg.text || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    const imp = raw.filter((s) => /(error|err\b|fail|crash|exception|fatal|warn|assert|d3d|gpu|vulkan)/i.test(s));
+    const uniq = Array.from(new Set([...imp.slice(-5), ...raw.slice(-5)])).slice(-8).join(" | ");
+    if (uniq) lines.push(("Лог (важное): " + uniq).slice(0, 650));
+  } catch { /* ignore */ }
+  return lines.join("\n").slice(0, 1800);
+}
+
+function localAdvice(): string {
+  const out: string[] = [];
+  if (sysChipCache) out.push(`• ${sysChipCache}`);
+  const ds: Any[] = (diskData && Array.isArray(diskData.drives)) ? diskData.drives : [];
+  if (ds.length) out.push(`• ${t("disk.drives")}: ` + ds.map((d) => `${d.drive} ${d.free_gb}/${d.total_gb} GB`).join(", "));
+  out.push(`• ${gameDir ? t("notify.game_found", { p: gameDir }) : t("notify.game_missing")}`);
+  out.push(`• ${t("chat.off_1")}`);
+  out.push(`• ${t("chat.off_2")}`);
+  out.push(`• ${t("chat.off_3")}`);
+  return out.join("\n");
+}
+
+function offlineDiagnostics(err: string): string {
+  return t("chat.offline", { e: err }) + "\n\n" + localAdvice();
+}
+
+async function requestAI(msgs: any[]): Promise<any> {
+  const clean = msgs.map((m) => ({ role: m.role, content: m.content }));
+  let last: any = { ok: false, error: "no_provider" };
+  const anyModel = async (model: string) => {
+    try {
+      const res: any = await invite("anymodel_chat", { messages: clean, model });
+      if (res && res.ok && res.reply) return { ...res, provider: "anymodel", model: res.model || model };
+      last = { ...(res || { ok: false }), provider: "anymodel", model };
+    } catch (e) { last = { ok: false, error: String(e), provider: "anymodel", model }; }
+    return null;
+  };
+  const pollinations = async () => {
+    const r = await pollinationsChat(msgs);
+    if (r) return r;
+    last = { ...lastErrPoll, anymodel_error: last && last.provider === "anymodel" ? (last.error || "") : "" };
+    return null;
+  };
+  if (aiProvider === "pollinations") return (await pollinations()) || last;
+  if (Object.prototype.hasOwnProperty.call(MODEL_LABELS, aiProvider)) {
+    const r = await anyModel(aiProvider);
+    return r || last;
+  }
+  for (const m of AUTO_ANY_MODELS) {
+    const r = await anyModel(m);
+    if (r) return r;
+  }
+  return (await pollinations()) || last;
+}
+
+async function pollinationsChat(msgs: any[]): Promise<any> {
+  let res: any = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    res = await invite("chat_send", { messages: msgs, model: "openai" });
+    if (res && res.ok) break;
+    if (res && res.rate && attempt < 2) {
+      const waitSec = Math.min(90, Math.max(1, Number(res.retry_after) || 45));
+      for (let left = waitSec; left > 0; left--) {
+        chatWait = left;
+        renderChatMessages();
+        scrollChat();
+        await sleep(1000);
+      }
+      chatWait = 0;
+      renderChatMessages();
+      continue;
+    }
+    break;
+  }
+  if (res && res.ok && res.reply) return { ...res, provider: "pollinations", model: res.model || "gpt-6-luna" };
+  lastErrPoll = { ...(res || { ok: false, error: "error" }), provider: "pollinations", vpn: true };
+  return null;
+}
+let lastErrPoll: any = { ok: false, error: "error", provider: "pollinations" };
+const chatTimes: number[] = [];
+function paidKey(): string { return paidDailyKey(new Date()); }
+function paidUsed(): number { try { return parseInt(localStorage.getItem(paidKey()) || "0", 10) || 0; } catch { return 0; } }
+function bumpPaid(): void { try { localStorage.setItem(paidKey(), String(paidUsed() + 1)); } catch { /* ignore */ } }
+const OFFTOPIC_RE = /(домашк|гдз|реши\s+задач|помоги\s+с\s+урок|сочинен|реферат|эссе|стих|анекдот|шутк|столиц[аеы]\s+росси|2\s*\+\s*2|сколько\s+будет\s+\d|переведи|translate|погод|гороскоп|рецепт|сериал|фильм|музык|песн|порно|секс|ставк|казино|крипт|заработ|президент|политик|выбор[ыа]|войн|теракт|религи|любов|свидан|кто\s+ты|сколько\s+тебе\s+лет|напиши\s+программ|сделай\s+сайт)/i;
+const TECH_RE = /(fps|пк|комп|видеокарт|gpu|cpu|ram|vram|озу|процессор|gta|гта|лаунчер|larpx|краш|вылет|ошибк|тормоз|лаг|фриз|производительн|настройк|раннер|larp|vodka|мод|шейдер|оверлей|драйвер|диск|память|виндовс|windows|игр[ауые]|запуск|скач|обнов|стрим|dlss|fsr|разрешени|температур|перегрев|монитор|интернет|сеть|ping|пинг)/i;
+function chatGuard(q: string): string | null {
+  const now = Date.now();
+  while (chatTimes.length && now - chatTimes[0] > 60000) chatTimes.shift();
+  if (chatTimes.length && now - chatTimes[chatTimes.length - 1] < 2000) return L("Слишком часто! Подожди пару секунд и повтори.", "Too fast! Wait a couple of seconds.", "Zu schnell! Warte kurz.", "¡Demasiado rápido! Espera un par de segundos.");
+  if (chatTimes.length >= 10) return L("Слишком много сообщений за минуту. Перерыв 30 секунд.", "Too many messages per minute. Pause 30 seconds.", "Zu viele Nachrichten pro Minute. 30 Sekunden Pause.", "Demasiados mensajes por minuto. Pausa 30 segundos.");
+  const s = q.toLowerCase().trim();
+  if (s.length > 600) return L("Слишком длинное сообщение — до 600 символов.", "Message too long — max 600 characters.", "Nachricht zu lang — max. 600 Zeichen.", "Mensaje demasiado largo — máx. 600 caracteres.");
+  const prevUser = [...chatMsgs].reverse().find((m) => m.role === "user");
+  if (prevUser && String(prevUser.text).trim().toLowerCase() === s && now - prevUser.time < 20000) return L("Ты только что отправил это же сообщение. Не флуди 🙂", "You just sent the same message. No flooding 🙂", "Du hast gerade dieselbe Nachricht gesendet. Kein Spam 🙂", "Acabas de enviar el mismo mensaje. Sin spam 🙂");
+  const mathOnly = /^[\d\s()+*\-\/=.,?]+$/.test(s);
+  if (mathOnly || (OFFTOPIC_RE.test(s) && !TECH_RE.test(s))) return L("Я помогаю только с лаунчером LarpX, GTA VI, компьютером и производительностью. Школьные задачи, политика, рецепты, переводы и прочий оффтоп — не ко мне 🙂", "I only help with the LarpX launcher, GTA VI, PC and performance. Homework, politics, recipes, translations and other off-topic — not for me 🙂", "Ich helfe nur bei LarpX, GTA VI, PC und Performance. Hausaufgaben, Politik, Rezepte, Übersetzungen und anderes Off-Topic — nicht bei mir 🙂", "Solo ayudo con LarpX, GTA VI, PC y rendimiento. Deberes, política, recetas, traducciones y otros temas fuera de lugar — no conmigo 🙂");
+  chatTimes.push(now);
+  return null;
+}
+async function sendChat(rawText: string) {
+  const q = rawText.trim();
+  if (!q || chatBusy) return;
+  const guard = chatGuard(q);
+  if (guard) {
+    chatMsgs.push({ role: "user", text: q, time: Date.now(), reactions: {} });
+    chatMsgs.push({ role: "assistant", text: guard, time: Date.now(), reactions: {} });
+    if (chatMsgs.length > 80) chatMsgs = chatMsgs.slice(-80);
+    saveChat(); renderChatMessages(); scrollChat(); playCue("warn"); return;
+  }
+  if (PAID_MODELS.includes(aiProvider) && paidUsed() >= DAILY_PAID_LIMIT) {
+    chatMsgs.push({ role: "user", text: q, time: Date.now(), reactions: {} });
+    chatMsgs.push({ role: "assistant", text: L("Дневной лимит платных моделей исчерпан (" + DAILY_PAID_LIMIT + "/" + DAILY_PAID_LIMIT + "). Выбери бесплатную модель или попробуй завтра.", "Daily limit for paid models is used up (" + DAILY_PAID_LIMIT + "/" + DAILY_PAID_LIMIT + "). Pick a free model or try tomorrow.", "Tageslimit für kostenpflichtige Modelle erreicht (" + DAILY_PAID_LIMIT + "/" + DAILY_PAID_LIMIT + "). Wähle ein kostenloses Modell oder versuche es morgen.", "Límite diario de modelos de pago agotado (" + DAILY_PAID_LIMIT + "/" + DAILY_PAID_LIMIT + "). Elige un modelo gratis o inténtalo mañana."), time: Date.now(), reactions: {} });
+    if (chatMsgs.length > 80) chatMsgs = chatMsgs.slice(-80);
+    saveChat(); renderChatMessages(); scrollChat(); playCue("warn"); return;
+  }
+  chatMsgs.push({ role: "user", text: q, time: Date.now(), reactions: {} });
+  saveChat();
+  chatBusy = true;
+  chatWait = 0;
+  renderChatMessages();
+  scrollChat();
+  playCue("click");
+  let reply = "";
+  let modelNote = "";
+  let providerNote = "";
+  try {
+    const ctx = await buildPcContext();
+    const sys = `Ты — ИИ-помощник лаунчера LarpX Next для GTA VI (PC-рекомпилятор; раннеры Larp/larpcity, CNF-Larp, VODKA). Отвечай кратко, по делу, на языке пользователя, списками. Используй только реальные данные ниже, не выдумывай цифры. Помогай только с лаунчером, игрой, ПК и производительностью; на оффтоп вежливо откажи. Настройки: профиль Series S/X, бюджет стриминга, пресеты, settings.ini, оверлей, твики, инструменты (шейдеры, диск, VRAM, краш-диагностика).\nДАННЫЕ ПК:\n${ctx}`;
+    const msgs = [
+      { role: "system", content: sys },
+      ...chatMsgs.slice(-4).map((m) => ({ role: m.role, content: m.text })),
+    ];
+    const res: any = await requestAI(msgs);
+    chatWait = 0;
+    if (res && res.ok && res.reply) {
+      reply = String(res.reply);
+      modelNote = res.model ? String(res.model) : "";
+      providerNote = res.provider ? String(res.provider) : "";
+      if (PAID_MODELS.includes(aiProvider)) bumpPaid();
+      playCue("ok");
+    } else {
+      const err = String(res && res.error ? res.error : "unknown");
+      const prov = res && res.provider ? res.provider : "";
+      if (res && res.rate) {
+        reply = t("chat.rate_still", { s: res.retry_after || 45 }) + "\n\n" + localAdvice();
+      } else if (prov === "pollinations" && res && res.vpn) {
+        reply = `${t("chat.offline", { e: (res && res.anymodel_error) || err })}\n\n${t("ai.vpn_hint")}\n\n${localAdvice()}`;
+      } else {
+        reply = `${t("chat.no_provider")}\n\n${localAdvice()}`;
+      }
+      playCue("warn");
+    }
+  } catch (e) {
+    chatWait = 0;
+    reply = offlineDiagnostics(String(e));
+  }
+  chatBusy = false;
+  lastQ = q;
+  lastA = reply;
+  lastProvider = providerNote || modelNote;
+  chatMsgs.push({ role: "assistant", text: reply, time: Date.now(), reactions: {}, model: modelNote || undefined, provider: providerNote || undefined });
+  if (chatMsgs.length > 80) chatMsgs = chatMsgs.slice(-80);
+  saveChat();
+  renderChatMessages();
+  scrollChat();
+}
+// ---------- splash & startup notifications ----------
+function splashSet(key: string, pct: number) {
+  const s = $("#splashStatus");
+  if (s) s.textContent = t(key);
+  const b = $("#splashProgress") as HTMLElement | null;
+  if (b) b.style.width = `${pct}%`;
+}
+function hideSplash() {
+  const el = $("#splash");
+  if (!el) return;
+  el.classList.add("done");
+  setTimeout(() => el.remove(), 700);
+}
+
+function showTelegramModal() {
+  const modal = $("#modal") as HTMLElement | null;
+  const box = $("#modalBox") as HTMLElement | null;
+  if (!modal || !box) return;
+  const tg = cfg.telegram || "https://t.me/larpxcommunity";
+  box.innerHTML = `<div class="tg-modal">
+    <div class="tg-icon"><img src="/media/telegram.png" alt=""/></div>
+    <div class="tg-title">${esc(t("notify.tg_title"))}</div>
+    <div class="tg-text">${esc(t("notify.tg_text"))}</div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="tgLater">${esc(t("notify.later"))}</button>
+      <button class="btn tg-go" id="tgGo">${esc(t("notify.tg_btn"))}</button>
+    </div>
+  </div>`;
+  modal.classList.add("open");
+  const close = () => { modal.classList.remove("open"); };
+  $("#tgLater")?.addEventListener("click", () => { playCue("click"); close(); });
+  $("#tgGo")?.addEventListener("click", () => { openUrl(tg); playCue("ok"); close(); });
+  modal.onclick = (e: MouseEvent) => { if (e.target === modal) close(); };
+}
+
+function startupNotifications() {
+  if (cfg.notify === false) return;
+  const list = runners.filter((r) => r && r.kind !== "none");
+  if (gameDir) toast(t("notify.game_found", { p: gameDir }), "ok");
+  else toast(t("notify.game_missing"), "warn");
+  setTimeout(() => {
+    if (list.length) toast(t("notify.runners_found", { l: list.map((r) => portInfo(r).title).join(", ") }), "ok");
+    else toast(t("notify.runners_none"), "warn");
+  }, 500);
+  setTimeout(() => { if (!chatBusy) showTelegramModal(); }, 1300);
+}
+
+
+// ---------- UPDATE MODAL ----------
+function showUpdateModal() {
+  const modal = $("#modal") as HTMLElement | null;
+  const box = $("#modalBox") as HTMLElement | null;
+  if (!modal || !box) return;
+  const ver = updateInfo.latest || "";
+  box.innerHTML = `<div class="upd-modal">
+    <div class="upd-ic">⬆</div>
+    <div class="upd-title">${esc(L("Вышла новая версия", "New version available", "Neue Version verfügbar", "Nueva versión disponible"))} ${esc(ver)}</div>
+    <div class="upd-text">${esc(L("Чтобы играть и пользоваться ИИ без ошибок, обнови LarpX Next. Лаунчер скачает и установит обновление сам.", "Update LarpX Next to keep everything working. The launcher will download and install it automatically.", "Aktualisiere LarpX Next, damit alles funktioniert. Der Launcher lädt und installiert das Update selbst.", "Actualiza LarpX Next para que todo funcione. El launcher descargará e instalará la actualización solo."))}</div>
+    <div class="upd-bar"><i id="updBar"></i></div>
+    <div class="upd-status" id="updStatus">${esc(L("Текущая версия: ", "Current version: ", "Aktuelle Version: ", "Versión actual: "))}${esc(version)}</div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="btnUpdateGithub">GitHub</button>
+      <button class="btn primary" id="btnInstallUpdate">${esc(L("Обновить сейчас", "Update now", "Jetzt aktualisieren", "Actualizar ahora"))}</button>
+    </div>
+  </div>`;
+  modal.classList.add("open");
+  modal.onclick = null;
+  $("#btnUpdateGithub")?.addEventListener("click", () => { if (updateInfo.url) openUrl(updateInfo.url); });
+  $("#btnInstallUpdate")?.addEventListener("click", async () => {
+    const url = updateInfo.asset || "";
+    const st = $("#updStatus"); const bar = $("#updBar");
+    if (!url) { if (st) st.textContent = L("Не найден файл обновления — открой GitHub.", "Update file not found — open GitHub.", "Update-Datei nicht gefunden — öffne GitHub.", "No se encontró el archivo — abre GitHub."); return; }
+    const btn = $("#btnInstallUpdate") as HTMLButtonElement | null; if (btn) btn.disabled = true;
+    if (st) st.textContent = L("Скачиваю обновление…", "Downloading update…", "Lade Update herunter…", "Descargando actualización…");
+    let pct = 8; const iv = setInterval(() => { pct = Math.min(90, pct + 4); if (bar) (bar as HTMLElement).style.width = pct + "%"; }, 900);
+    try {
+      const res: Any = await invite("install_update", { url });
+      clearInterval(iv);
+      if (res && res.ok) {
+        if (bar) (bar as HTMLElement).style.width = "100%";
+        if (st) st.textContent = L("Устанавливаю и перезапускаю…", "Installing and restarting…", "Installiere und starte neu…", "Instalando y reiniciando…");
+      } else {
+        if (st) st.textContent = L("Ошибка: ", "Error: ", "Fehler: ", "Error: ") + String(res && res.error ? res.error : "?");
+        if (btn) btn.disabled = false;
+      }
+    } catch (e) {
+      clearInterval(iv);
+      if (st) st.textContent = L("Ошибка: ", "Error: ", "Fehler: ", "Error: ") + String(e);
+      if (btn) btn.disabled = false;
+    }
+  });
+}
+
+// ---------- NEWS ----------
+const NEWS: Any[] = [
+  { v: "3.3.0", d: "16.12.2026", items: [
+    L("Новая архитектура: сетевой слой net.rs, модули community.rs и update.rs с юнит-тестами", "New architecture: net.rs network layer, community.rs and update.rs modules with unit tests", "Neue Architektur: net.rs-Netzwerkschicht, Module community.rs und update.rs mit Unit-Tests", "Nueva arquitectura: capa net.rs, módulos community.rs y update.rs con pruebas"),
+    L("Конфигурация ИИ вынесена в aiConfig.ts; добавлены CI, скрипты сборки/версии/проверки i18n", "AI config moved to aiConfig.ts; added CI, build/version/i18n scripts", "KI-Konfiguration in aiConfig.ts; CI, Build-/Versions-/i18n-Skripte", "Configuración de IA en aiConfig.ts; CI y scripts de compilación/versión/i18n"),
+    L("Документация ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md и шаблоны issue", "Docs ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md and issue templates", "Dokumentation ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md und Issue-Vorlagen", "Documentación ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md y plantillas de issues")
+  ] },
+  { v: "3.2.2", d: "16.12.2026", items: [
+    L("Новый дизайн общего чата в стиле Telegram: группировка сообщений, пузырьки, даты, плавающая панель действий и выбор реакций", "New Telegram-style community chat: grouped messages, bubbles, dates, floating action bar and reaction picker", "Neues Telegram-Design für den Community-Chat: Nachrichtengruppen, Blasen, Datum, Aktionsleiste und Reaktionsauswahl", "Nuevo diseño del chat general estilo Telegram: mensajes agrupados, burbujas, fechas, barra de acciones y selector de reacciones"),
+    L("Мини-профиль с количеством сообщений, баном и удалением сообщений прямо из профиля", "Mini profile with message count, ban and delete right from profile", "Mini-Profil mit Nachrichtenzahl, Bann und Löschen direkt aus dem Profil", "Mini perfil con número de mensajes, ban y borrar directamente"),
+    L("Сворачиваемая админ-панель, исправлен сброс прокрутки чата при обновлении", "Collapsible admin panel, fixed chat scroll reset on refresh", "Einklappbares Admin-Panel, Chat-Scrollen beim Aktualisieren behoben", "Panel de admin plegable, corregido el desplazamiento al actualizar")
+  ] },
+  { v: "3.2.2", d: "16.12.2026", items: [
+    L("ИИ: добавлена модель Claude Haiku 5.5", "AI: added Claude Haiku 5.5", "KI: Claude Haiku 5.5 hinzugefügt", "IA: añadido Claude Haiku 5.5"),
+    L("Антиспам, антифлуд и фильтр оффтопа в ИИ-чате", "Anti-spam, anti-flood and off-topic filter in AI chat", "Anti-Spam, Anti-Flood und Off-Topic-Filter im KI-Chat", "Antispam, antiflood y filtro de temas en el chat IA"),
+    L("Экономия токенов: сжаты данные ПК, профиль и лог игры", "Token saving: PC data, profile and game log are compact", "Token sparen: PC-Daten, Profil und Spiel-Log kompakter", "Ahorro de tokens: datos del PC, perfil y registro compactos"),
+    L("Лимит платных моделей — 12 сообщений в день на пользователя; бесплатные без лимита", "Paid models limit — 12 messages/day per user; free models unlimited", "Limit für kostenpflichtige Modelle — 12 Nachrichten/Tag; kostenlose unbegrenzt", "Límite de modelos de pago — 12 mensajes/día; gratis sin límite"),
+    L("Общий чат: ники, аватары, реакции, ответы, онлайн, набор текста, модерация", "General chat: nicknames, avatars, reactions, replies, online, typing, moderation", "Community-Chat: Nicknames, Avatare, Reaktionen, Antworten, Online, Tippen, Moderation", "Chat comunitario: nicks, avatares, reacciones, respuestas, en línea, escribiendo, moderación"),
+    L("Лента новостей и больше готовых вопросов", "News feed and more quick questions", "News-Feed und mehr Schnellfragen", "Noticias y más preguntas rápidas"),
+    L("Обновление прямо из лаунчера: скачивание и установка новой версии", "In-app update: download and install new version right inside the launcher", "In-App-Update: neue Version direkt im Launcher herunterladen und installieren", "Actualización dentro del launcher: descarga e instalación automática")
+  ] },
+  { v: "3.2.2", d: "15.12.2026", items: [L("Бесплатные и дешёвые модели AnyModel, убраны Ollama и GigaChat", "Free and cheap AnyModel models, removed Ollama and GigaChat", "Kostenlose und günstige AnyModel-Modelle, Ollama und GigaChat entfernt", "Modelos gratis y baratos de AnyModel, eliminados Ollama y GigaChat")] },
+  { v: "3.1.0", d: "14.12.2026", items: [L("Полностью переписан на Rust + Tauri 2 + TypeScript, ИИ-чат, оверлей, темы, 341 твик", "Fully rewritten in Rust + Tauri 2 + TypeScript, AI chat, overlay, themes, 341 tweaks", "Komplett neu in Rust + Tauri 2 + TypeScript, KI-Chat, Overlay, Themes, 341 Tweaks", "Reescrito en Rust + Tauri 2 + TypeScript, chat IA, overlay, temas, 341 ajustes")] }
+];
+function renderNews(): string {
+  return `<section class="page"><div class="page-head"><div><h1 class="page-title">${esc(L("Лента новостей", "News feed", "Neuigkeiten", "Noticias"))}</h1><div class="page-sub">${esc(L("Что добавлено в новых версиях", "What's new in releases", "Was ist neu", "Novedades"))}</div></div></div>
+  ${NEWS.map((n) => `<div class="card news-card"><div class="news-head"><span class="news-ver">v${esc(n.v)}</span><span class="news-date">${esc(n.d)}</span></div><ul class="news-list">${n.items.map((x: string) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}
+  </section>`;
+}
+function bindNews() { /* static */ }
+
+// ---------- COMMUNITY CHAT ----------
+type UC = { id: string; uid: string; nick: string; av: string; role: string; text: string; ts: number; replyTo?: string; reacts?: Record<string, string[]> };
+let uchatData: Any = { closed: false, ann: "", banned: [], msgs: [] };
+let uchatPres: Any = {};
+let uchatTyp: Any = {};
+let uchatReply: UC | null = null;
+let uchatProfileUid = "";
+let uchatTimer: any = null;
+let uchatStarted = false;
+let uchatLastTyp = 0;
+let uchatSending = false;
+let ucReactPicker = "";
+let uchatAdminOpen = false;
+let ucLastCount = 0;
+let ucForceScroll = false;
+let uchatAnnDraft = "";
+const UC_EMOJI = ["👍", "❤️", "😂", "🔥", "😮", "😢"];
+const UC_AVATARS = ["🎮", "🚀", "😎", "🐺", "🦊", "👾", "🔥", "🌙", "⚡", "🎯", "👑", "🧩"];
+const UC_BADWORDS = /(террор|наци|фашист|смерт|убий|путин|трамп|байден|зеленск|политик|войн|пидор|гей|секс|хуй|бля|еба|сука|нахуй|шлюх|ублюд|тварь|распад|сво|цензур|навальн|хохл|москал)/i;
+function uchatMe(): any { try { const s = localStorage.getItem("larpx.uchat.me"); return s ? JSON.parse(s) : null; } catch { return null; } }
+function uchatSaveMe(me: Any): void { try { localStorage.setItem("larpx.uchat.me", JSON.stringify(me)); } catch { /* ignore */ } }
+function uchatOwner(): boolean { const m = uchatMe(); return !!(m && m.owner && m.nick && String(m.nick).toLowerCase() === OWNER_NICK); }
+function ucId(): string { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+function ucParse(txt: string, fb: Any): Any { try { const j = JSON.parse(txt || ""); return j && typeof j === "object" ? j : fb; } catch { return fb; } }
+function uchatNorm(): void {
+  const d = uchatData || {};
+  uchatData = { closed: !!d.closed, ann: typeof d.ann === "string" ? d.ann : "", banned: Array.isArray(d.banned) ? d.banned : [], msgs: Array.isArray(d.msgs) ? d.msgs : [] };
+}
+async function uchatFetchMain(): Promise<void> {
+  try {
+    const r: Any = await invite("uchat_get", { key: UCHAT.main });
+    if (r && r.ok && r.text && r.text.trim().startsWith("{")) { uchatData = ucParse(r.text, uchatData); uchatNorm(); }
+  } catch { /* ignore */ }
+}
+async function uchatPollSide(): Promise<void> {
+  try {
+    const [p, ty]: any = await Promise.all([invite("uchat_get", { key: UCHAT.pres }), invite("uchat_get", { key: UCHAT.typ })]);
+    if (p && p.ok && p.text && p.text.trim().startsWith("{")) uchatPres = ucParse(p.text, {});
+    if (ty && ty.ok && ty.text && ty.text.trim().startsWith("{")) uchatTyp = ucParse(ty.text, {});
+  } catch { /* ignore */ }
+}
+async function uchatPing(typing: boolean): Promise<void> {
+  const me = uchatMe(); if (!me) return;
+  const now = Date.now();
+  try {
+    if (typing && now - uchatLastTyp < 2500) return;
+    const key = typing ? UCHAT.typ : UCHAT.pres;
+    const r: Any = await invite("uchat_get", { key });
+    let obj: Any = r && r.ok ? ucParse(r.text, {}) : {};
+    if (!obj || typeof obj !== "object") obj = {};
+    for (const k of Object.keys(obj)) { const v = obj[k]; if (v && typeof v === "object" && now - Number(v.ts || 0) > 45000) delete obj[k]; }
+    obj[me.uid] = { nick: me.nick, av: me.av, ts: now, owner: !!me.owner };
+    if (typing) uchatLastTyp = now;
+    await invite("uchat_set", { key, value: JSON.stringify(obj) });
+    if (typing) uchatTyp = obj; else uchatPres = obj;
+  } catch { /* ignore */ }
+}
+function uchatOnlineCount(): number { const now = Date.now(); return Object.values(uchatPres).filter((v: any) => v && now - Number(v.ts || 0) < 35000).length; }
+function uchatTypingNames(me: Any): string[] { const now = Date.now(); return Object.values(uchatTyp).filter((v: any) => v && v.nick && now - Number(v.ts || 0) < 5000 && (!me || v.nick !== me.nick)).map((v: any) => String(v.nick)).slice(0, 3); }
+function uchatFirstTs(uid: string): number { let m = 9e15; for (const x of (uchatData.msgs || [])) if (x.uid === uid && x.ts < m) m = x.ts; return m === 9e15 ? Date.now() : m; }
+function ucBadge(uid: string, role: string): string {
+  if (role === "owner") return `<span class="uc-verified">✓</span><span class="uc-dev" title="Разработчик">&lt;/&gt;</span>`;
+  const fresh = Date.now() - uchatFirstTs(uid) < 86400000;
+  return fresh ? `<span class="uc-badge new">✦ ${esc(L("Новый пользователь", "New user", "Neuer Nutzer", "Nuevo usuario"))}</span>` : `<span class="uc-badge">${esc(L("Участник", "Member", "Mitglied", "Miembro"))}</span>`;
+}
+function ucLinkify(text: string): string {
+  return esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<span class="uc-link" data-uc-url="$1">$1</span>').replace(/\n/g, "<br>");
+}
+function ucDayKey(ts: number): string { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; }
+function ucDateLabel(ts: number): string {
+  const d = new Date(ts), now = new Date();
+  const k = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+  if (k(d) === k(now)) return L("Сегодня", "Today", "Heute", "Hoy");
+  const y = new Date(now.getTime() - 86400000);
+  if (k(d) === k(y)) return L("Вчера", "Yesterday", "Gestern", "Ayer");
+  try { return d.toLocaleDateString(); } catch { return ""; }
+}
+function ucMsgHtml(m: UC, me: Any, first = true): string {
+  const mine = !!(me && m.uid === me.uid);
+  const isOwnerMsg = m.role === "owner";
+  const ownView = uchatOwner();
+  const time = (() => { try { return new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } })();
+  let reply = "";
+  if (m.replyTo) {
+    const r = (uchatData.msgs || []).find((x: UC) => x.id === m.replyTo);
+    if (r) reply = `<div class="uc-reply"><span>${esc(r.nick)}</span>${esc(String(r.text).slice(0, 90))}</div>`;
+  }
+  const reactEntries = Object.entries((m.reacts || {}) as Record<string, string[]>).filter(([, arr]) => Array.isArray(arr) && arr.length > 0);
+  const reacts = reactEntries.map(([e, arr]) => {
+    const on = !!(me && arr.includes(me.uid));
+    return `<button class="uc-react ${on ? "on" : ""}" data-uc-react="${esc(m.id)}" data-emoji="${esc(e)}">${esc(e)} <b>${arr.length}</b></button>`;
+  }).join("");
+  const picker = ucReactPicker === m.id ? `<div class="uc-picker">${UC_EMOJI.map((e) => `<button class="uc-pick-e" data-uc-react="${esc(m.id)}" data-emoji="${e}">${e}</button>`).join("")}</div>` : "";
+  const banned = (uchatData.banned || []).some((b: any) => b.uid === m.uid || String(b.nick).toLowerCase() === String(m.nick).toLowerCase());
+  const admin = ownView ? `<button class="uc-act" data-uc-del="${esc(m.id)}" title="Удалить">🗑</button>${banned ? `<button class="uc-act" data-uc-unban="${esc(m.uid)}" data-nick="${esc(m.nick)}" title="Разбанить">✅</button>` : `<button class="uc-act" data-uc-ban="${esc(m.uid)}" data-nick="${esc(m.nick)}" title="Забанить">🚫</button>`}` : "";
+  return `<div class="uc-row ${mine ? "mine" : "other"} ${first ? "first" : "cont"} ${isOwnerMsg ? "owner" : ""}">
+    ${mine ? "" : (first ? `<div class="uc-av" data-uc-profile="${esc(m.uid)}">${esc(m.av || "👤")}</div>` : `<div class="uc-av-sp"></div>`)}
+    <div class="uc-bubble-wrap">
+      <div class="uc-main">
+        ${first ? `<div class="uc-meta"><span class="uc-nick" data-uc-profile="${esc(m.uid)}">${esc(m.nick)}</span>${ucBadge(m.uid, m.role)}</div>` : ""}
+        ${reply}
+        <div class="uc-text">${ucLinkify(m.text)}</div>
+        <div class="uc-foot"><span class="uc-time">${time}</span></div>
+        ${reacts ? `<div class="uc-reacts">${reacts}</div>` : ""}
+      </div>
+      <div class="uc-hover">
+        <button class="uc-act" data-uc-pick="${esc(m.id)}" title="Реакция">😊</button>
+        <button class="uc-act" data-uc-reply="${esc(m.id)}" title="Ответить">↩</button>
+        ${admin}
+      </div>
+      ${picker}
+    </div>
+  </div>`;
+}function uchatRenderMsgs(): void {
+  const box = $("#ucMsgs"); if (!box) return;
+  const me = uchatMe();
+  const msgs: UC[] = (uchatData.msgs || []).slice(-150);
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
+  const prevTop = box.scrollTop;
+  let html = "";
+  if (!msgs.length) {
+    html = `<div class="uc-empty"><div class="uc-empty-ic">💬</div><div>${esc(L("Сообщений пока нет — напиши первым!", "No messages yet — be the first!", "Noch keine Nachrichten — schreib zuerst!", "Aún no hay mensajes — ¡escribe primero!"))}</div></div>`;
+  } else {
+    let lastUid = "", lastTs = 0, lastDay = "";
+    msgs.forEach((m) => {
+      const day = ucDayKey(m.ts);
+      if (day !== lastDay) {
+        html += `<div class="uc-day"><span>${esc(ucDateLabel(m.ts))}</span></div>`;
+        lastDay = day; lastUid = ""; lastTs = 0;
+      }
+      const first = m.uid !== lastUid || m.ts - lastTs > 300000 || !!m.replyTo;
+      html += ucMsgHtml(m, me, first);
+      lastUid = m.uid; lastTs = m.ts;
+    });
+  }
+  box.innerHTML = html;
+  if (ucForceScroll || atBottom || ucLastCount === 0) box.scrollTop = box.scrollHeight; else box.scrollTop = prevTop;
+  ucForceScroll = false; ucLastCount = msgs.length;
+  const top = $("#ucTop");
+  if (top) top.innerHTML = `<span class="uc-online"><i></i>${uchatOnlineCount()} ${esc(L("онлайн", "online", "online", "en línea"))}</span>${uchatData.closed ? ` <span class="uc-closed-chip">${esc(L("закрыт", "closed", "geschlossen", "cerrado"))}</span>` : ""}`;
+  const typ = $("#ucTyp");
+  if (typ) {
+    const names = uchatTypingNames(me);
+    typ.innerHTML = names.length ? `<span class="uc-dots"><i></i><i></i><i></i></span> ${esc(names.length === 1 ? `${names[0]} ${L("печатает…", "is typing…", "tippt…", "está escribiendo…")}` : `${names.length} ${L("человек печатают…", "people are typing…", "Personen tippen…", "personas escribiendo…")}`)}` : "";
+  }
+  const ban = $("#ucBanner");
+  if (ban) ban.innerHTML = (uchatData.ann ? `<div class="uc-ann">📢 ${esc(uchatData.ann)}</div>` : "") + (uchatData.closed ? `<div class="uc-closed">${esc(L("Чат временно закрыт администратором. Писать могут только администраторы.", "Chat is temporarily closed by admin. Only admins can write.", "Chat ist vorübergehend geschlossen. Nur Admins können schreiben.", "Chat cerrado temporalmente. Solo los admins pueden escribir."))}</div>` : "");
+  const meNow = uchatMe();
+  const inp = $("#ucInput") as HTMLTextAreaElement | null;
+  const sb = $("#ucSend") as HTMLButtonElement | null;
+  const bannedMe = meNow && (uchatData.banned || []).some((b: any) => b.uid === meNow.uid || String(b.nick).toLowerCase() === String(meNow.nick).toLowerCase());
+  const canWrite = !!meNow && !bannedMe && (!uchatData.closed || uchatOwner());
+  if (inp) {
+    inp.disabled = !canWrite;
+    inp.placeholder = bannedMe ? L("Вы забанены и не можете писать.", "You are banned and cannot write.", "Du bist gebannt und kannst nicht schreiben.", "Estás baneado y no puedes escribir.") : uchatData.closed && !uchatOwner() ? L("Чат закрыт", "Chat is closed", "Chat ist geschlossen", "Chat cerrado") : L("Написать сообщение…", "Write a message…", "Nachricht schreiben…", "Escribir mensaje…");
+  }
+  if (sb) sb.disabled = !canWrite;
+  const rb = $("#ucReplyBar");
+  if (rb) rb.innerHTML = uchatReply ? `<div class="uc-repbar">↩ <span>${esc(L("Ответ", "Reply", "Antwort", "Respuesta"))}</span> <b>${esc(uchatReply.nick)}</b>: ${esc(String(uchatReply.text).slice(0, 70))} <button class="uc-x" id="ucReplyCancel">✕</button></div>` : "";
+  uchatRenderProfile();
+  uchatRenderAdmin();
+}function uchatRenderProfile(): void {
+  const el = $("#ucProfile"); if (!el) return;
+  if (!uchatProfileUid) { el.innerHTML = ""; return; }
+  const msgs: UC[] = uchatData.msgs || [];
+  const m = msgs.find((x) => x.uid === uchatProfileUid);
+  if (!m) { el.innerHTML = ""; uchatProfileUid = ""; return; }
+  const fresh = Date.now() - uchatFirstTs(m.uid) < 86400000;
+  const status = m.role === "owner" ? L("Разработчик", "Developer", "Entwickler", "Desarrollador") : fresh ? L("Новый пользователь", "New user", "Neuer Nutzer", "Nuevo usuario") : L("Участник", "Member", "Mitglied", "Miembro");
+  const cnt = msgs.filter((x) => x.uid === m.uid).length;
+  const isOwnerView = uchatOwner();
+  const banned = (uchatData.banned || []).some((b: any) => b.uid === m.uid);
+  el.innerHTML = `<div class="card uc-prof"><div class="uc-prof-av">${esc(m.av || "👤")}</div><div class="uc-prof-nick">${esc(m.nick)} ${ucBadge(m.uid, m.role)}</div><div class="uc-prof-sub">${esc(status)} · ${cnt} ${esc(L("сообщений", "messages", "Nachrichten", "mensajes"))}</div><div class="uc-prof-sub">ID ${esc(String(m.uid).slice(0, 8))}</div><div class="row-btns"><button class="btn small primary" id="ucProfReply">${esc(L("Ответить", "Reply", "Antworten", "Responder"))}</button><button class="btn small ghost" id="ucProfClose">✕</button></div>${isOwnerView ? `<div class="row-btns">${banned ? `<button class="btn small ghost" id="ucProfUnban">${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}</button>` : `<button class="btn small ghost" id="ucProfBan">${esc(L("Забанить", "Ban", "Bannen", "Banear"))}</button>`}<button class="btn small ghost" id="ucProfDel">${esc(L("Удалить сообщения", "Delete messages", "Nachrichten löschen", "Borrar mensajes"))}</button></div>` : ""}</div>`;
+  $("#ucProfReply")?.addEventListener("click", () => { uchatReply = m; uchatProfileUid = ""; uchatRenderMsgs(); });
+  $("#ucProfClose")?.addEventListener("click", () => { uchatProfileUid = ""; uchatRenderProfile(); });
+  $("#ucProfBan")?.addEventListener("click", async () => { await uchatMutate((d) => { if (!Array.isArray(d.banned)) d.banned = []; if (!d.banned.some((b: any) => b.uid === m.uid)) d.banned.push({ uid: m.uid, nick: m.nick, ts: Date.now() }); }); });
+  $("#ucProfUnban")?.addEventListener("click", async () => { await uchatMutate((d) => { d.banned = (d.banned || []).filter((b: any) => b.uid !== m.uid); }); });
+  $("#ucProfDel")?.addEventListener("click", async () => { await uchatMutate((d) => { d.msgs = (d.msgs || []).filter((x: UC) => x.uid !== m.uid); }); uchatProfileUid = ""; uchatRenderMsgs(); });
+}function uchatRenderAdmin(): void {
+  const el = $("#ucAdmin"); if (!el) return;
+  if (!uchatOwner()) { el.innerHTML = ""; return; }
+  const bans: any[] = uchatData.banned || [];
+  el.innerHTML = `<div class="card uc-admin"><button class="uc-admin-toggle" id="ucAdminToggle"><span>🛡 ${esc(L("Админ-панель", "Admin panel", "Admin-Panel", "Panel de admin"))}</span><span>${uchatAdminOpen ? "▾" : "▸"}</span></button>${uchatAdminOpen ? `<div class="uc-admin-body"><div class="row-btns"><button class="btn small" id="ucToggleClose">${uchatData.closed ? esc(L("Открыть чат", "Open chat", "Chat öffnen", "Abrir chat")) : esc(L("Закрыть чат", "Close chat", "Chat schließen", "Cerrar chat"))}</button><input class="input" id="ucAnnInput" placeholder="${esc(L("Текст объявления…", "Announcement text…", "Ankündigungstext…", "Texto del anuncio…"))}" value="${esc(uchatAnnDraft || uchatData.ann || "")}"/><button class="btn small primary" id="ucAnnBtn">📢 ${esc(L("Объявить", "Announce", "Ankündigen", "Anunciar"))}</button></div>${bans.length ? `<div class="uc-bans">${bans.map((b: any) => `<span class="uc-ban-chip">${esc(b.nick)} <button class="uc-x" data-uc-unban="${esc(b.uid)}" data-nick="${esc(b.nick)}">✕</button></span>`).join("")}</div>` : ""}</div>` : ""}</div>`;
+  $("#ucAdminToggle")?.addEventListener("click", () => { uchatAdminOpen = !uchatAdminOpen; if (uchatAdminOpen) uchatAnnDraft = uchatData.ann || ""; uchatRenderAdmin(); });
+  $("#ucAnnInput")?.addEventListener("input", (e: Event) => { uchatAnnDraft = (e.target as HTMLInputElement).value; });
+  $("#ucToggleClose")?.addEventListener("click", async () => { await uchatMutate((d) => { d.closed = !d.closed; }); });
+  $("#ucAnnBtn")?.addEventListener("click", async () => { const v = (($("#ucAnnInput") as HTMLInputElement | null)?.value || "").trim().slice(0, 200); uchatAnnDraft = v; await uchatMutate((d) => { d.ann = v; }); });
+  el.querySelectorAll<HTMLElement>("[data-uc-unban]").forEach((b) => b.addEventListener("click", async () => { const uid = b.dataset.ucUnban || "", nick = b.dataset.nick || ""; await uchatMutate((d) => { d.banned = (d.banned || []).filter((x: any) => x.uid !== uid && String(x.nick).toLowerCase() !== String(nick).toLowerCase()); }); }));
+}async function uchatMutate(fn: (d: Any) => void): Promise<void> {
+  await uchatFetchMain();
+  fn(uchatData);
+  await invite("uchat_set", { key: UCHAT.main, value: JSON.stringify(uchatData) });
+  uchatRenderMsgs();
+}
+function uchatSetupHtml(): string {
+  return `<div class="card uc-setup" id="ucSetup">
+    <div class="uc-av-preview" id="ucAvPreview">${UC_AVATARS[0]}</div>
+    <div class="uc-setup-title">${esc(L("Добро пожаловать в общий чат", "Welcome to the general chat", "Willkommen im allgemeinen Chat", "Bienvenido al chat general"))}</div>
+    <div class="uc-setup-sub">${esc(L("Выбери аватар и ник — они останутся с тобой навсегда. Общайся, ставь реакции и отвечай на сообщения.", "Pick an avatar and nickname — they stay with you forever. Chat, react and reply to messages.", "Wähle Avatar und Nickname — sie bleiben für immer. Chatte, reagiere und antworte.", "Elige avatar y nick — se quedan contigo para siempre. Chatea, reacciona y responde."))}</div>
+    <div class="uc-setup-sub" style="color:#fca5a5">${esc(L("Запрещены оскорбления, политика, реклама и никнеймы с руганью.", "Insults, politics, ads and offensive nicknames are forbidden.", "Beleidigungen, Politik, Werbung und beleidigende Nicknames sind verboten.", "Insultos, política, anuncios y nicks ofensivos están prohibidos."))}</div>
+    <div class="uc-av-row" id="ucAvRow">${UC_AVATARS.map((e, i) => `<button class="uc-av-pick ${i === 0 ? "on" : ""}" data-av="${e}">${e}</button>`).join("")}</div>
+    <input class="uc-field" id="ucNick" maxlength="20" placeholder="${esc(L("Ник (2–20 символов)", "Nickname (2–20 chars)", "Nickname (2–20 Zeichen)", "Nick (2–20 caracteres)"))}"/>
+    <input class="uc-field" id="ucCode" type="password" placeholder="${esc(L("Код владельца (если есть)", "Owner code (if any)", "Besitzercode (falls vorhanden)", "Código de dueño (si existe)"))}"/>
+    <div class="row-btns"><button class="btn primary" id="ucSetupSave">${esc(L("Войти в чат", "Join chat", "Chat beitreten", "Entrar al chat"))}</button></div>
+    <div class="hint" id="ucSetupErr"></div>
+  </div>`;
+}function renderUchat(): string {
+  const me = uchatMe();
+  const chat = `<div class="card uc-card">
+    <div class="uc-head">
+      <div class="uc-chat-av">💬</div>
+      <div class="uc-head-info"><div class="uc-head-title">${esc(L("Общий чат", "General chat", "Allgemeiner Chat", "Chat general"))}</div><div class="uc-head-sub" id="ucTop"></div></div>
+      <div class="uc-head-actions"><button class="uc-icon-btn" id="ucRefresh" title="${esc(t("refresh"))}">⟳</button></div>
+    </div>
+    <div id="ucBanner"></div>
+    <div class="uc-msgs" id="ucMsgs"></div>
+    <div class="uc-typing-row"><div class="uc-typing" id="ucTyp"></div></div>
+    <div id="ucReplyBar"></div>
+    <div class="uc-composer">
+      <textarea class="chat-input" id="ucInput" rows="1" maxlength="500" placeholder="${esc(L("Написать сообщение…", "Write a message…", "Nachricht schreiben…", "Escribir mensaje…"))}"></textarea>
+      <button class="btn primary uc-send" id="ucSend" title="${esc(t("chat.send"))}">➤</button>
+    </div>
+  </div>`;
+  return `<section class="page uchat-page"><div class="uc-shell">${me ? chat : uchatSetupHtml()}${me ? `<div id="ucProfile"></div>` : ""}</div>${me ? `<div id="ucAdmin"></div>` : ""}</section>`;
+}async function uchatTick(): Promise<void> {
+  if (page !== "uchat" || document.hidden) return;
+  await uchatFetchMain();
+  await uchatPollSide();
+  uchatRenderMsgs();
+  await uchatPing(false).catch(() => {});
+}
+function bindUchat(): void {
+  const me = uchatMe();
+  if (!me) {
+    let pickAv = UC_AVATARS[0];
+    document.querySelectorAll<HTMLElement>(".uc-av-pick").forEach((b) => b.addEventListener("click", () => {
+      pickAv = b.dataset.av || UC_AVATARS[0];
+      document.querySelectorAll<HTMLElement>(".uc-av-pick").forEach((x) => x.classList.toggle("on", x === b));
+      playCue("click");
+    }));
+    $("#ucSetupSave")?.addEventListener("click", async () => {
+      const nick = (($("#ucNick") as HTMLInputElement | null)?.value || "").trim();
+      const code = (($("#ucCode") as HTMLInputElement | null)?.value || "").trim();
+      const errEl = $("#ucSetupErr");
+      const fail = (s: string) => { if (errEl) errEl.textContent = s; playCue("warn"); };
+      if (nick.length < 2 || nick.length > 20) return fail(L("Ник: от 2 до 20 символов", "Nickname: 2–20 chars", "Nickname: 2–20 Zeichen", "Nick: 2–20 caracteres"));
+      if (!/^[A-Za-zА-Яа-яЁё0-9_ .-]+$/.test(nick)) return fail(L("Ник: только буквы, цифры, _ . -", "Nickname: letters, digits, _ . - only", "Nickname: nur Buchstaben, Ziffern, _ . -", "Nick: solo letras, números, _ . -"));
+      if (UC_BADWORDS.test(nick)) return fail(L("Такой ник запрещён: правила чата.", "This nickname is not allowed.", "Dieser Nickname ist nicht erlaubt.", "Este nick no está permitido."));
+      let owner = false;
+      if (code) { try { const oc = await invite("owner_code"); if (String(oc) === code) owner = true; else return fail(L("Неверный код владельца", "Wrong owner code", "Falscher Besitzercode", "Código de dueño incorrecto")); } catch { /* ignore */ } }
+      if (nick.toLowerCase() === OWNER_NICK && !owner) return fail(L("Этот ник занят.", "This nickname is taken.", "Dieser Nickname ist vergeben.", "Este nick está ocupado."));
+      const nm = { uid: "u" + ucId(), nick, av: pickAv, owner };
+      uchatSaveMe(nm); playCue("ok"); paint(false);
+    });
+  }
+  const me2 = uchatMe();
+  if (me2) { uchatPing(false).catch(() => {}); }
+  const send = async () => {
+    const inp = $("#ucInput") as HTMLTextAreaElement | null;
+    const text = (inp?.value || "").trim();
+    if (!text || uchatSending) return;
+    const me3 = uchatMe(); if (!me3) return;
+    if (text.length > 500) return;
+    uchatSending = true;
+    try {
+      await uchatFetchMain();
+      const banned = (uchatData.banned || []).some((b: any) => b.uid === me3.uid || String(b.nick).toLowerCase() === String(me3.nick).toLowerCase());
+      if (banned) { toast(L("Вы забанены в чате.", "You are banned in chat.", "Du bist im Chat gebannt.", "Estás baneado en el chat."), "warn"); return; }
+      if (uchatData.closed && !uchatOwner()) { toast(L("Чат закрыт администратором.", "Chat is closed by admin.", "Chat ist geschlossen.", "Chat cerrado por el admin."), "warn"); return; }
+      const msg: UC = { id: "m" + ucId(), uid: me3.uid, nick: me3.nick, av: me3.av, role: uchatOwner() ? "owner" : "user", text, ts: Date.now(), replyTo: uchatReply?.id };
+      uchatData.msgs = [...(uchatData.msgs || []), msg].slice(-150);
+      await invite("uchat_set", { key: UCHAT.main, value: JSON.stringify(uchatData) });
+      if (inp) { inp.value = ""; inp.style.height = "auto"; }
+      uchatReply = null;
+      playCue("ok");
+      uchatRenderMsgs();
+      const b = $("#ucMsgs"); if (b) b.scrollTop = b.scrollHeight;
+    } catch (e) { toast(String(e), "warn"); }
+    finally { uchatSending = false; }
+  };
+  $("#ucSend")?.addEventListener("click", send);
+  ($("#ucInput") as HTMLTextAreaElement | null)?.addEventListener("keydown", (e: KeyboardEvent) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+  ($("#ucInput") as HTMLTextAreaElement | null)?.addEventListener("input", (e: Event) => { const el = e.target as HTMLTextAreaElement; el.style.height = "auto"; el.style.height = Math.min(120, el.scrollHeight) + "px"; uchatPing(true).catch(() => {}); });
+  $("#ucRefresh")?.addEventListener("click", () => { uchatTick().catch(() => {}); });
+  const msgsBox = $("#ucMsgs");
+  if (msgsBox && !msgsBox.dataset.bound) {
+    msgsBox.dataset.bound = "1";
+    msgsBox.addEventListener("click", async (e: MouseEvent) => {
+      const el = e.target as HTMLElement;
+      const me4 = uchatMe();
+      if (el.classList.contains("uc-dev")) { toast("Разработчик", "ok"); return; }
+      const link = el.closest(".uc-link") as HTMLElement | null;
+      if (link) { e.preventDefault(); openUrl(link.dataset.ucUrl || ""); return; }
+      const prof = el.closest("[data-uc-profile]") as HTMLElement | null;
+      if (prof && el.classList.contains("uc-av") || prof && el.classList.contains("uc-nick")) { uchatProfileUid = prof!.dataset.ucProfile || ""; uchatRenderProfile(); return; }
+      const pickBtn = el.closest("[data-uc-pick]") as HTMLElement | null;
+      if (pickBtn) { const id = pickBtn.dataset.ucPick || ""; ucReactPicker = ucReactPicker === id ? "" : id; uchatRenderMsgs(); return; }
+      const rep = el.closest("[data-uc-react]") as HTMLElement | null;
+      if (rep && me4) {
+        await uchatMutate((d) => { const m = (d.msgs || []).find((x: UC) => x.id === rep.dataset.ucReact); if (!m) return; if (!m.reacts) m.reacts = {}; const arr: string[] = m.reacts[rep.dataset.emoji || ""] || []; const i = arr.indexOf(me4.uid); if (i >= 0) arr.splice(i, 1); else arr.push(me4.uid); if (arr.length) m.reacts[rep.dataset.emoji || ""] = arr; else delete m.reacts[rep.dataset.emoji || ""]; });
+        ucReactPicker = "";
+        return;
+      }
+      const rb = el.closest("[data-uc-reply]") as HTMLElement | null;
+      if (rb) { const m = (uchatData.msgs || []).find((x: UC) => x.id === rb.dataset.ucReply); if (m) { uchatReply = m; uchatRenderMsgs(); } return; }
+      const del = el.closest("[data-uc-del]") as HTMLElement | null;
+      if (del && uchatOwner()) { await uchatMutate((d) => { d.msgs = (d.msgs || []).filter((x: UC) => x.id !== del.dataset.ucDel); }); return; }
+      const ban = el.closest("[data-uc-ban]") as HTMLElement | null;
+      if (ban && uchatOwner()) { const uid = ban.dataset.ucBan || "", nick = ban.dataset.nick || ""; await uchatMutate((d) => { if (!Array.isArray(d.banned)) d.banned = []; if (!d.banned.some((b: any) => b.uid === uid)) d.banned.push({ uid, nick, ts: Date.now() }); }); return; }
+      const unb = el.closest("[data-uc-unban]") as HTMLElement | null;
+      if (unb && uchatOwner()) { const uid = unb.dataset.ucUnban || "", nick = unb.dataset.nick || ""; await uchatMutate((d) => { d.banned = (d.banned || []).filter((b: any) => b.uid !== uid && String(b.nick).toLowerCase() !== String(nick).toLowerCase()); }); return; }
+    });
+  }
+  const rbBox = $("#ucReplyBar");
+  if (rbBox && !rbBox.dataset.bound) { rbBox.dataset.bound = "1"; rbBox.addEventListener("click", (e: MouseEvent) => { if ((e.target as HTMLElement).id === "ucReplyCancel") { uchatReply = null; uchatRenderMsgs(); } }); }
+  if (!uchatStarted) { uchatStarted = true; }
+  uchatTick().catch(() => {});
+  if (uchatTimer) clearInterval(uchatTimer);
+  uchatTimer = setInterval(() => { uchatTick().catch(() => {}); }, 4000);
+}
+
+// ---------- boot ----------
+async function boot() {
+  try {
+    const savedLang = localStorage.getItem("larpx.lang");
+    if (savedLang) setLang(savedLang);
+  } catch { /* ignore */ }
+  splashSet("splash.loading", 8);
+  await sleep(50);
+  // show window early so the splash is visible while data is loading
+  try { await invoke("ui_ready"); } catch { /* ignore */ }
+  const t0 = Date.now();
+  splashSet("splash.runners", 24);
+  await sleep(60);
+  try {
+    const data = await invite("bootstrap");
+    version = data.version || VERSION_FALLBACK;
+    const sv = $("#splashVer");
+    if (sv) sv.textContent = "v" + version;
+    cfg = { ...cfg, ...(data.cfg || {}) };
+    setLang(cfg.lang || "ru");
+    runners = data.runners || [];
+    runtime = data.runtime || "";
+    runtimeKind = data.runtime_kind || "none";
+    gameDir = data.game_dir || "";
+    if (data.profile) profile = { ...profile, ...data.profile };
+    aiProvider = resolveAiProvider(cfg.ai_provider);
+  } catch (e) {
+    console.error("bootstrap failed", e);
+  }
+  splashSet("splash.game", 60);
+  await sleep(70);
+  splashSet("splash.profile", 82);
+  overlayVisible = !!cfg.overlay;
+  buildShell();
+  booted = true;
+  await navigate("home");
+  splashSet("splash.ready", 100);
+  const wait = Math.max(0, 1100 - (Date.now() - t0));
+  if (wait > 0) await sleep(wait);
+  hideSplash();
+  if (overlayVisible) { try { await invite("overlay_toggle", { show: true }); } catch { /* ignore */ } }
+  $("#btnOverlayTop")?.classList.toggle("on", overlayVisible);
+  pollSystem();
+  refreshLog();
+  checkUpdates(false).then(() => { if (updateInfo.has) showUpdateModal(); });
+  setInterval(async () => { await checkUpdates(false); if (updateInfo.has && !($("#modal")?.classList.contains("open"))) showUpdateModal(); }, 10 * 60 * 1000);
+  window.addEventListener("focus", async () => { if (updateInfo.kind === "done" && !updateInfo.has) { await checkUpdates(false); if (updateInfo.has) showUpdateModal(); } });
+  try { const gs = await invite("game_status"); await handleGameStatus(gs); } catch { /* ignore */ }
+  startupNotifications();
+  setInterval(async () => {
+    if (document.hidden) return;
+    try { const gs = await invite("game_status"); await handleGameStatus(gs); } catch { /* ignore */ }
+  }, 1500);
+  setInterval(() => { if (!document.hidden) pollSystem(); }, 3000);
+  setInterval(() => {
+    if (document.hidden) return;
+    if (page === "home" || page === "logs") refreshLog();
+  }, 3000);
+}
+
+boot();
+
+// keep TypeScript happy about unused import in some paths
+export type { Lang };
