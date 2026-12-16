@@ -1,73 +1,82 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#0b1018">
-    <meta name="description" content="Актуальная статистика проекта LarpX на GitHub.">
-    <title>LarpX — статистика проекта</title>
-    <link rel="stylesheet" href="./styles.css">
-    <script src="./app.js" defer></script>
-  </head>
-  <body>
-    <main class="shell">
-      <header class="topbar">
-        <a class="brand" href="https://github.com/sunsetcomp/LarpX" aria-label="LarpX на GitHub">
-          <span class="brand-mark" aria-hidden="true">LX</span>
-          <span>LarpX<span class="brand-suffix"> / STATS</span></span>
-        </a>
-        <a class="github-link" href="https://github.com/sunsetcomp/LarpX">
-          Открыть репозиторий <span aria-hidden="true">↗</span>
-        </a>
-      </header>
-
-      <section class="intro" aria-labelledby="page-title">
-        <p class="eyebrow"><span class="live-dot"></span> ОТКРЫТАЯ СТАТИСТИКА ПРОЕКТА</p>
-        <h1 id="page-title">LarpX<span>.</span></h1>
-        <p class="intro-copy">Цифры проекта и скачивания релизов — напрямую из GitHub.</p>
-      </section>
-
-      <section class="metrics" aria-label="Статистика репозитория">
-        <article class="metric-card metric-downloads">
-          <div class="metric-heading"><span>СКАЧИВАНИЯ</span><span class="metric-icon" aria-hidden="true">↓</span></div>
-          <p class="metric-value" id="downloads">—</p>
-          <p class="metric-caption">файлов релизов</p>
-        </article>
-        <article class="metric-card">
-          <div class="metric-heading"><span>ЗВЁЗДЫ</span><span class="metric-icon" aria-hidden="true">✳</span></div>
-          <p class="metric-value" id="stars">—</p>
-          <p class="metric-caption">оценили проект</p>
-        </article>
-        <article class="metric-card">
-          <div class="metric-heading"><span>ФОРКИ</span><span class="metric-icon" aria-hidden="true">⑂</span></div>
-          <p class="metric-value" id="forks">—</p>
-          <p class="metric-caption">копий репозитория</p>
-        </article>
-        <article class="metric-card">
-          <div class="metric-heading"><span>РЕЛИЗЫ</span><span class="metric-icon" aria-hidden="true">◷</span></div>
-          <p class="metric-value" id="release-count">—</p>
-          <p class="metric-caption">опубликовано на GitHub</p>
-        </article>
-      </section>
-
-      <section class="release-panel" aria-labelledby="releases-title">
-        <div class="section-heading">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1018">
+  <meta name="description" content="Мониторинг репозитория LarpX: звёзды, форки, релизы, скачивания и языки проекта.">
+  <title>LarpX — мониторинг репозитория</title>
+  <link rel="preconnect" href="https://github.com">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+  <main class="wrap">
+    <header class="hero">
+      <div class="hero-top">
+        <div class="brand">
+          <div class="logo">L</div>
           <div>
-            <p class="eyebrow">ПО ВЕРСИЯМ</p>
-            <h2 id="releases-title">Скачивания релизов</h2>
+            <h1>LarpX — мониторинг репозитория</h1>
+            <p class="sub" id="repo-sub">sunsetcomp / LarpX · данные с GitHub</p>
           </div>
-          <a class="text-link" href="https://github.com/sunsetcomp/LarpX/releases">Все релизы <span aria-hidden="true">↗</span></a>
         </div>
-        <div id="release-list" class="release-list" aria-live="polite">
-          <p class="empty-state">Загружаем статистику…</p>
+        <nav class="hero-links">
+          <a class="btn ghost" id="link-repo" href="https://github.com/sunsetcomp/LarpX" target="_blank" rel="noopener">Репозиторий</a>
+          <a class="btn ghost" id="link-releases" href="https://github.com/sunsetcomp/LarpX/releases" target="_blank" rel="noopener">Релизы</a>
+        </nav>
+      </div>
+
+      <section class="latest" id="latest-card">
+        <div>
+          <div class="kicker">Последний релиз</div>
+          <div class="latest-tag" id="latest-tag">—</div>
+          <div class="latest-name" id="latest-name">Загрузка…</div>
+          <div class="latest-meta" id="latest-meta"></div>
+        </div>
+        <div class="latest-side">
+          <div class="latest-dl"><b id="latest-downloads">—</b><span>скачиваний</span></div>
+          <a class="btn primary" id="latest-link" href="#" target="_blank" rel="noopener">Скачать</a>
         </div>
       </section>
+    </header>
 
-      <footer class="footer">
-        <p id="updated-at">Обновляем данные…</p>
-        <p>Данные GitHub обновляются примерно раз в 5 минут. Страница проверяет обновления каждую минуту.</p>
-        <p class="disclaimer">GitHub не предоставляет число установивших приложение или активных пользователей. Скачивания — счётчик файлов релизов, а не число уникальных людей.</p>
-      </footer>
-    </main>
-  </body>
+    <section class="grid cards" aria-label="Основные метрики">
+      <article class="card"><div class="card-k">Всего скачиваний</div><div class="card-v accent" id="stat-downloads">—</div><div class="card-d" id="stat-assets">—</div></article>
+      <article class="card"><div class="card-k">Звёзды</div><div class="card-v star" id="stat-stars">—</div><div class="card-d">GitHub stars</div></article>
+      <article class="card"><div class="card-k">Форки</div><div class="card-v" id="stat-forks">—</div><div class="card-d">копии репозитория</div></article>
+      <article class="card"><div class="card-k">Открытые issues</div><div class="card-v warn" id="stat-issues">—</div><div class="card-d">обсуждается сейчас</div></article>
+      <article class="card"><div class="card-k">Релизы</div><div class="card-v blue" id="stat-releases">—</div><div class="card-d">опубликовано версий</div></article>
+      <article class="card"><div class="card-k">Наблюдатели</div><div class="card-v" id="stat-watchers">—</div><div class="card-d">watchers</div></article>
+    </section>
+
+    <section class="grid two">
+      <article class="card panel">
+        <div class="panel-head"><h2>Скачивания по релизам</h2><span class="hint">топ последних версий</span></div>
+        <div class="bars" id="release-bars"><div class="skeleton"></div></div>
+      </article>
+      <article class="card panel">
+        <div class="panel-head"><h2>Языки проекта</h2><span class="hint">по объёму кода</span></div>
+        <div class="langs" id="langs"><div class="skeleton"></div></div>
+        <div class="meta-list" id="repo-meta"></div>
+      </article>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-head"><h2>История релизов</h2><span class="hint" id="release-count-hint"></span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Версия</th><th>Название</th><th>Дата</th><th>Файлы</th><th>Скачивания</th><th></th></tr></thead>
+          <tbody id="release-rows"><tr><td colspan="6"><div class="skeleton"></div></td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span id="updated-at">Загрузка статистики…</span>
+      <span>Автообновление каждые 60 секунд · публичные данные GitHub</span>
+    </footer>
+  </main>
+</body>
 </html>
