@@ -214,7 +214,7 @@ pub fn mqtt_start(app: tauri::AppHandle) -> Value {
                     if let Some((kind, id)) = topic_kind(&topic) {
                         let _ = app.emit(
                             "uchat-event",
-                            json!({"kind": kind, "topic": topic, "id": id, "payload": payload}),
+                            json!({"kind": kind, "topic": topic, "id": id, "payload": payload, "retained": (first[0] & 0x01) == 0x01}),
                         );
                     }
                 }
