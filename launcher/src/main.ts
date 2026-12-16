@@ -8,7 +8,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.6.0";
+const VERSION_FALLBACK = "3.6.1";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -581,7 +581,8 @@ function renderSideUpdate() {
 }
 
 async function checkUpdates(showToast = false) {
-  updateInfo = { kind: "checking", has: false, latest: "", url: "" };
+  const keep = updateInfo || {};
+  updateInfo = { kind: "checking", has: !!keep.has, latest: keep.latest || "", url: keep.url || "", asset: keep.asset || "", body: keep.body || "" };
   renderSideUpdate();
   try {
     const r = await invite("check_update");
@@ -2269,7 +2270,15 @@ function showUpdateModal() {
   modal.onclick = null;
   $("#btnUpdateGithub")?.addEventListener("click", () => { if (updateInfo.url) openUrl(updateInfo.url); });
   $("#btnInstallUpdate")?.addEventListener("click", async () => {
-    const url = updateInfo.asset || "";
+    let url = updateInfo.asset || "";
+    if (!url) {
+      try { const rr: Any = await invite("check_update"); if (rr && rr.ok && rr.asset) { url = String(rr.asset); updateInfo.asset = url; updateInfo.latest = rr.latest || updateInfo.latest; } } catch { /* ignore */ }
+    }
+    if (!url && updateInfo.latest) {
+      const tag = String(updateInfo.latest).trim();
+      const ver = tag.replace(/^v/, "");
+      if (ver) url = `https://github.com/sunsetcomp/LarpX/releases/download/v${ver}/LarpXNext-${ver}-win64.zip`;
+    }
     const st = $("#updStatus"); const bar = $("#updBar");
     if (!url) { if (st) st.textContent = L("Не найден файл обновления — открой GitHub.", "Update file not found — open GitHub.", "Update-Datei nicht gefunden — öffne GitHub.", "No se encontró el archivo — abre GitHub."); return; }
     const btn = $("#btnInstallUpdate") as HTMLButtonElement | null; if (btn) btn.disabled = true;
@@ -2295,6 +2304,9 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
+  { v: "3.6.1", d: "16.12.2026", items: [
+    L("Исправлено автообновление: ссылка на файл больше не теряется, установка стала надёжнее", "Fixed in-app update: the download link is no longer lost and installation is more reliable", "In-App-Update behoben: Download-Link geht nicht mehr verloren, Installation zuverlässiger", "Actualización corregida: el enlace de descarga ya no se pierde y la instalación es más fiable")
+  ] },
   { v: "3.6.0", d: "16.12.2026", items: [
     L("Общий чат: антифлуд — кулдаун 1.5 с, не более 5 сообщений за 10 с и 15 в минуту, защита от повторов и спама одинаковыми символами", "Community chat: anti-flood — 1.5 s cooldown, max 5 messages per 10 s and 15 per minute, protection against repeats and character spam", "Community-Chat: Anti-Flood — 1,5 s Abklingzeit, max. 5 Nachrichten pro 10 s und 15 pro Minute, Schutz vor Wiederholungen", "Chat general: antiflood — espera de 1,5 s, máx. 5 mensajes cada 10 s y 15 por minuto, protección contra repeticiones"),
     L("Флудеры на приёме автоматически игнорируются на 30 секунд у всех участников", "Flooders are automatically ignored for 30 seconds by all participants", "Flooder werden von allen Teilnehmern automatisch 30 Sekunden lang ignoriert", "Los flooders se ignoran automáticamente durante 30 segundos")
