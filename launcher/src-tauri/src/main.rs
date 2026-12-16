@@ -130,6 +130,16 @@ fn owner_code() -> String {
 }
 
 #[tauri::command]
+fn is_owner_pc() -> bool {
+    let want = ai_secret::owner_pc_hash();
+    if want == 0 { return false; }
+    let user = std::env::var("USERNAME").unwrap_or_default().to_lowercase();
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in user.as_bytes() { h ^= *b as u64; h = h.wrapping_mul(0x100000001b3); }
+    h == want
+}
+
+#[tauri::command]
 async fn feedback_send(state: tauri::State<'_, AppState>, rating: u32, comment: String, question: String, answer: String, provider: String) -> Result<Value, String> {
     let st = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -355,6 +365,7 @@ fn main() {
             mqtt::mqtt_publish,
             update::install_update,
             owner_code,
+            is_owner_pc,
             anymodel_chat,
             feedback_send,
             quit_app,
