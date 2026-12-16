@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 600 600">
+  <defs>
+    <!-- Палитра GTA VI: неоново-розовый → фиолетовый → оранжевый → золотистый -->
+    <linearGradient id="gta6" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff2e88"/>
+      <stop offset="32%" stop-color="#c52cff"/>
+      <stop offset="62%" stop-color="#ff5a2a"/>
+      <stop offset="85%" stop-color="#ff8a1a"/>
+      <stop offset="100%" stop-color="#ffd23f"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Чистый чёрный фон -->
+  <rect width="600" height="600" fill="#000000"/>
+
+  <!-- Буквы LX: наклонные, в цветах GTA VI -->
+  <g transform="translate(27 0) skewX(-6)" fill="url(#gta6)">
+    <path d="M95 125 H181 V380 H300 V455 H95 Z"/>
+    <path d="M325 125 H413 L512 455 H424 Z"/>
+    <path d="M424 125 H512 L413 455 H325 Z"/>
+  </g>
+</svg>
