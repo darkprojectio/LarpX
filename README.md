@@ -17,6 +17,10 @@
 
 [![Star LarpX on GitHub](https://img.shields.io/badge/⭐%20STAR-LarpX%20on%20GitHub-facc15?style=for-the-badge&logo=github&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/stargazers)
 
+**💜 Please subscribe to our Fluxer community — updates, support and all news are posted there! It really helps the project grow.**
+
+[![Join LarpX on Fluxer](https://img.shields.io/badge/💜%20FLUXER-SUBSCRIBE%20%26%20JOIN-5865F2?style=for-the-badge&logoColor=white&labelColor=3b3fb6)](https://fluxer.gg/lwgea7Sl)
+
 </div>
 
 **LarpX Next** is a modern launcher for GTA VI Recomp (an unofficial PC recompilation project) built with **Rust + Tauri 2 + TypeScript (Vite) + WebView2**. One lightweight exe: game and runner launching, performance tuning, an AI assistant, a general online chat and auto-updates.
@@ -48,7 +52,7 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - Tweaks are applied to HKCU only, always with a backup.
 
 ## Links
-- Fluxer server: https://fluxer.gg/lwgea7Sl
+- Fluxer community — please subscribe: https://fluxer.gg/lwgea7Sl
 - Star LarpX on GitHub: https://github.com/sunsetcomp/LarpX/stargazers
 - Releases and ready exe: https://github.com/sunsetcomp/LarpX/releases
 - Repository monitoring website: https://sunsetcomp.github.io/LarpX/
