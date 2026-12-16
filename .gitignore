@@ -1,22 +1,25 @@
-# build output
-LarpX.exe
+# Node / frontend
+node_modules/
+launcher/dist/
+launcher/src-tauri/target/
+
+# Build artefacts
+*.exe
 *.pdb
-*.obj
+*.msi
+*.zip
+!LarpXNext-Source-*.zip
 
-# local launcher data
-cache/
-data/
-logs/
-backup/
-media/*.mp4
-ui.json
-options.ini
-game-dir.txt
-last-error.log
-*.bak*
-
-# system
+# Local data and secrets
+launcher/src-tauri/src/ai_secret.rs
+data/ui.json
+data/logs/
+data/backup/
+data/setups/
+data/reports/
+data/feedback.txt
+screenshot-*.png
+.env
+*.log
 Thumbs.db
-desktop.ini
-.vs/
-.idea/
+.DS_Store
