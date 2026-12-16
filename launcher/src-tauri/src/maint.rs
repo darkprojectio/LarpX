@@ -728,7 +728,7 @@ pub async fn check_update() -> Result<Value, String> {
                 if let Ok(v) = serde_json::from_str::<Value>(&r.text().unwrap_or_default()) {
                     let latest = v["tag_name"].as_str().unwrap_or("").to_string();
                     let has = ver_tuple(&latest) > ver_tuple(APP_VERSION);
-                    let asset = v["assets"].as_array().and_then(|a| a.iter().find(|x| x["name"].as_str().map(|n| n.ends_with("win64.zip")).unwrap_or(false))).and_then(|x| x["browser_download_url"].as_str()).unwrap_or("").to_string();
+                    let asset = crate::update::pick_asset_url(&v);
                     return json!({ "ok": true, "latest": latest, "url": v["html_url"], "asset": asset, "has_update": has, "current": APP_VERSION, "body": v["body"] });
                 }
                 json!({ "ok": false })
