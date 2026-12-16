@@ -1,0 +1,4 @@
+# Исключаем вспомогательные PowerShell-скрипты сборки из статистики языков
+*.ps1 linguist-detectable=false
+*.png binary
+*.exe binary
