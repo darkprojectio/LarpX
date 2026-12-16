@@ -1,15 +1,21 @@
-# LarpX Next 3.6.5
+# LarpX Next 3.6.6
 
 ![LarpX Next — main window](screenshot-home.png)
+
+![LarpX Next — English interface](screenshot-en.png)
 
 <div align="center">
 
 [![📊 REPOSITORY STATISTICS](https://img.shields.io/badge/REPO-STATS-22c55e?style=for-the-badge&logo=githubpages&logoColor=white&labelColor=0e7490)](https://sunsetcomp.github.io/LarpX/)
 [![⬇️ DOWNLOAD LAUNCHER](https://img.shields.io/badge/DOWNLOAD-LAUNCHER-f97316?style=for-the-badge&logo=windows&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/releases/latest)
 [![Releases and source](https://img.shields.io/badge/RELEASES-SOURCE-3b82f6?style=for-the-badge&logo=github&logoColor=white&labelColor=1e3a8a)](https://github.com/sunsetcomp/LarpX/releases)
-[![Telegram](https://img.shields.io/badge/TELEGRAM-CHANNEL-06b6d4?style=for-the-badge&logo=telegram&logoColor=white&labelColor=0e7490)](https://t.me/larpxcommunity)
+[![Fluxer](https://img.shields.io/badge/FLUXER-JOIN%20SERVER-5865F2?style=for-the-badge&logoColor=white&labelColor=3b3fb6)](https://fluxer.gg/lwgea7Sl)
 [![💬 DISCUSSIONS](https://img.shields.io/badge/DISCUSSIONS-COMMUNITY-fb7185?style=for-the-badge&logo=githubdiscussions&logoColor=white&labelColor=9f1239)](https://github.com/sunsetcomp/LarpX/discussions)
 [![Project website](https://img.shields.io/badge/OPEN-WEBSITE-ec4899?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=7c3aed)](https://sunsetcomp.github.io/LarpX/)
+
+**⭐ Enjoying LarpX Next? Please give the repository a star on GitHub — it helps the project grow!**
+
+[![Star LarpX on GitHub](https://img.shields.io/badge/⭐%20STAR-LarpX%20on%20GitHub-facc15?style=for-the-badge&logo=github&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/stargazers)
 
 </div>
 
@@ -27,13 +33,13 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 ## Features
 - **Home**: larpcity / CNF Larp / VODKA port cards, active runner selection, game launch and stop, live log, TURBO, add port/game folder, DLSS 5 button.
 - **AI chat**: AnyModel (Laguna XS 2.1, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni — free; Gemini Flash Lite, Claude Haiku 5.5 — with a 12-message daily limit), GPT-6 Luna; sees hardware, VRAM, disks, processes and the crash log; anti-flood and off-topic filter; answer ratings.
-- **General chat**: real-time over MQTT, history survives restarts and updates, reactions, replies, online counter, typing indicator, mini-profiles, moderation, anti-flood.
-- **Settings**: Series S/X profiles, FPS, streaming budget, upscaler, FG, 17 extra `settings.ini` parameters, game and runner folders, languages **RU / EN / DE / ES**, themes.
+- **General chat**: real-time over MQTT, history survives restarts and updates, reactions, replies, online counter, typing indicator, mini-profiles, moderation, anti-flood. Motivation system: XP and levels, daily streak, daily bonus, daily quests, question of the day, achievements and a chat leaderboard.
+- **Settings**: Series S/X profiles, FPS, streaming budget, upscaler, FG, 17 extra `settings.ini` parameters, game and runner folders, languages **RU / EN / DE / ES** (with country flags), themes.
 - **Tools**: shaders and cache, file integrity, disks, processes and VRAM, overlays, presets, crash diagnostics, reports.
 - **Tweaks**: 341 HKCU-only tweaks with backup and rollback.
 - **Overlay**: separate click-through window over the game (GPU, temperature, VRAM, CPU, RAM, FPS sparkline).
 - **Auto-updates**: checks for new versions on GitHub, shows an update window, downloads and installs directly in the launcher.
-- **News feed**, **statistics** and **logs**.
+- **Community & news**: **Fluxer** server button and invite popup, news feed, **statistics** (GitHub counters, unique users, local game sessions) and **logs**.
 
 ## Data & Security
 - Data is stored next to the app in `data/`: `ui.json`, `tweaks.json`, `presets/`, `saves/`, `lang/`, `logs/`, `backup/`.
@@ -42,6 +48,8 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - Tweaks are applied to HKCU only, always with a backup.
 
 ## Links
+- Fluxer server: https://fluxer.gg/lwgea7Sl
+- Star LarpX on GitHub: https://github.com/sunsetcomp/LarpX/stargazers
 - Releases and ready exe: https://github.com/sunsetcomp/LarpX/releases
 - Repository monitoring website: https://sunsetcomp.github.io/LarpX/
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
