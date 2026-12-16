@@ -4,6 +4,7 @@ mod ai_secret;
 mod community;
 mod launch;
 mod maint;
+mod mqtt;
 mod net;
 mod state;
 mod sys;
@@ -350,6 +351,8 @@ fn main() {
             community::uchat_get,
             community::uchat_set,
             users::register_user,
+            mqtt::mqtt_start,
+            mqtt::mqtt_publish,
             update::install_update,
             owner_code,
             anymodel_chat,
