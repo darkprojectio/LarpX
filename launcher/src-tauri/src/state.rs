@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::sync::{Arc, Mutex};
 
-pub const APP_VERSION: &str = "3.4.0";
+pub const APP_VERSION: &str = "3.4.1";
 pub const REPO: &str = "sunsetcomp/LarpX";
 pub const TELEGRAM_DEFAULT: &str = "https://t.me/larpxcommunity";
 pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
