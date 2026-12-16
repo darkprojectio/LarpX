@@ -11,7 +11,7 @@ $headers = @{ Authorization = "Bearer $token"; "User-Agent" = "LarpXNext"; Accep
 $repo = "sunsetcomp/LarpX"
 $out = Join-Path $env:TEMP "gigatool\rel$($Version.Replace('.',''))"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-New-Item -ItemType Directory -Path "$out\app\data", "$out\src", "$out\srcroot" -Force | Out-Null
+New-Item -ItemType Directory -Path "$out\app\data", "$out\src", "$out\srcroot", "$out\srcroot\launcher\src-tauri" -Force | Out-Null
 Copy-Item "$root\LarpXNext.exe", "$root\README.md", "$root\screenshot-home.png" "$out\app\" -Force
 foreach ($x in "tweaks.json", "lang", "presets", "saves") { Copy-Item "$root\data\$x" "$out\app\data\$x" -Recurse -Force }
 $zapp = "$out\LarpXNext-$Version-win64.zip"
@@ -23,7 +23,7 @@ Copy-Item "$root\launcher\index.html", "$root\launcher\overlay.html", "$root\lau
 Copy-Item "$root\launcher\src", "$root\launcher\src-tauri\src", "$root\launcher\src-tauri\capabilities", "$root\launcher\src-tauri\icons" (Join-Path "$out\srcroot\launcher" "src-tauri") -Recurse -Force -ErrorAction SilentlyContinue
 Get-ChildItem "$root\launcher\src-tauri" -File | Where-Object { $_.Name -in @("Cargo.toml", "Cargo.lock", "tauri.conf.json", "build.rs") } | ForEach-Object { Copy-Item $_.FullName "$out\srcroot\launcher\src-tauri\" -Force }
 Remove-Item "$out\srcroot\launcher\src-tauri\src\ai_secret.rs" -Force -ErrorAction SilentlyContinue
-"pub fn key() -> String {`n    String::from(`"PUT_YOUR_ANYMODEL_KEY_HERE`")`n}`n`npub fn owner_code() -> String {`n    String::from(`"0000`")`n}`n" | Set-Content "$out\srcroot\launcher\src-tauri\src\ai_secret.rs" -Encoding UTF8
+"pub fn key() -> String {`n    String::from(`"PUT_YOUR_ANYMODEL_KEY_HERE`")`n}`n`npub fn owner_code() -> String {`n    String::from(`"0000`")`n}`n`npub fn owner_pc_hash() -> u64 { 0 }`n" | Set-Content "$out\srcroot\launcher\src-tauri\src\ai_secret.rs" -Encoding UTF8
 $zsrc = "$out\LarpXNext-Source-$Version.zip"
 Compress-Archive -Path "$out\srcroot\*" -DestinationPath $zsrc -CompressionLevel Optimal
 $sums = @(); foreach ($f in $zapp, $zsrc, "$out\app\LarpXNext.exe") { $sums += "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
