@@ -8,7 +8,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.6.2";
+const VERSION_FALLBACK = "3.6.3";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -79,6 +79,7 @@ let vaultDir = "";
 let crashData: Any | null = null;
 let crashLog: string[] = [];
 let statsData: Any | null = null;
+let ownerPc = false;
 let uniqueUsers: Any | null = null;
 let uniqueLoading = false;
 let statsLoading = false;
@@ -417,7 +418,7 @@ function renderLogBox(id: string): string {
 
 // ---------- shell ----------
 function refreshOwnerNav() {
-  const isOwner = uchatOwner();
+  const isOwner = uchatOwner() || ownerPc;
   document.querySelectorAll<HTMLElement>('.nav-item[data-page="stats"]').forEach((b) => { b.style.display = isOwner ? "" : "none"; });
   if (page === "stats" && !isOwner) page = "home";
 }
@@ -609,7 +610,7 @@ async function checkUpdates(showToast = false) {
 const LOADED: Record<string, boolean> = {};
 
 async function navigate(p: string) {
-  if (p === "stats" && !uchatOwner()) { playCue("warn"); return; }
+  if (p === "stats" && !(uchatOwner() || ownerPc)) { playCue("warn"); return; }
   page = p;
   document.querySelectorAll<HTMLElement>(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
   await preload(p);
@@ -2306,6 +2307,10 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
+  { v: "3.6.3", d: "16.12.2026", items: [
+    L("Исправлен общий чат: онлайн-счётчик и сообщения теперь работают в реальном времени", "Fixed community chat: online counter and messages now work in real time", "Community-Chat behoben: Online-Zähler und Nachrichten funktionieren jetzt in Echtzeit", "Chat general corregido: contador en línea y mensajes funcionan en tiempo real"),
+    L("История сообщений чата сохраняется после перезапуска и обновления лаунчера", "Chat history is kept after restart and launcher update", "Chat-Verlauf bleibt nach Neustart und Launcher-Update erhalten", "El historial del chat se conserva tras reiniciar y actualizar el launcher")
+  ] },
   { v: "3.6.1", d: "16.12.2026", items: [
     L("Исправлено автообновление: ссылка на файл больше не теряется, установка стала надёжнее", "Fixed in-app update: the download link is no longer lost and installation is more reliable", "In-App-Update behoben: Download-Link geht nicht mehr verloren, Installation zuverlässiger", "Actualización corregida: el enlace de descarga ya no se pierde y la instalación es más fiable")
   ] },
@@ -2399,6 +2404,24 @@ function uchatNorm(): void {
   const d = uchatData || {};
   uchatData = { closed: !!d.closed, ann: typeof d.ann === "string" ? d.ann : "", banned: Array.isArray(d.banned) ? d.banned : [], msgs: Array.isArray(d.msgs) ? d.msgs : [] };
 }
+function uchatLoadCache(): void {
+  try {
+    const s = localStorage.getItem("larpx.uchat.cache");
+    if (!s) return;
+    const c = JSON.parse(s);
+    if (!c || typeof c !== "object") return;
+    uchatData = { closed: !!c.closed, ann: typeof c.ann === "string" ? c.ann : "", banned: Array.isArray(c.banned) ? c.banned : [], msgs: Array.isArray(c.msgs) ? c.msgs.slice(-150) : [] };
+    const tp = c.topics && typeof c.topics === "object" ? c.topics : {};
+    Object.keys(tp).forEach((k: string) => uchatMsgTopics.set(k, String(tp[k])));
+  } catch { /* ignore */ }
+}
+function uchatSaveCache(): void {
+  try {
+    const topics: Record<string, string> = {};
+    uchatMsgTopics.forEach((v, k) => { topics[k] = v; });
+    localStorage.setItem("larpx.uchat.cache", JSON.stringify({ closed: !!uchatData.closed, ann: String(uchatData.ann || ""), banned: Array.isArray(uchatData.banned) ? uchatData.banned : [], msgs: (uchatData.msgs || []).slice(-150), topics }));
+  } catch { /* ignore */ }
+}
 function uchatOnEvent(ev: Any): void {
   if (!ev || typeof ev !== "object") return;
   const kind = String(ev.kind || "");
@@ -2406,13 +2429,14 @@ function uchatOnEvent(ev: Any): void {
   if (kind === "meta") {
     if (!ev.payload) { uchatData.closed = false; uchatData.ann = ""; uchatData.banned = []; }
     else { try { const j = JSON.parse(ev.payload); uchatData.closed = !!j.closed; uchatData.ann = typeof j.ann === "string" ? j.ann : ""; uchatData.banned = Array.isArray(j.banned) ? j.banned : []; } catch { /* ignore */ } }
+    uchatSaveCache();
     if (page === "uchat") uchatRenderMsgs();
     return;
   }
   if (kind === "msg") {
     const id = String(ev.id || "");
     if (!id) return;
-    if (!ev.payload) { uchatData.msgs = (uchatData.msgs || []).filter((m: UC) => m.id !== id); uchatMsgTopics.delete(id); if (page === "uchat") uchatRenderMsgs(); return; }
+    if (!ev.payload) { uchatData.msgs = (uchatData.msgs || []).filter((m: UC) => m.id !== id); uchatMsgTopics.delete(id); uchatSaveCache(); if (page === "uchat") uchatRenderMsgs(); return; }
     try {
       const m = JSON.parse(ev.payload);
       if (!m || !m.id) return;
@@ -2429,6 +2453,7 @@ function uchatOnEvent(ev: Any): void {
       if (idx >= 0) list[idx] = m; else list.push(m);
       list.sort((a: UC, b: UC) => Number(a.ts || 0) - Number(b.ts || 0));
       uchatData.msgs = list.slice(-150);
+      uchatSaveCache();
       if (page === "uchat") { if (m.uid === (uchatMe()?.uid || "")) ucForceScroll = true; uchatRenderMsgs(); }
     } catch { /* ignore */ }
     return;
@@ -2610,12 +2635,13 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
   $("#ucAnnBtn")?.addEventListener("click", async () => { const v = (($("#ucAnnInput") as HTMLInputElement | null)?.value || "").trim().slice(0, 200); uchatAnnDraft = v; await uchatMutate((d) => { d.ann = v; }); });
   el.querySelectorAll<HTMLElement>("[data-uc-unban]").forEach((b) => b.addEventListener("click", async () => { const uid = b.dataset.ucUnban || "", nick = b.dataset.nick || ""; await uchatMutate((d) => { d.banned = (d.banned || []).filter((x: any) => x.uid !== uid && String(x.nick).toLowerCase() !== String(nick).toLowerCase()); }); }));
 }function ucMsgTopic(m: UC): string { return uchatMsgTopics.get(m.id) || `larpx/uchat/msg/${String(m.ts).padStart(13, "0")}-${m.id}`; }
-function ucPubMsg(m: UC): void { const tp = ucMsgTopic(m); uchatMsgTopics.set(m.id, tp); uchatPub(tp, JSON.stringify(m), true); }
-function ucDeleteMsg(m: UC): void { uchatPub(ucMsgTopic(m), "", true); uchatData.msgs = (uchatData.msgs || []).filter((x: UC) => x.id !== m.id); uchatMsgTopics.delete(m.id); }
+function ucPubMsg(m: UC): void { const tp = ucMsgTopic(m); uchatMsgTopics.set(m.id, tp); uchatPub(tp, JSON.stringify(m), true); uchatSaveCache(); }
+function ucDeleteMsg(m: UC): void { uchatPub(ucMsgTopic(m), "", true); uchatData.msgs = (uchatData.msgs || []).filter((x: UC) => x.id !== m.id); uchatMsgTopics.delete(m.id); uchatSaveCache(); }
 async function uchatMutate(fn: (d: Any) => void): Promise<void> {
   fn(uchatData);
   const meta = { closed: !!uchatData.closed, ann: String(uchatData.ann || ""), banned: Array.isArray(uchatData.banned) ? uchatData.banned : [] };
   uchatPub("larpx/uchat/meta", JSON.stringify(meta), true);
+  uchatSaveCache();
   if (page === "uchat") uchatRenderMsgs();
 }function uchatSetupHtml(): string {
   return `<div class="card uc-setup" id="ucSetup">
@@ -2776,6 +2802,8 @@ async function boot() {
   await sleep(70);
   splashSet("splash.profile", 82);
   overlayVisible = !!cfg.overlay;
+  try { ownerPc = !!(await invite("is_owner_pc")); } catch { ownerPc = false; }
+  uchatLoadCache();
   buildShell();
   booted = true;
   await navigate("home");
