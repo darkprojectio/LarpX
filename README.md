@@ -1,4 +1,4 @@
-# LarpX Next 3.6.2
+# LarpX Next 3.6.3
 
 ![LarpX Next — главное окно](screenshot-home.png)
 
