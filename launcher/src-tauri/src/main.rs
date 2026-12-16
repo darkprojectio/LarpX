@@ -9,6 +9,7 @@ mod state;
 mod sys;
 mod tweaks;
 mod update;
+mod users;
 mod util;
 
 use crate::state::{AppState, APP_VERSION, DLSS5_URL};
@@ -348,6 +349,7 @@ fn main() {
             chat_send,
             community::uchat_get,
             community::uchat_set,
+            users::register_user,
             update::install_update,
             owner_code,
             anymodel_chat,
