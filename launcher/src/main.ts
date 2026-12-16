@@ -7,7 +7,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.4.0";
+const VERSION_FALLBACK = "3.4.1";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -413,6 +413,11 @@ function renderLogBox(id: string): string {
 }
 
 // ---------- shell ----------
+function refreshOwnerNav() {
+  const isOwner = uchatOwner();
+  document.querySelectorAll<HTMLElement>('.nav-item[data-page="stats"]').forEach((b) => { b.style.display = isOwner ? "" : "none"; });
+  if (page === "stats" && !isOwner) page = "home";
+}
 function buildShell() {
   const app = $("#app") as HTMLElement;
   const nav = [
@@ -461,7 +466,7 @@ function buildShell() {
           </div>
         </div>
         <nav class="nav" id="nav">
-          ${nav.map(([p, ic, k]) => `<button class="nav-item ${p === page ? "active" : ""}" data-page="${p}"><span class="nav-ic">${ic}</span><span>${esc(t(k))}</span></button>`).join("")}
+          ${nav.map(([p, ic, k]) => `<button class="nav-item ${p === page ? "active" : ""} ${p === "stats" ? "owner-only" : ""}" data-page="${p}"><span class="nav-ic">${ic}</span><span>${esc(t(k))}</span></button>`).join("")}
         </nav>
         <div class="side-tools">
           <button class="side-link tg" id="sideTelegram"><img src="/media/telegram.png" alt="" /><span>Telegram</span></button>
@@ -480,6 +485,7 @@ function buildShell() {
   updateStateUI();
   $("#btnOverlayTop")?.classList.toggle("on", overlayVisible);
   bindShell();
+  refreshOwnerNav();
   renderSideUpdate();
 }
 
@@ -599,6 +605,7 @@ async function checkUpdates(showToast = false) {
 const LOADED: Record<string, boolean> = {};
 
 async function navigate(p: string) {
+  if (p === "stats" && !uchatOwner()) { playCue("warn"); return; }
   page = p;
   document.querySelectorAll<HTMLElement>(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
   await preload(p);
@@ -692,6 +699,7 @@ let paintTimer: number | null = null;
 function paint(animate = true) {
   const view = $("#view");
   if (!view) return;
+  refreshOwnerNav();
   if (page !== "uchat" && uchatTimer) { clearInterval(uchatTimer); uchatTimer = null; }
   let html = "";
   switch (page) {
