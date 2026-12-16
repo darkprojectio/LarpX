@@ -1,14 +1,97 @@
+// LarpX Next — мониторинг репозитория: живые данные GitHub API + фолбэк на stats.json
+const OWNER = "sunsetcomp";
+const REPO = "LarpX";
+const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
+const REFRESH_MS = 5 * 60 * 1000;
+
 const nf = new Intl.NumberFormat("ru-RU");
 const df = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" });
 const dfDate = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" });
 
-function $(id) { return document.getElementById(id); }
-function setText(id, v) { const el = $(id); if (el) el.textContent = v; }
-function fmt(n) { return nf.format(Number(n || 0)); }
-function safeUrl(u) { return typeof u === "string" && /^https:\/\/github\.com\//.test(u) ? u : "#"; }
+const $ = (id) => document.getElementById(id);
+const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+const fmt = (n) => nf.format(Number(n || 0));
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = (u) => (typeof u === "string" && /^https:\/\/github\.com\//.test(u) ? u : "#");
 
-function renderLatest(stats) {
-  const rel = stats.latestRelease;
+async function ghJson(url) {
+  const res = await fetch(url, { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" });
+  if (!res.ok) {
+    const err = new Error(`GitHub API ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+function buildStats(repo, releases, languages) {
+  const published = releases
+    .filter((r) => !r.draft)
+    .sort((a, b) => new Date(b.published_at || b.created_at) - new Date(a.published_at || a.created_at));
+  const mapped = published.map((r) => {
+    const assets = (r.assets || []).map((a) => ({
+      name: a.name,
+      downloads: a.download_count || 0,
+      sizeMb: Math.round(((a.size || 0) / 1048576) * 10) / 10,
+    }));
+    return {
+      tag: r.tag_name,
+      name: r.name || r.tag_name,
+      url: r.html_url,
+      downloads: assets.reduce((s, a) => s + a.downloads, 0),
+      assetsCount: assets.length,
+      assets,
+      publishedAt: r.published_at,
+    };
+  });
+  const totalLangBytes = Object.values(languages || {}).reduce((s, v) => s + v, 0) || 1;
+  const langList = Object.entries(languages || {})
+    .map(([name, bytes]) => ({ name, bytes, pct: Math.round((bytes / totalLangBytes) * 1000) / 10 }))
+    .sort((a, b) => b.bytes - a.bytes);
+  const latest = mapped[0] || null;
+  return {
+    generatedAt: new Date().toISOString(),
+    repo: {
+      fullName: repo.full_name,
+      description: repo.description || "",
+      htmlUrl: repo.html_url,
+      stars: repo.stargazers_count,
+      forks: repo.forks_count,
+      watchers: repo.subscribers_count ?? repo.watchers_count ?? 0,
+      openIssues: repo.open_issues_count,
+      sizeKb: repo.size,
+      defaultBranch: repo.default_branch,
+      license: repo.license?.spdx_id || repo.license?.name || null,
+      createdAt: repo.created_at,
+      pushedAt: repo.pushed_at,
+    },
+    releaseCount: mapped.length,
+    latestRelease: latest,
+    totalDownloads: mapped.reduce((s, r) => s + r.downloads, 0),
+    totalAssets: mapped.reduce((s, r) => s + r.assetsCount, 0),
+    releases: mapped.slice(0, 30),
+    languages: langList,
+  };
+}
+
+function setLive(source, warn) {
+  const pill = $("live-pill");
+  const text = $("live-text");
+  if (pill) pill.classList.toggle("warn", !!warn);
+  if (text) text.textContent = source;
+}
+
+function renderHero(s) {
+  const latest = s.latestRelease;
+  setText("hero-tag", latest ? latest.tag : "—");
+  setText("hero-downloads", fmt(s.totalDownloads));
+  setText("hero-stars", fmt(s.repo?.stars ?? s.stars));
+  const dl = $("hero-download");
+  if (dl && latest && latest.url) dl.href = safeUrl(latest.url);
+}
+
+function renderLatest(s) {
+  const rel = s.latestRelease;
   if (!rel) return;
   setText("latest-tag", rel.tag || "—");
   setText("latest-name", rel.name || "");
@@ -28,15 +111,15 @@ function renderBars(releases) {
   if (!top.length) { box.innerHTML = '<p class="hint">Релизов пока нет.</p>'; return; }
   const max = Math.max(...top.map((r) => Number(r.downloads || 0)), 1);
   box.innerHTML = top.map((r) => {
-    const pct = Math.max(1, Math.round((Number(r.downloads || 0) / max) * 100));
+    const pct = Math.max(2, Math.round((Number(r.downloads || 0) / max) * 100));
     return `<div class="bar-row"><span class="bar-tag" title="${esc(r.name || r.tag)}">${esc(r.tag)}</span><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div><span class="bar-val">${fmt(r.downloads)}</span></div>`;
   }).join("");
 }
 
-function renderLangs(stats) {
+function renderLangs(s) {
   const box = $("langs");
   if (!box) return;
-  const langs = Array.isArray(stats.languages) ? stats.languages : [];
+  const langs = Array.isArray(s.languages) ? s.languages : [];
   if (!langs.length) { box.innerHTML = '<p class="hint">Языки не определены.</p>'; }
   else {
     box.innerHTML = langs.slice(0, 6).map((l) => {
@@ -44,7 +127,7 @@ function renderLangs(stats) {
       return `<div class="lang-row"><div class="lang-top"><span>${esc(l.name)}</span><b>${Number(l.pct || 0).toFixed(1)}%</b></div><div class="lang-track"><div class="lang-fill" style="width:${pct}%"></div></div></div>`;
     }).join("");
   }
-  const repo = stats.repo || {};
+  const repo = s.repo || {};
   const meta = [];
   if (repo.sizeKb != null) meta.push(["Размер репозитория", (Number(repo.sizeKb) / 1024).toFixed(1) + " МБ"]);
   if (repo.defaultBranch) meta.push(["Ветка", repo.defaultBranch]);
@@ -63,48 +146,67 @@ function renderTable(releases) {
   tbody.innerHTML = list.map((r) => {
     let date = "—";
     if (r.publishedAt) { const d = new Date(r.publishedAt); if (!isNaN(d)) date = dfDate.format(d); }
-    const url = safeUrl(r.url);
     return `<tr>
       <td class="tag">${esc(r.tag)}</td>
       <td class="name" title="${esc(r.name || "")}">${esc(r.name || "")}</td>
       <td class="date">${esc(date)}</td>
       <td class="num">${fmt(r.assetsCount != null ? r.assetsCount : (r.assets || []).length)}</td>
       <td class="num">${fmt(r.downloads)}</td>
-      <td><a class="open" href="${url}" target="_blank" rel="noopener">открыть →</a></td>
+      <td><a class="open" href="${safeUrl(r.url)}" target="_blank" rel="noopener">открыть →</a></td>
     </tr>`;
   }).join("");
 }
 
-function esc(s) {
-  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function render(s) {
+  renderHero(s);
+  renderLatest(s);
+  renderBars(s.releases || []);
+  renderLangs(s);
+  renderTable(s.releases || []);
+  setText("stat-downloads", fmt(s.totalDownloads));
+  setText("stat-assets", fmt(s.totalAssets) + " файлов в релизах");
+  setText("stat-stars", fmt(s.repo?.stars ?? s.stars));
+  setText("stat-forks", fmt(s.repo?.forks ?? s.forks));
+  setText("stat-issues", fmt(s.repo?.openIssues ?? s.openIssues));
+  setText("stat-releases", fmt(s.releaseCount));
+  setText("stat-watchers", fmt(s.repo?.watchers ?? s.watchers));
+  const cnt = $("release-count-hint");
+  if (cnt) cnt.textContent = `${fmt(s.releaseCount)} всего · показаны последние ${Math.min(30, (s.releases || []).length)}`;
+  const d = new Date(s.generatedAt);
+  const updated = $("updated-at");
+  if (updated) { updated.classList.remove("error"); updated.textContent = (isNaN(d) ? "—" : "Данные получены: " + df.format(d)) + " · последний релиз: " + (s.latestRelease?.tag || "нет"); }
 }
 
-async function loadStats() {
+async function loadStats(manual) {
+  const btn = $("refresh-btn");
+  if (btn) btn.classList.add("spin");
   try {
-    const res = await fetch(`./stats.json?t=${Date.now()}`, { cache: "no-store" });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const s = await res.json();
-    setText("stat-downloads", fmt(s.totalDownloads));
-    setText("stat-assets", fmt(s.totalAssets) + " файлов в релизах");
-    setText("stat-stars", fmt(s.repo?.stars ?? s.stars));
-    setText("stat-forks", fmt(s.repo?.forks ?? s.forks));
-    setText("stat-issues", fmt(s.repo?.openIssues ?? s.openIssues));
-    setText("stat-releases", fmt(s.releaseCount));
-    setText("stat-watchers", fmt(s.repo?.watchers ?? s.watchers));
-    if (s.repo && s.repo.description) setText("repo-sub", `sunsetcomp / LarpX · ${s.repo.description}`);
-    renderLatest(s);
-    renderBars(s.releases || []);
-    renderLangs(s);
-    renderTable(s.releases || []);
-    const cnt = $("release-count-hint");
-    if (cnt) cnt.textContent = `${fmt(s.releaseCount)} всего · показаны последние ${Math.min(30, (s.releases || []).length)}`;
-    const d = new Date(s.generatedAt);
-    setText("updated-at", (isNaN(d) ? "—" : "Данные собраны: " + df.format(d)) + " · последний релиз: " + (s.latestRelease?.tag || "нет"));
+    const [repo, releases, languages] = await Promise.all([
+      ghJson(API),
+      ghJson(`${API}/releases?per_page=100`),
+      ghJson(`${API}/languages`),
+    ]);
+    render(buildStats(repo, releases, languages));
+    setLive("LIVE · GitHub API", false);
   } catch (e) {
-    console.error(e);
-    setText("updated-at", "Не удалось загрузить статистику. Попробуйте обновить страницу позже.");
-    const u = $("updated-at"); if (u) u.classList.add("error");
+    console.warn("GitHub API недоступен, беру stats.json:", e);
+    try {
+      const res = await fetch(`./stats.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("stats.json HTTP " + res.status);
+      const s = await res.json();
+      render(s);
+      setLive("резерв · stats.json", true);
+    } catch (e2) {
+      console.error(e2);
+      const u = $("updated-at");
+      if (u) { u.classList.add("error"); u.textContent = "Не удалось загрузить статистику. Попробуйте позже."; }
+      setLive("нет связи", true);
+    }
+  } finally {
+    if (btn) btn.classList.remove("spin");
   }
 }
+
+$("refresh-btn")?.addEventListener("click", () => loadStats(true));
 loadStats();
-window.setInterval(loadStats, 60_000);
+window.setInterval(() => { if (!document.hidden) loadStats(); }, REFRESH_MS);
