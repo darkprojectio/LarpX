@@ -3,68 +3,120 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1018">
-  <meta name="description" content="Мониторинг репозитория LarpX: звёзды, форки, релизы, скачивания и языки проекта.">
-  <title>LarpX — мониторинг репозитория</title>
-  <link rel="preconnect" href="https://github.com">
+  <meta name="theme-color" content="#070b14">
+  <meta name="description" content="LarpX Next — мониторинг репозитория в реальном времени: звёзды, форки, релизы, скачивания и языки проекта.">
+  <title>LarpX Next — мониторинг репозитория</title>
   <link rel="stylesheet" href="./styles.css">
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <div class="bg-glow" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="orb orb-1" aria-hidden="true"></div>
+  <div class="orb orb-2" aria-hidden="true"></div>
+  <div class="orb orb-3" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="https://github.com/sunsetcomp/LarpX" target="_blank" rel="noopener">
+        <span class="brand-logo">L</span>
+        <span><b>LarpX</b> <em>Next</em></span>
+      </a>
+      <nav class="topnav" aria-label="Навигация">
+        <a href="https://github.com/sunsetcomp/LarpX" target="_blank" rel="noopener">Репозиторий</a>
+        <a href="https://github.com/sunsetcomp/LarpX/releases" target="_blank" rel="noopener">Релизы</a>
+        <a href="https://github.com/sunsetcomp/LarpX/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">Архитектура</a>
+        <a href="https://t.me/larpxcommunity" target="_blank" rel="noopener">Telegram</a>
+      </nav>
+      <button class="refresh-btn" id="refresh-btn" type="button" title="Обновить данные">⟳</button>
+    </div>
+  </header>
+
   <main class="wrap">
-    <header class="hero">
-      <div class="hero-top">
-        <div class="brand">
-          <div class="logo">L</div>
-          <div>
-            <h1>LarpX — мониторинг репозитория</h1>
-            <p class="sub" id="repo-sub">sunsetcomp / LarpX · данные с GitHub</p>
-          </div>
+    <!-- HERO BANNER -->
+    <section class="banner hero">
+      <div class="hero-left">
+        <span class="banner-pill">🎮 GTA VI RECOMP LAUNCHER</span>
+        <h1>LarpX <span class="grad">Next</span></h1>
+        <p class="hero-text">Лаунчер на <b>Rust + Tauri 2 + TypeScript</b> с ИИ-помощником, общим онлайн-чатом, оверлеем и автообновлением. Здесь — живая статистика репозитория.</p>
+        <div class="hero-actions">
+          <a class="btn primary" id="hero-download" href="https://github.com/sunsetcomp/LarpX/releases/latest" target="_blank" rel="noopener">⬇ Скачать лаунчер</a>
+          <a class="btn ghost" href="https://github.com/sunsetcomp/LarpX" target="_blank" rel="noopener">GitHub →</a>
         </div>
-        <nav class="hero-links">
-          <a class="btn ghost" id="link-repo" href="https://github.com/sunsetcomp/LarpX" target="_blank" rel="noopener">Репозиторий</a>
-          <a class="btn ghost" id="link-releases" href="https://github.com/sunsetcomp/LarpX/releases" target="_blank" rel="noopener">Релизы</a>
-        </nav>
+        <div class="hero-badges">
+          <span class="chip">Rust</span><span class="chip">Tauri 2</span><span class="chip">TypeScript</span><span class="chip">WebView2</span>
+        </div>
       </div>
+      <div class="hero-right">
+        <div class="hero-stat"><span>Последний релиз</span><b id="hero-tag">—</b></div>
+        <div class="hero-stat"><span>Скачиваний лаунчера</span><b id="hero-downloads">—</b></div>
+        <div class="hero-stat"><span>Звёзд на GitHub</span><b id="hero-stars">—</b></div>
+        <div class="live-pill" id="live-pill"><i></i><span id="live-text">подключение…</span></div>
+      </div>
+    </section>
 
-      <section class="latest" id="latest-card">
-        <div>
-          <div class="kicker">Последний релиз</div>
-          <div class="latest-tag" id="latest-tag">—</div>
-          <div class="latest-name" id="latest-name">Загрузка…</div>
-          <div class="latest-meta" id="latest-meta"></div>
-        </div>
-        <div class="latest-side">
-          <div class="latest-dl"><b id="latest-downloads">—</b><span>скачиваний</span></div>
-          <a class="btn primary" id="latest-link" href="#" target="_blank" rel="noopener">Скачать</a>
-        </div>
-      </section>
-    </header>
+    <!-- PROMO BANNERS -->
+    <section class="promos">
+      <a class="promo promo-green" href="https://github.com/sunsetcomp/LarpX/releases/latest" target="_blank" rel="noopener">
+        <div class="promo-ic">⬇</div>
+        <div><b>Скачать LarpX Next</b><span>Свежая версия для Windows</span></div>
+        <div class="promo-arrow">→</div>
+      </a>
+      <a class="promo promo-blue" href="https://github.com/sunsetcomp/LarpX/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">
+        <div class="promo-ic">🧩</div>
+        <div><b>Как устроен проект</b><span>Архитектура и модули</span></div>
+        <div class="promo-arrow">→</div>
+      </a>
+      <a class="promo promo-violet" href="https://t.me/larpxcommunity" target="_blank" rel="noopener">
+        <div class="promo-ic">💬</div>
+        <div><b>Telegram-сообщество</b><span>Новости и обновления</span></div>
+        <div class="promo-arrow">→</div>
+      </a>
+      <a class="promo promo-orange" href="https://github.com/sunsetcomp/LarpX/releases" target="_blank" rel="noopener">
+        <div class="promo-ic">📦</div>
+        <div><b>Все релизы и исходники</b><span>История версий</span></div>
+        <div class="promo-arrow">→</div>
+      </a>
+    </section>
 
+    <!-- LATEST RELEASE BANNER -->
+    <section class="latest-banner" id="latest-banner">
+      <div class="latest-glow" aria-hidden="true"></div>
+      <div class="latest-info">
+        <div class="kicker">Последний релиз</div>
+        <div class="latest-tag" id="latest-tag">—</div>
+        <div class="latest-name" id="latest-name">Загрузка…</div>
+        <div class="latest-meta" id="latest-meta"></div>
+      </div>
+      <div class="latest-side">
+        <div class="latest-dl"><b id="latest-downloads">—</b><span>скачиваний этого релиза</span></div>
+        <a class="btn primary" id="latest-link" href="#" target="_blank" rel="noopener">Скачать сейчас</a>
+      </div>
+    </section>
+
+    <!-- METRIC CARDS -->
     <section class="grid cards" aria-label="Основные метрики">
-      <article class="card"><div class="card-k">Всего скачиваний</div><div class="card-v accent" id="stat-downloads">—</div><div class="card-d" id="stat-assets">—</div></article>
-      <article class="card"><div class="card-k">Звёзды</div><div class="card-v star" id="stat-stars">—</div><div class="card-d">GitHub stars</div></article>
-      <article class="card"><div class="card-k">Форки</div><div class="card-v" id="stat-forks">—</div><div class="card-d">копии репозитория</div></article>
-      <article class="card"><div class="card-k">Открытые issues</div><div class="card-v warn" id="stat-issues">—</div><div class="card-d">обсуждается сейчас</div></article>
-      <article class="card"><div class="card-k">Релизы</div><div class="card-v blue" id="stat-releases">—</div><div class="card-d">опубликовано версий</div></article>
-      <article class="card"><div class="card-k">Наблюдатели</div><div class="card-v" id="stat-watchers">—</div><div class="card-d">watchers</div></article>
+      <article class="card metric"><div class="card-k">Всего скачиваний</div><div class="card-v accent" id="stat-downloads">—</div><div class="card-d" id="stat-assets">—</div></article>
+      <article class="card metric"><div class="card-k">Звёзды</div><div class="card-v star" id="stat-stars">—</div><div class="card-d">GitHub stars</div></article>
+      <article class="card metric"><div class="card-k">Форки</div><div class="card-v" id="stat-forks">—</div><div class="card-d">копии репозитория</div></article>
+      <article class="card metric"><div class="card-k">Открытые issues</div><div class="card-v warn" id="stat-issues">—</div><div class="card-d">обсуждается сейчас</div></article>
+      <article class="card metric"><div class="card-k">Релизы</div><div class="card-v blue" id="stat-releases">—</div><div class="card-d">опубликовано версий</div></article>
+      <article class="card metric"><div class="card-k">Наблюдатели</div><div class="card-v violet" id="stat-watchers">—</div><div class="card-d">watchers</div></article>
     </section>
 
     <section class="grid two">
       <article class="card panel">
-        <div class="panel-head"><h2>Скачивания по релизам</h2><span class="hint">топ последних версий</span></div>
+        <div class="panel-head"><h2>📊 Скачивания по релизам</h2><span class="hint">последние 8 версий</span></div>
         <div class="bars" id="release-bars"><div class="skeleton"></div></div>
       </article>
       <article class="card panel">
-        <div class="panel-head"><h2>Языки проекта</h2><span class="hint">по объёму кода</span></div>
+        <div class="panel-head"><h2>🧬 Языки проекта</h2><span class="hint">по объёму кода</span></div>
         <div class="langs" id="langs"><div class="skeleton"></div></div>
         <div class="meta-list" id="repo-meta"></div>
       </article>
     </section>
 
     <section class="card panel">
-      <div class="panel-head"><h2>История релизов</h2><span class="hint" id="release-count-hint"></span></div>
+      <div class="panel-head"><h2>🗂 История релизов</h2><span class="hint" id="release-count-hint"></span></div>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Версия</th><th>Название</th><th>Дата</th><th>Файлы</th><th>Скачивания</th><th></th></tr></thead>
@@ -75,7 +127,7 @@
 
     <footer class="foot">
       <span id="updated-at">Загрузка статистики…</span>
-      <span>Автообновление каждые 60 секунд · публичные данные GitHub</span>
+      <span>Живые данные GitHub API · автообновление каждые 5 минут · <a href="https://sunsetcomp.github.io/LarpX/stats.json" target="_blank" rel="noopener">stats.json</a></span>
     </footer>
   </main>
 </body>
