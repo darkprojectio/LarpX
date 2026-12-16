@@ -148,8 +148,8 @@ pub fn mqtt_start(app: tauri::AppHandle) -> Value {
         let _ = stream.set_write_timeout(Some(Duration::from_secs(8)));
         let _ = stream.write_all(&connect_packet());
         let _ = stream.flush();
-        // Ждём CONNACK
-        let mut hdr = [0u8; 2];
+        // Ждём CONNACK: первый байт 0x20, затем remaining length, затем переменный заголовок.
+        let mut hdr = [0u8; 1];
         if stream.read_exact(&mut hdr).is_err() || hdr[0] != 0x20 {
             let _ = app.emit("uchat-event", json!({"kind": "status", "connected": false}));
             std::thread::sleep(Duration::from_secs(3));
@@ -160,7 +160,9 @@ pub fn mqtt_start(app: tauri::AppHandle) -> Value {
             Err(_) => continue,
         };
         let mut skip = vec![0u8; rl];
-        let _ = stream.read_exact(&mut skip);
+        if stream.read_exact(&mut skip).is_err() {
+            continue;
+        }
         let topics = [
             "larpx/uchat/msg/#",
             "larpx/uchat/meta",
@@ -278,5 +280,44 @@ mod tests {
         assert_eq!(topic_kind("larpx/uchat/presence/u1"), Some(("presence", "u1".to_string())));
         assert_eq!(topic_kind("larpx/stats/u/u1"), Some(("user", "u1".to_string())));
         assert_eq!(topic_kind("other/topic"), None);
+    }
+}
+
+#[cfg(test)]
+mod live_tests {
+    use super::*;
+
+    #[test]
+    #[ignore]
+    fn live_broker_handshake_and_pubsub() {
+        let mut s = connect_tcp().expect("connect broker");
+        s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        s.write_all(&connect_packet()).unwrap();
+        s.flush().unwrap();
+        let mut b0 = [0u8; 1];
+        s.read_exact(&mut b0).unwrap();
+        assert_eq!(b0[0], 0x20, "CONNACK expected");
+        let rl = read_remaining(&mut s).unwrap();
+        let mut skip = vec![0u8; rl];
+        s.read_exact(&mut skip).unwrap();
+        let topic = format!("larpx/test/rust-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis());
+        s.write_all(&subscribe_packet(&[&topic])).unwrap();
+        s.flush().unwrap();
+        publish_raw(&mut s, &topic, b"hello-rust", false).unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(8);
+        while std::time::Instant::now() < deadline {
+            let mut first = [0u8; 1];
+            if s.read_exact(&mut first).is_err() { break; }
+            let rl = match read_remaining(&mut s) { Ok(n) => n, Err(_) => break };
+            let mut body = vec![0u8; rl];
+            if s.read_exact(&mut body).is_err() { break; }
+            if first[0] >> 4 == 3 && body.len() >= 2 {
+                let tl = ((body[0] as usize) << 8) | body[1] as usize;
+                let tp = String::from_utf8_lossy(&body[2..2 + tl]).to_string();
+                let pl = String::from_utf8_lossy(&body[2 + tl..]).to_string();
+                if tp == topic && pl == "hello-rust" { return; }
+            }
+        }
+        panic!("did not receive published message from broker");
     }
 }
