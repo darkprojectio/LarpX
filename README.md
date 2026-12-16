@@ -1,48 +1,48 @@
 # LarpX Next 3.6.5
 
-![LarpX Next — главное окно](screenshot-home.png)
+![LarpX Next — main window](screenshot-home.png)
 
 <div align="center">
 
-[![📊 СТАТИСТИКА РЕПОЗИТОРИЯ](https://img.shields.io/badge/%D0%A1%D0%A2%D0%90%D0%A2%D0%98%D0%A1%D0%A2%D0%98%D0%9A%D0%90-%D0%A0%D0%95%D0%9F%D0%9E%D0%97%D0%98%D0%A2%D0%9E%D0%A0%D0%98%D0%AF-22c55e?style=for-the-badge&logo=githubpages&logoColor=white&labelColor=0e7490)](https://sunsetcomp.github.io/LarpX/)
-[![⬇️ СКАЧАТЬ ЛАУНЧЕР](https://img.shields.io/badge/%D0%A1%D0%9A%D0%90%D0%A7%D0%90%D0%A2%D0%AC-%D0%9B%D0%90%D0%A3%D0%9D%D0%A7%D0%95%D0%A0-f97316?style=for-the-badge&logo=windows&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/releases/latest)
-[![Релизы и исходники](https://img.shields.io/badge/%D0%A0%D0%95%D0%9B%D0%98%D0%97%D0%AB-%D0%98%20%D0%98%D0%A1%D0%A5%D0%9E%D0%94%D0%9D%D0%98%D0%9A%D0%98-3b82f6?style=for-the-badge&logo=github&logoColor=white&labelColor=1e3a8a)](https://github.com/sunsetcomp/LarpX/releases)
-[![Telegram](https://img.shields.io/badge/TELEGRAM-%D0%9A%D0%90%D0%9D%D0%90%D0%9B-06b6d4?style=for-the-badge&logo=telegram&logoColor=white&labelColor=0e7490)](https://t.me/larpxcommunity)
-[![💬 ОБСУЖДЕНИЯ](https://img.shields.io/badge/%D0%9E%D0%91%D0%A1%D0%A3%D0%96%D0%94%D0%95%D0%9D%D0%98%D0%AF-%D0%A1%D0%9E%D0%9E%D0%91%D0%A9%D0%95%D0%A1%D0%A2%D0%92%D0%9E-fb7185?style=for-the-badge&logo=githubdiscussions&logoColor=white&labelColor=9f1239)](https://github.com/sunsetcomp/LarpX/discussions)
-[![Сайт проекта](https://img.shields.io/badge/%D0%9E%D0%A2%D0%9A%D0%A0%D0%AB%D0%A2%D0%AC-%D0%A1%D0%90%D0%99%D0%A2-ec4899?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=7c3aed)](https://sunsetcomp.github.io/LarpX/)
+[![📊 REPOSITORY STATISTICS](https://img.shields.io/badge/REPO-STATS-22c55e?style=for-the-badge&logo=githubpages&logoColor=white&labelColor=0e7490)](https://sunsetcomp.github.io/LarpX/)
+[![⬇️ DOWNLOAD LAUNCHER](https://img.shields.io/badge/DOWNLOAD-LAUNCHER-f97316?style=for-the-badge&logo=windows&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/releases/latest)
+[![Releases and source](https://img.shields.io/badge/RELEASES-SOURCE-3b82f6?style=for-the-badge&logo=github&logoColor=white&labelColor=1e3a8a)](https://github.com/sunsetcomp/LarpX/releases)
+[![Telegram](https://img.shields.io/badge/TELEGRAM-CHANNEL-06b6d4?style=for-the-badge&logo=telegram&logoColor=white&labelColor=0e7490)](https://t.me/larpxcommunity)
+[![💬 DISCUSSIONS](https://img.shields.io/badge/DISCUSSIONS-COMMUNITY-fb7185?style=for-the-badge&logo=githubdiscussions&logoColor=white&labelColor=9f1239)](https://github.com/sunsetcomp/LarpX/discussions)
+[![Project website](https://img.shields.io/badge/OPEN-WEBSITE-ec4899?style=for-the-badge&logo=googlechrome&logoColor=white&labelColor=7c3aed)](https://sunsetcomp.github.io/LarpX/)
 
 </div>
 
-**LarpX Next** — современный лаунчер для GTA VI Recomp (неофициальный PC-рекомпилятор) на **Rust + Tauri 2 + TypeScript (Vite) + WebView2**. Один лёгкий exe: запуск игры и раннеров, настройка производительности, ИИ-помощник, общий онлайн-чат и автообновление.
+**LarpX Next** is a modern launcher for GTA VI Recomp (an unofficial PC recompilation project) built with **Rust + Tauri 2 + TypeScript (Vite) + WebView2**. One lightweight exe: game and runner launching, performance tuning, an AI assistant, a general online chat and auto-updates.
 
-## Языки и технологии
-- **Rust** — нативный бэкенд Tauri 2 (`launcher/src-tauri/src/*.rs`): запуск раннеров, поиск игры и портов, твики, диагностика, сеть, MQTT-клиент, автообновление. ~3 500 строк.
-- **TypeScript** — весь интерфейс (`launcher/src/*.ts`: `main.ts`, `i18n.ts`, `overlay.ts`, `aiConfig.ts`). Без фреймворков. ~3 300 строк.
-- **CSS** — темы Vice / Ember / Violet / Ice / Palette Studio и стили компонентов.
+## Languages & Tech Stack
+- **Rust** — native Tauri 2 backend (`launcher/src-tauri/src/*.rs`): runner launching, game and port discovery, tweaks, diagnostics, networking, MQTT client, auto-updates. ~3,500 lines.
+- **TypeScript** — the entire UI (`launcher/src/*.ts`: `main.ts`, `i18n.ts`, `overlay.ts`, `aiConfig.ts`). No frameworks. ~3,300 lines.
+- **CSS** — Vice / Ember / Violet / Ice / Palette Studio themes and component styles.
 - **HTML** — `index.html`, `overlay.html` (WebView2).
-- **Node.js** — скрипты сборки, проверки переводов, генерации статистики сайта.
+- **Node.js** — build scripts, translation checks and site statistics generation.
 
-Сборка: `npm run tauri build` в `launcher/` (Node.js 20+, Rust, MSVC Build Tools). Готовый exe — `LarpXNext.exe`.
+Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. Requirements: Node.js 20+, Rust, MSVC Build Tools.
 
-## Возможности
-- **Главная**: карточки портов larpcity / CNF Larp / VODKA, выбор активного раннера, запуск и остановка игры, живой лог, TURBO, добавление порта/папки игры, кнопка DLSS 5.
-- **ИИ-чат**: AnyModel (Laguna XS 2.1, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni — бесплатно; Gemini Flash Lite, Claude Haiku 5.5 — с дневным лимитом 12 сообщений), GPT-6 Luna; видит железо, VRAM, диски, процессы, краш-лог; антифлуд и фильтр оффтопа; оценки ответов.
-- **Общий чат**: realtime через MQTT, история сохраняется после перезапуска и обновлений, реакции, ответы, онлайн-счётчик, «печатает…», мини-профили, модерация, антифлуд.
-- **Настройки**: профили Series S/X, FPS, бюджет стриминга, апскейлер, FG, 17 дополнительных параметров `settings.ini`, папки игры и раннеров, языки **RU / EN / DE / ES**, темы.
-- **Инструменты**: шейдеры и кэш, целостность файлов, диски, процессы и VRAM, оверлеи, пресеты, краш-диагностика, отчёты.
-- **Твики**: 341 твик только HKCU с резервной копией и откатом.
-- **Оверлей**: отдельное click-through окно поверх игры (GPU, температура, VRAM, CPU, RAM, FPS-спарклайн).
-- **Автообновление**: проверка новых версий на GitHub, окно обновления, скачивание и установка прямо из лаунчера.
-- **Лента новостей**, **статистика** и **логи**.
+## Features
+- **Home**: larpcity / CNF Larp / VODKA port cards, active runner selection, game launch and stop, live log, TURBO, add port/game folder, DLSS 5 button.
+- **AI chat**: AnyModel (Laguna XS 2.1, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni — free; Gemini Flash Lite, Claude Haiku 5.5 — with a 12-message daily limit), GPT-6 Luna; sees hardware, VRAM, disks, processes and the crash log; anti-flood and off-topic filter; answer ratings.
+- **General chat**: real-time over MQTT, history survives restarts and updates, reactions, replies, online counter, typing indicator, mini-profiles, moderation, anti-flood.
+- **Settings**: Series S/X profiles, FPS, streaming budget, upscaler, FG, 17 extra `settings.ini` parameters, game and runner folders, languages **RU / EN / DE / ES**, themes.
+- **Tools**: shaders and cache, file integrity, disks, processes and VRAM, overlays, presets, crash diagnostics, reports.
+- **Tweaks**: 341 HKCU-only tweaks with backup and rollback.
+- **Overlay**: separate click-through window over the game (GPU, temperature, VRAM, CPU, RAM, FPS sparkline).
+- **Auto-updates**: checks for new versions on GitHub, shows an update window, downloads and installs directly in the launcher.
+- **News feed**, **statistics** and **logs**.
 
-## Данные и безопасность
-- Данные лежат рядом в `data/`: `ui.json`, `tweaks.json`, `presets/`, `saves/`, `lang/`, `logs/`, `backup/`.
-- Исходный код открыт и прилагается к релизам; секреты в репозиторий не коммитятся.
-- Сетевые запросы ограничены доверенными сервисами (GitHub, anymodel.org, брокер общего чата); обновления ставятся только с доменов GitHub.
-- Твики применяются только к HKCU и всегда с резервной копией.
+## Data & Security
+- Data is stored next to the app in `data/`: `ui.json`, `tweaks.json`, `presets/`, `saves/`, `lang/`, `logs/`, `backup/`.
+- The source code is open and bundled with releases; secrets are not committed to the repository.
+- Network requests are limited to trusted services (GitHub, anymodel.org, the chat broker); updates are installed only from GitHub domains.
+- Tweaks are applied to HKCU only, always with a backup.
 
-## Ссылки
-- Релизы и готовый exe: https://github.com/sunsetcomp/LarpX/releases
-- Сайт мониторинга репозитория: https://sunsetcomp.github.io/LarpX/
-- Архитектура проекта: [ARCHITECTURE.md](ARCHITECTURE.md)
-- Участие в разработке: [CONTRIBUTING.md](CONTRIBUTING.md)
+## Links
+- Releases and ready exe: https://github.com/sunsetcomp/LarpX/releases
+- Repository monitoring website: https://sunsetcomp.github.io/LarpX/
+- Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
