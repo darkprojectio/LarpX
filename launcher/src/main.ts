@@ -8,12 +8,14 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.6.1";
+const VERSION_FALLBACK = "3.6.2";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
 const URL_MODS = "https://gtavimods.org/ru/u/sunsetcomp";
-const OWNER_NICK = "sunsetcomp";
+const OWNER_NICK = "sunset";
+const OWNER_ALIASES = ["sunset", "sunsetcomp"];
+function isOwnerNick(n: string): boolean { return OWNER_ALIASES.includes(String(n || "").toLowerCase()); }
 const UCHAT = { main: "larpx_uchat_main_2026", pres: "larpx_uchat_pres_2026", typ: "larpx_uchat_typ_2026" };
 function L(ru: string, en: string, de: string, es: string): string {
   const l = getLang();
@@ -2304,6 +2306,9 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
+  { v: "3.6.2", d: "16.12.2026", items: [
+    L("Общий чат: галочка верификации и значок разработчика </> у аккаунта sunset, подсказки при наведении на значки", "Community chat: verification check and developer badge </> for sunset, tooltips on badge hover", "Community-Chat: Verifizierungshaken und Entwickler-Badge </> für sunset, Tooltips beim Überfahren", "Chat general: marca de verificación e insignia de desarrollador </> para sunset, tooltips al pasar el cursor")
+  ] },
   { v: "3.6.1", d: "16.12.2026", items: [
     L("Исправлено автообновление: ссылка на файл больше не теряется, установка стала надёжнее", "Fixed in-app update: the download link is no longer lost and installation is more reliable", "In-App-Update behoben: Download-Link geht nicht mehr verloren, Installation zuverlässiger", "Actualización corregida: el enlace de descarga ya no se pierde y la instalación es más fiable")
   ] },
@@ -2390,7 +2395,7 @@ const UC_AVATARS = ["🎮", "🚀", "😎", "🐺", "🦊", "👾", "🔥", "�
 const UC_BADWORDS = /(террор|наци|фашист|смерт|убий|путин|трамп|байден|зеленск|политик|войн|пидор|гей|секс|хуй|бля|еба|сука|нахуй|шлюх|ублюд|тварь|распад|сво|цензур|навальн|хохл|москал)/i;
 function uchatMe(): any { try { const s = localStorage.getItem("larpx.uchat.me"); return s ? JSON.parse(s) : null; } catch { return null; } }
 function uchatSaveMe(me: Any): void { try { localStorage.setItem("larpx.uchat.me", JSON.stringify(me)); } catch { /* ignore */ } }
-function uchatOwner(): boolean { const m = uchatMe(); return !!(m && m.owner && m.nick && String(m.nick).toLowerCase() === OWNER_NICK); }
+function uchatOwner(): boolean { const m = uchatMe(); return !!(m && m.owner && m.nick && isOwnerNick(m.nick)); }
 function ucId(): string { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
 function ucParse(txt: string, fb: Any): Any { try { const j = JSON.parse(txt || ""); return j && typeof j === "object" ? j : fb; } catch { return fb; } }
 function uchatNorm(): void {
@@ -2479,10 +2484,10 @@ async function startUchatRealtime(): Promise<void> {
 }function uchatOnlineCount(): number { const now = Date.now(); return Object.values(uchatPres).filter((v: any) => v && now - Number(v.ts || 0) < 35000).length; }
 function uchatTypingNames(me: Any): string[] { const now = Date.now(); return Object.values(uchatTyp).filter((v: any) => v && v.nick && now - Number(v.ts || 0) < 5000 && (!me || v.nick !== me.nick)).map((v: any) => String(v.nick)).slice(0, 3); }
 function uchatFirstTs(uid: string): number { let m = 9e15; for (const x of (uchatData.msgs || [])) if (x.uid === uid && x.ts < m) m = x.ts; return m === 9e15 ? Date.now() : m; }
-function ucBadge(uid: string, role: string): string {
-  if (role === "owner") return `<span class="uc-verified">✓</span><span class="uc-dev" title="Разработчик">&lt;/&gt;</span>`;
+function ucBadge(uid: string, role: string, nick = ""): string {
+  if (role === "owner" || isOwnerNick(nick)) return `<span class="uc-verified" title="${esc(L("Этот аккаунт верифицирован", "This account is verified", "Dieses Konto ist verifiziert", "Esta cuenta está verificada"))}">✓</span><span class="uc-dev" title="${esc(L("Разработчик LarpX Next", "LarpX Next developer", "LarpX-Next-Entwickler", "Desarrollador de LarpX Next"))}">&lt;/&gt;</span>`;
   const fresh = Date.now() - uchatFirstTs(uid) < 86400000;
-  return fresh ? `<span class="uc-badge new">✦ ${esc(L("Новый пользователь", "New user", "Neuer Nutzer", "Nuevo usuario"))}</span>` : `<span class="uc-badge">${esc(L("Участник", "Member", "Mitglied", "Miembro"))}</span>`;
+  return fresh ? `<span class="uc-badge new" title="${esc(L("Новый пользователь — меньше суток в чате", "New user — less than a day in chat", "Neuer Nutzer — weniger als ein Tag im Chat", "Nuevo usuario — menos de un día en el chat"))}">✦ ${esc(L("Новый пользователь", "New user", "Neuer Nutzer", "Nuevo usuario"))}</span>` : `<span class="uc-badge" title="${esc(L("Участник чата", "Chat member", "Chat-Mitglied", "Miembro del chat"))}">${esc(L("Участник", "Member", "Mitglied", "Miembro"))}</span>`;
 }
 function ucLinkify(text: string): string {
   return esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<span class="uc-link" data-uc-url="$1">$1</span>').replace(/\n/g, "<br>");
@@ -2518,7 +2523,7 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
     ${mine ? "" : (first ? `<div class="uc-av" data-uc-profile="${esc(m.uid)}">${esc(m.av || "👤")}</div>` : `<div class="uc-av-sp"></div>`)}
     <div class="uc-bubble-wrap">
       <div class="uc-main">
-        ${first ? `<div class="uc-meta"><span class="uc-nick" data-uc-profile="${esc(m.uid)}">${esc(m.nick)}</span>${ucBadge(m.uid, m.role)}</div>` : ""}
+        ${first ? `<div class="uc-meta"><span class="uc-nick" data-uc-profile="${esc(m.uid)}">${esc(m.nick)}</span>${ucBadge(m.uid, m.role, m.nick)}</div>` : ""}
         ${reply}
         <div class="uc-text">${ucLinkify(m.text)}</div>
         <div class="uc-foot"><span class="uc-time">${time}</span></div>
@@ -2591,7 +2596,7 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
   const cnt = msgs.filter((x) => x.uid === m.uid).length;
   const isOwnerView = uchatOwner();
   const banned = (uchatData.banned || []).some((b: any) => b.uid === m.uid);
-  el.innerHTML = `<div class="card uc-prof"><div class="uc-prof-av">${esc(m.av || "👤")}</div><div class="uc-prof-nick">${esc(m.nick)} ${ucBadge(m.uid, m.role)}</div><div class="uc-prof-sub">${esc(status)} · ${cnt} ${esc(L("сообщений", "messages", "Nachrichten", "mensajes"))}</div><div class="uc-prof-sub">ID ${esc(String(m.uid).slice(0, 8))}</div><div class="row-btns"><button class="btn small primary" id="ucProfReply">${esc(L("Ответить", "Reply", "Antworten", "Responder"))}</button><button class="btn small ghost" id="ucProfClose">✕</button></div>${isOwnerView ? `<div class="row-btns">${banned ? `<button class="btn small ghost" id="ucProfUnban">${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}</button>` : `<button class="btn small ghost" id="ucProfBan">${esc(L("Забанить", "Ban", "Bannen", "Banear"))}</button>`}<button class="btn small ghost" id="ucProfDel">${esc(L("Удалить сообщения", "Delete messages", "Nachrichten löschen", "Borrar mensajes"))}</button></div>` : ""}</div>`;
+  el.innerHTML = `<div class="card uc-prof"><div class="uc-prof-av">${esc(m.av || "👤")}</div><div class="uc-prof-nick">${esc(m.nick)} ${ucBadge(m.uid, m.role, m.nick)}</div><div class="uc-prof-sub">${esc(status)} · ${cnt} ${esc(L("сообщений", "messages", "Nachrichten", "mensajes"))}</div><div class="uc-prof-sub">ID ${esc(String(m.uid).slice(0, 8))}</div><div class="row-btns"><button class="btn small primary" id="ucProfReply">${esc(L("Ответить", "Reply", "Antworten", "Responder"))}</button><button class="btn small ghost" id="ucProfClose">✕</button></div>${isOwnerView ? `<div class="row-btns">${banned ? `<button class="btn small ghost" id="ucProfUnban">${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}</button>` : `<button class="btn small ghost" id="ucProfBan">${esc(L("Забанить", "Ban", "Bannen", "Banear"))}</button>`}<button class="btn small ghost" id="ucProfDel">${esc(L("Удалить сообщения", "Delete messages", "Nachrichten löschen", "Borrar mensajes"))}</button></div>` : ""}</div>`;
   $("#ucProfReply")?.addEventListener("click", () => { uchatReply = m; uchatProfileUid = ""; uchatRenderMsgs(); });
   $("#ucProfClose")?.addEventListener("click", () => { uchatProfileUid = ""; uchatRenderProfile(); });
   $("#ucProfBan")?.addEventListener("click", async () => { await uchatMutate((d) => { if (!Array.isArray(d.banned)) d.banned = []; if (!d.banned.some((b: any) => b.uid === m.uid)) d.banned.push({ uid: m.uid, nick: m.nick, ts: Date.now() }); }); });
@@ -2668,7 +2673,7 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
       if (UC_BADWORDS.test(nick)) return fail(L("Такой ник запрещён: правила чата.", "This nickname is not allowed.", "Dieser Nickname ist nicht erlaubt.", "Este nick no está permitido."));
       let owner = false;
       if (code) { try { const oc = await invite("owner_code"); if (String(oc) === code) owner = true; else return fail(L("Неверный код владельца", "Wrong owner code", "Falscher Besitzercode", "Código de dueño incorrecto")); } catch { /* ignore */ } }
-      if (nick.toLowerCase() === OWNER_NICK && !owner) return fail(L("Этот ник занят.", "This nickname is taken.", "Dieser Nickname ist vergeben.", "Este nick está ocupado."));
+      if (isOwnerNick(nick) && !owner) return fail(L("Этот ник занят.", "This nickname is taken.", "Dieser Nickname ist vergeben.", "Este nick está ocupado."));
       const nm = { uid: "u" + ucId(), nick, av: pickAv, owner };
       uchatSaveMe(nm); playCue("ok"); paint(false);
     });
@@ -2709,7 +2714,8 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
     msgsBox.addEventListener("click", async (e: MouseEvent) => {
       const el = e.target as HTMLElement;
       const me4 = uchatMe();
-      if (el.classList.contains("uc-dev")) { toast("Разработчик", "ok"); return; }
+      if (el.closest(".uc-dev")) { toast(L("Разработчик LarpX Next", "LarpX Next developer", "LarpX-Next-Entwickler", "Desarrollador de LarpX Next"), "ok"); return; }
+      if (el.closest(".uc-verified")) { toast(L("Этот аккаунт верифицирован", "This account is verified", "Dieses Konto ist verifiziert", "Esta cuenta está verificada"), "ok"); return; }
       const link = el.closest(".uc-link") as HTMLElement | null;
       if (link) { e.preventDefault(); openUrl(link.dataset.ucUrl || ""); return; }
       const prof = el.closest("[data-uc-profile]") as HTMLElement | null;
