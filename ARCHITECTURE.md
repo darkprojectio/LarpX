@@ -49,6 +49,14 @@ LarpX Next — настольный лаунчер GTA VI Recomp: **Rust + Tauri
 - Отправку можно отключить в Настройках (`UiConfig.telemetry`). Пути, ники и личные данные не передаются.
 - `self_diagnostics` / `crash_summary` (`maint.rs`) — диагностика установки для кнопки «Скопировать отчёт».
 
+
+## Режимы оформления (skins)
+
+- `larpx` (по умолчанию) — основной интерфейс лаунчера.
+- `vodka` — стиль VODKA: чёрный фон, узкая иконочная колонка, плоские строки настроек, крупная белая кнопка Play (`launcher/src/vodka.css`, `renderHomeVodka`).
+- `americas` — стиль Americas Launcher: тёмный сайдбар, главная Quick Play, страница Launch с карточками раннеров (`launcher/src/americas.css`, `renderHomeAmericas`, `renderPlayAmericas`).
+- Выбор хранится в `UiConfig.skin` и переключается в Настройках → Interface → Interface design.
+
 ## Данные
 
 `data/`: `ui.json` (настройки), `tweaks.json` (каталог), `lang/`, `presets/`, `saves/`, `backup/`, `setups/`, `logs/`, `reports/`, `feedback.txt`.
