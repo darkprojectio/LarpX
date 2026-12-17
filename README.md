@@ -4,8 +4,6 @@
 
 ![LarpX Next — English interface](screenshot-en.png)
 
-![LarpX Next — Statistics and telemetry](screenshot-stats.png)
-
 <div align="center">
 
 [![📊 REPOSITORY STATISTICS](https://img.shields.io/badge/REPO-STATS-22c55e?style=for-the-badge&logo=githubpages&logoColor=white&labelColor=0e7490)](https://sunsetcomp.github.io/LarpX/)
