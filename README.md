@@ -1,8 +1,10 @@
-# LarpX Next 3.8.0
+﻿# LarpX Next 3.9.0
 
 ![LarpX Next — main window](screenshot-home.png)
 
 ![LarpX Next — English interface](screenshot-en.png)
+
+![LarpX Next — Statistics and telemetry](screenshot-stats.png)
 
 <div align="center">
 
@@ -43,7 +45,9 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - **Tweaks**: 341 HKCU-only tweaks with backup and rollback.
 - **Overlay**: separate click-through window over the game (GPU, temperature, VRAM, CPU, RAM, FPS sparkline).
 - **Auto-updates**: checks for new versions on GitHub, shows an update window, downloads and installs directly in the launcher.
-- **Community & news**: **Fluxer** server button and invite popup, news feed, **statistics** (GitHub counters, unique users, local game sessions) and **logs**.
+- **Community & news**: **Fluxer** server button and invite popup, news feed, **public Statistics page** (GitHub download/repo counters, local game sessions, product-telemetry dashboard: unique devices, DAU/WAU/MAU, peak online, versions, platforms, runners, events) and **logs**.
+- **Install diagnostics & auto-tune**: one-click checks of the data files, runner, game folder and Windows build with a copyable report; auto-tune picks Speed / Balance / Quality from GPU VRAM and RAM.
+- **Privacy**: telemetry is anonymous (random equipment tag + aggregates only) and can be switched off in Settings → Interface.
 
 ## Data & Security
 - Data is stored next to the app in `data/`: `ui.json`, `tweaks.json`, `presets/`, `saves/`, `lang/`, `logs/`, `backup/`.
