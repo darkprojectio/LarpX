@@ -1767,7 +1767,7 @@ dependencies = [
 
 [[package]]
 name = "larpx-next"
-version = "3.7.0"
+version = "3.8.0"
 dependencies = [
  "reqwest 0.12.28",
  "serde",
