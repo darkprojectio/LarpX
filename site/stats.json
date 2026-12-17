@@ -1,739 +1,944 @@
 {
-  "generatedAt": "2026-12-16T08:42:25.484Z",
+  "generatedAt": "2026-12-17T13:47:39.131Z",
   "repo": {
     "fullName": "sunsetcomp/LarpX",
-    "description": "WPF/PowerShell launcher for LarpCity builds: VRAM profiles, shader-cache import, FPS graph, safe Windows tuning.",
+    "description": "LarpX Next — GTA VI Recomp launcher built with Rust + Tauri 2 + TypeScript (WebView2): AI chat, general online chat, tweaks, overlay and auto-updates. Please subscribe to our Fluxer community: https://fluxer.gg/lwgea7Sl",
     "htmlUrl": "https://github.com/sunsetcomp/LarpX",
-    "stars": 5,
+    "stars": 10,
     "forks": 0,
     "watchers": 1,
     "openIssues": 0,
-    "sizeKb": 6342,
+    "sizeKb": 11867,
     "defaultBranch": "main",
     "license": "GPL-3.0",
     "createdAt": "2026-12-10T11:28:32Z",
-    "pushedAt": "2026-12-16T08:39:59Z"
+    "pushedAt": "2026-12-17T12:56:35Z"
   },
-  "releaseCount": 30,
+  "releaseCount": 34,
   "latestRelease": {
-    "tag": "v3.6.4",
-    "name": "LarpX Next 3.6.4",
-    "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.6.4",
-    "downloads": 0,
+    "tag": "v3.8.0",
+    "name": "LarpX Next 3.8.0 Beta",
+    "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.8.0",
+    "downloads": 10,
     "assetsCount": 3,
     "assets": [
       {
-        "name": "LarpXNext-3.6.4-win64.zip",
-        "downloads": 0,
-        "sizeMb": 49.1
+        "name": "LarpXNext-3.8.0-win64.zip",
+        "downloads": 3,
+        "sizeMb": 50.4
       },
       {
-        "name": "LarpXNext-Source-3.6.4.zip",
-        "downloads": 0,
-        "sizeMb": 44
+        "name": "LarpXNext-Source-3.8.0.zip",
+        "downloads": 3,
+        "sizeMb": 45.9
       },
       {
         "name": "SHA256SUMS.txt",
-        "downloads": 0,
+        "downloads": 4,
         "sizeMb": 0
       }
     ],
-    "publishedAt": "2026-12-16T08:38:42Z"
+    "publishedAt": "2026-12-17T12:54:36Z",
+    "prerelease": true
   },
-  "totalDownloads": 479,
-  "totalAssets": 70,
+  "totalDownloads": 782,
+  "totalAssets": 82,
   "releases": [
+    {
+      "tag": "v3.8.0",
+      "name": "LarpX Next 3.8.0 Beta",
+      "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.8.0",
+      "downloads": 10,
+      "assetsCount": 3,
+      "assets": [
+        {
+          "name": "LarpXNext-3.8.0-win64.zip",
+          "downloads": 3,
+          "sizeMb": 50.4
+        },
+        {
+          "name": "LarpXNext-Source-3.8.0.zip",
+          "downloads": 3,
+          "sizeMb": 45.9
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "downloads": 4,
+          "sizeMb": 0
+        }
+      ],
+      "publishedAt": "2026-12-17T12:54:36Z",
+      "prerelease": true
+    },
+    {
+      "tag": "v3.7.0",
+      "name": "LarpX Next 3.7.0",
+      "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.7.0",
+      "downloads": 33,
+      "assetsCount": 3,
+      "assets": [
+        {
+          "name": "LarpXNext-3.7.0-win64.zip",
+          "downloads": 18,
+          "sizeMb": 49.5
+        },
+        {
+          "name": "LarpXNext-Source-3.7.0.zip",
+          "downloads": 7,
+          "sizeMb": 1.2
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "downloads": 8,
+          "sizeMb": 0
+        }
+      ],
+      "publishedAt": "2026-12-17T10:18:35Z",
+      "prerelease": false
+    },
+    {
+      "tag": "v3.6.6",
+      "name": "LarpX Next 3.6.6",
+      "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.6.6",
+      "downloads": 103,
+      "assetsCount": 3,
+      "assets": [
+        {
+          "name": "LarpXNext-3.6.6-win64.zip",
+          "downloads": 74,
+          "sizeMb": 49.5
+        },
+        {
+          "name": "LarpXNext-Source-3.6.6.zip",
+          "downloads": 18,
+          "sizeMb": 1.2
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "downloads": 11,
+          "sizeMb": 0
+        }
+      ],
+      "publishedAt": "2026-12-16T19:18:41Z",
+      "prerelease": false
+    },
+    {
+      "tag": "v3.6.5",
+      "name": "LarpX Next 3.6.5",
+      "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.6.5",
+      "downloads": 59,
+      "assetsCount": 3,
+      "assets": [
+        {
+          "name": "LarpXNext-3.6.5-win64.zip",
+          "downloads": 41,
+          "sizeMb": 49
+        },
+        {
+          "name": "LarpXNext-Source-3.6.5.zip",
+          "downloads": 11,
+          "sizeMb": 0.2
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "downloads": 7,
+          "sizeMb": 0
+        }
+      ],
+      "publishedAt": "2026-12-16T11:25:02Z",
+      "prerelease": false
+    },
     {
       "tag": "v3.6.4",
       "name": "LarpX Next 3.6.4",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.6.4",
-      "downloads": 0,
+      "downloads": 18,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.6.4-win64.zip",
-          "downloads": 0,
+          "downloads": 9,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.6.4.zip",
-          "downloads": 0,
+          "downloads": 5,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 0,
+          "downloads": 4,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T08:38:42Z"
+      "publishedAt": "2026-12-16T08:38:42Z",
+      "prerelease": false
     },
     {
       "tag": "v3.6.3",
       "name": "LarpX Next 3.6.3 — исправления чата",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.6.3",
-      "downloads": 4,
+      "downloads": 11,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.6.3-win64.zip",
-          "downloads": 2,
+          "downloads": 5,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.6.3.zip",
-          "downloads": 1,
+          "downloads": 3,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 1,
+          "downloads": 3,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T08:23:28Z"
+      "publishedAt": "2026-12-16T08:23:28Z",
+      "prerelease": false
     },
     {
       "tag": "v3.6.2",
       "name": "LarpX Next 3.6.2",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.6.2",
-      "downloads": 9,
+      "downloads": 12,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.6.2-win64.zip",
-          "downloads": 5,
+          "downloads": 6,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.6.2.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T08:04:13Z"
+      "publishedAt": "2026-12-16T08:04:13Z",
+      "prerelease": false
     },
     {
       "tag": "v3.6.1",
       "name": "LarpX Next 3.6.1 — исправление обновления",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.6.1",
-      "downloads": 10,
+      "downloads": 13,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.6.1-win64.zip",
-          "downloads": 4,
+          "downloads": 5,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.6.1.zip",
-          "downloads": 3,
+          "downloads": 4,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 3,
+          "downloads": 4,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T07:55:34Z"
+      "publishedAt": "2026-12-16T07:55:34Z",
+      "prerelease": false
     },
     {
       "tag": "v3.6.0",
       "name": "LarpX Next 3.6.0 — антифлуд в чате",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.6.0",
-      "downloads": 7,
+      "downloads": 10,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.6.0-win64.zip",
-          "downloads": 3,
+          "downloads": 4,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.6.0.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T07:48:22Z"
+      "publishedAt": "2026-12-16T07:48:22Z",
+      "prerelease": false
     },
     {
       "tag": "v3.5.0",
       "name": "LarpX Next 3.5.0 — чат в реальном времени",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.5.0",
-      "downloads": 6,
+      "downloads": 9,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.5.0-win64.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.5.0.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T07:42:19Z"
+      "publishedAt": "2026-12-16T07:42:19Z",
+      "prerelease": false
     },
     {
       "tag": "v3.4.1",
       "name": "LarpX Next 3.4.1",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.4.1",
-      "downloads": 6,
+      "downloads": 9,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.4.1-win64.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.4.1.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T07:25:01Z"
+      "publishedAt": "2026-12-16T07:25:01Z",
+      "prerelease": false
     },
     {
       "tag": "v3.4.0",
       "name": "LarpX Next 3.4.0",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.4.0",
-      "downloads": 6,
+      "downloads": 9,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.4.0-win64.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.4.0.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T07:16:25Z"
+      "publishedAt": "2026-12-16T07:16:25Z",
+      "prerelease": false
     },
     {
       "tag": "v3.3.0",
       "name": "LarpX Next 3.3.0 — мощная архитектура",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.3.0",
-      "downloads": 9,
+      "downloads": 12,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.3.0-win64.zip",
-          "downloads": 5,
+          "downloads": 6,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.3.0.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 44.5
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T07:07:09Z"
+      "publishedAt": "2026-12-16T07:07:09Z",
+      "prerelease": false
     },
     {
       "tag": "v3.2.2",
       "name": "LarpX Next 3.2.2 — Общий чат в стиле Telegram",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.2.2",
-      "downloads": 6,
+      "downloads": 9,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.2.2-win64.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.2.2.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 44.5
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T06:59:54Z"
+      "publishedAt": "2026-12-16T06:59:54Z",
+      "prerelease": false
     },
     {
       "tag": "v3.2.1",
       "name": "LarpX Next 3.2.1 — Общий чат",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.2.1",
-      "downloads": 6,
+      "downloads": 9,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.2.1-win64.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.2.1.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 44.4
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T06:53:44Z"
+      "publishedAt": "2026-12-16T06:53:44Z",
+      "prerelease": false
     },
     {
       "tag": "v3.2.0",
       "name": "LarpX Next 3.2.0 — ИИ, чат пользователей, автообновление",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.2.0",
-      "downloads": 12,
+      "downloads": 15,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.2.0-win64.zip",
-          "downloads": 6,
+          "downloads": 7,
           "sizeMb": 49.1
         },
         {
           "name": "LarpXNext-Source-3.2.0.zip",
-          "downloads": 3,
+          "downloads": 4,
           "sizeMb": 44.5
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 3,
+          "downloads": 4,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-16T06:41:53Z"
+      "publishedAt": "2026-12-16T06:41:53Z",
+      "prerelease": false
     },
     {
       "tag": "v3.1.2",
       "name": "LarpX Next 3.1.2 — ИИ на бесплатных моделях AnyModel",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.1.2",
-      "downloads": 47,
+      "downloads": 50,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.1.2-win64.zip",
-          "downloads": 35,
+          "downloads": 36,
           "sizeMb": 48.6
         },
         {
           "name": "LarpXNext-Source-3.1.2.zip",
-          "downloads": 8,
+          "downloads": 9,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 4,
+          "downloads": 5,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-15T14:47:02Z"
+      "publishedAt": "2026-12-15T14:47:02Z",
+      "prerelease": false
     },
     {
       "tag": "v3.1.1",
       "name": "LarpX Next 3.1.1 — ИИ через AnyModel",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.1.1",
-      "downloads": 12,
+      "downloads": 15,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.1.1-win64.zip",
-          "downloads": 6,
+          "downloads": 7,
           "sizeMb": 48.6
         },
         {
           "name": "LarpXNext-Source-3.1.1.zip",
-          "downloads": 3,
+          "downloads": 4,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 3,
+          "downloads": 4,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-15T14:25:25Z"
+      "publishedAt": "2026-12-15T14:25:25Z",
+      "prerelease": false
     },
     {
       "tag": "v3.1.0",
       "name": "LarpX Next 3.1.0 - Rust + Tauri 2",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.1.0",
-      "downloads": 11,
+      "downloads": 14,
       "assetsCount": 3,
       "assets": [
         {
           "name": "LarpXNext-3.1.0-win64.zip",
-          "downloads": 7,
+          "downloads": 8,
           "sizeMb": 48.6
         },
         {
           "name": "LarpXNext-Source-3.1.0.zip",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 44
         },
         {
           "name": "SHA256SUMS.txt",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 0
         }
       ],
-      "publishedAt": "2026-12-15T14:02:07Z"
+      "publishedAt": "2026-12-15T14:02:07Z",
+      "prerelease": false
     },
     {
       "tag": "v2.7.0",
       "name": "LarpX 2.7.0 — English i18n + UK / DE / ES",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v2.7.0",
-      "downloads": 26,
+      "downloads": 31,
       "assetsCount": 5,
       "assets": [
         {
           "name": "LarpX-launcher-2.7.0.zip",
-          "downloads": 9,
+          "downloads": 10,
           "sizeMb": 2.3
         },
         {
           "name": "LarpX.exe",
-          "downloads": 4,
+          "downloads": 5,
           "sizeMb": 0.1
         },
         {
           "name": "LarpX.ps1",
-          "downloads": 5,
+          "downloads": 6,
           "sizeMb": 0.4
         },
         {
           "name": "saves.zip",
-          "downloads": 4,
+          "downloads": 5,
           "sizeMb": 1.2
         },
         {
           "name": "tweaks.json",
-          "downloads": 4,
+          "downloads": 5,
           "sizeMb": 0.1
         }
       ],
-      "publishedAt": "2026-12-15T06:08:28Z"
+      "publishedAt": "2026-12-15T06:08:28Z",
+      "prerelease": false
     },
     {
       "tag": "v2.5.0",
       "name": "LarpX 2.5.0",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v2.5.0",
-      "downloads": 7,
+      "downloads": 11,
       "assetsCount": 4,
       "assets": [
         {
           "name": "LarpX-launcher-2.5.0.zip",
-          "downloads": 3,
+          "downloads": 4,
           "sizeMb": 1
         },
         {
           "name": "LarpX.exe",
-          "downloads": 1,
+          "downloads": 2,
           "sizeMb": 0.1
         },
         {
           "name": "LarpX.ps1",
-          "downloads": 2,
+          "downloads": 3,
           "sizeMb": 0.4
         },
         {
           "name": "tweaks.json",
-          "downloads": 1,
+          "downloads": 2,
           "sizeMb": 0.1
         }
       ],
-      "publishedAt": "2026-12-15T05:23:42Z"
+      "publishedAt": "2026-12-15T05:23:42Z",
+      "prerelease": false
     },
     {
       "tag": "v2.4.0",
       "name": "LarpX 2.4.0",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v2.4.0",
-      "downloads": 197,
+      "downloads": 210,
       "assetsCount": 4,
       "assets": [
         {
           "name": "LarpX-launcher-2.4.0.zip",
-          "downloads": 61,
+          "downloads": 70,
           "sizeMb": 1
         },
         {
           "name": "LarpX.exe",
-          "downloads": 44,
+          "downloads": 46,
           "sizeMb": 0.1
         },
         {
           "name": "LarpX.ps1",
-          "downloads": 44,
+          "downloads": 45,
           "sizeMb": 0.4
         },
         {
           "name": "tweaks.json",
-          "downloads": 48,
+          "downloads": 49,
           "sizeMb": 0.1
         }
       ],
-      "publishedAt": "2026-12-14T12:30:27Z"
+      "publishedAt": "2026-12-14T12:30:27Z",
+      "prerelease": false
     },
     {
       "tag": "v2.3.0",
       "name": "LarpX 2.3.0",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v2.3.0",
-      "downloads": 4,
+      "downloads": 5,
       "assetsCount": 1,
       "assets": [
         {
           "name": "LarpX-launcher-2.3.0.zip",
-          "downloads": 4,
+          "downloads": 5,
           "sizeMb": 1.4
         }
       ],
-      "publishedAt": "2026-12-14T11:54:45Z"
+      "publishedAt": "2026-12-14T11:54:45Z",
+      "prerelease": false
     },
     {
       "tag": "v2.2.1",
       "name": "LarpX 2.2.1 (microfix)",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v2.2.1",
-      "downloads": 6,
+      "downloads": 7,
       "assetsCount": 1,
       "assets": [
         {
           "name": "LarpX-launcher-2.2.1.zip",
-          "downloads": 6,
+          "downloads": 7,
           "sizeMb": 1.4
         }
       ],
-      "publishedAt": "2026-12-14T09:59:16Z"
+      "publishedAt": "2026-12-14T09:59:16Z",
+      "prerelease": false
     },
     {
       "tag": "v2.2.0",
       "name": "LarpX 2.2.0",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v2.2.0",
-      "downloads": 4,
+      "downloads": 5,
       "assetsCount": 1,
       "assets": [
         {
           "name": "LarpX-launcher-2.2.0.zip",
-          "downloads": 4,
+          "downloads": 5,
           "sizeMb": 1.5
         }
       ],
-      "publishedAt": "2026-12-14T09:39:31Z"
+      "publishedAt": "2026-12-14T09:39:31Z",
+      "prerelease": false
     },
     {
       "tag": "v2.1.0",
       "name": "LarpX 2.1.0",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v2.1.0",
-      "downloads": 6,
+      "downloads": 7,
       "assetsCount": 1,
       "assets": [
         {
           "name": "LarpX-launcher-2.1.0.zip",
-          "downloads": 6,
+          "downloads": 7,
           "sizeMb": 0.7
         }
       ],
-      "publishedAt": "2026-12-14T09:29:05Z"
+      "publishedAt": "2026-12-14T09:29:05Z",
+      "prerelease": false
     },
     {
       "tag": "v2.0.0",
       "name": "LarpX 2.0.0",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v2.0.0",
-      "downloads": 7,
+      "downloads": 8,
       "assetsCount": 1,
       "assets": [
         {
           "name": "LarpX-launcher-2.0.0.zip",
-          "downloads": 7,
+          "downloads": 8,
           "sizeMb": 0.8
         }
       ],
-      "publishedAt": "2026-12-14T05:13:48Z"
+      "publishedAt": "2026-12-14T05:13:48Z",
+      "prerelease": false
     },
     {
       "tag": "v1.9.1",
       "name": "LarpX 1.9.1",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v1.9.1",
-      "downloads": 43,
+      "downloads": 44,
       "assetsCount": 1,
       "assets": [
         {
           "name": "LarpX-launcher-1.9.1.zip",
-          "downloads": 43,
+          "downloads": 44,
           "sizeMb": 0.8
         }
       ],
-      "publishedAt": "2026-12-13T14:47:26Z"
+      "publishedAt": "2026-12-13T14:47:26Z",
+      "prerelease": false
     },
     {
       "tag": "v1.8.1",
       "name": "LarpX 1.8.1",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v1.8.1",
-      "downloads": 6,
+      "downloads": 7,
       "assetsCount": 1,
       "assets": [
         {
           "name": "LarpX-launcher-1.8.1.zip",
-          "downloads": 6,
+          "downloads": 7,
           "sizeMb": 0.8
         }
       ],
-      "publishedAt": "2026-12-13T11:21:30Z"
+      "publishedAt": "2026-12-13T11:21:30Z",
+      "prerelease": false
     },
     {
       "tag": "v1.8.0",
       "name": "LarpX 1.8.0",
       "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v1.8.0",
-      "downloads": 2,
-      "assetsCount": 1,
-      "assets": [
-        {
-          "name": "LarpX-launcher-1.8.0.zip",
-          "downloads": 2,
-          "sizeMb": 0.8
-        }
-      ],
-      "publishedAt": "2026-12-13T10:34:04Z"
-    },
-    {
-      "tag": "v1.7.0",
-      "name": "LarpX 1.7.0",
-      "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v1.7.0",
-      "downloads": 7,
-      "assetsCount": 1,
-      "assets": [
-        {
-          "name": "LarpX-launcher-1.7.0.zip",
-          "downloads": 7,
-          "sizeMb": 0.8
-        }
-      ],
-      "publishedAt": "2026-12-12T16:38:45Z"
-    },
-    {
-      "tag": "v1.6.0",
-      "name": "LarpX 1.6.0",
-      "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v1.6.0",
-      "downloads": 2,
-      "assetsCount": 1,
-      "assets": [
-        {
-          "name": "LarpX-launcher-1.6.0.zip",
-          "downloads": 2,
-          "sizeMb": 0.8
-        }
-      ],
-      "publishedAt": "2026-12-12T16:07:51Z"
-    },
-    {
-      "tag": "v1.5.0",
-      "name": "LarpX 1.5.0",
-      "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v1.5.0",
       "downloads": 3,
       "assetsCount": 1,
       "assets": [
         {
-          "name": "LarpX-launcher-1.5.0.zip",
+          "name": "LarpX-launcher-1.8.0.zip",
           "downloads": 3,
           "sizeMb": 0.8
         }
       ],
-      "publishedAt": "2026-12-12T15:39:10Z"
-    },
-    {
-      "tag": "v1.4.0",
-      "name": "LarpX 1.4.0",
-      "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v1.4.0",
-      "downloads": 8,
-      "assetsCount": 1,
-      "assets": [
-        {
-          "name": "LarpX-launcher-1.4.0.zip",
-          "downloads": 8,
-          "sizeMb": 0.8
-        }
-      ],
-      "publishedAt": "2026-12-10T12:44:23Z"
+      "publishedAt": "2026-12-13T10:34:04Z",
+      "prerelease": false
     }
   ],
   "languages": [
     {
-      "name": "PowerShell",
-      "bytes": 426588,
-      "pct": 53.9
-    },
-    {
-      "name": "TypeScript",
-      "bytes": 215112,
-      "pct": 27.2
+      "name": "Rust",
+      "bytes": 119719,
+      "pct": 39.8
     },
     {
       "name": "CSS",
-      "bytes": 69402,
-      "pct": 8.8
+      "bytes": 80022,
+      "pct": 26.6
     },
     {
-      "name": "Rust",
-      "bytes": 67055,
-      "pct": 8.5
+      "name": "TypeScript",
+      "bytes": 75732,
+      "pct": 25.2
     },
     {
       "name": "JavaScript",
-      "bytes": 7396,
-      "pct": 0.9
+      "bytes": 15447,
+      "pct": 5.1
     },
     {
       "name": "HTML",
-      "bytes": 3965,
-      "pct": 0.5
-    },
-    {
-      "name": "C#",
-      "bytes": 1366,
-      "pct": 0.2
-    },
-    {
-      "name": "Batchfile",
-      "bytes": 108,
-      "pct": 0
+      "bytes": 9712,
+      "pct": 3.2
     }
-  ]
+  ],
+  "stableRelease": {
+    "tag": "v3.7.0",
+    "name": "LarpX Next 3.7.0",
+    "url": "https://github.com/sunsetcomp/LarpX/releases/tag/v3.7.0",
+    "downloads": 33,
+    "assetsCount": 3,
+    "assets": [
+      {
+        "name": "LarpXNext-3.7.0-win64.zip",
+        "downloads": 18,
+        "sizeMb": 49.5
+      },
+      {
+        "name": "LarpXNext-Source-3.7.0.zip",
+        "downloads": 7,
+        "sizeMb": 1.2
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "downloads": 8,
+        "sizeMb": 0
+      }
+    ],
+    "publishedAt": "2026-12-17T10:18:35Z",
+    "prerelease": false
+  },
+  "contributors": [
+    {
+      "login": "sunsetcomp",
+      "avatar": "https://avatars.githubusercontent.com/u/151402082?v=4",
+      "contributions": 304
+    },
+    {
+      "login": "claude",
+      "avatar": "https://avatars.githubusercontent.com/u/81847?v=4",
+      "contributions": 2
+    }
+  ],
+  "commitActivity": [],
+  "telemetry": {
+    "totalUnique": 1,
+    "installs": 1,
+    "opens": 14,
+    "perDay": [
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 0,
+        "newInstalls": 0
+      },
+      {
+        "date": "",
+        "users": 1,
+        "newInstalls": 2
+      }
+    ],
+    "versions": [
+      {
+        "k": "3.9.0",
+        "n": 14
+      }
+    ],
+    "platforms": [
+      {
+        "k": "Windows 11 10.0.26300.10|x64",
+        "n": 7
+      }
+    ],
+    "events": [
+      {
+        "k": "autotune|3.9.0",
+        "n": 3
+      }
+    ],
+    "runners": [
+      {
+        "k": "vodka",
+        "n": 4
+      }
+    ],
+    "onlineHours": [
+      {
+        "d": 20804,
+        "h": 13,
+        "n": 10
+      }
+    ],
+    "days": 14,
+    "available": true
+  }
 }
