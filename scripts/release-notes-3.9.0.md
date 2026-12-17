@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 <img src="https://raw.githubusercontent.com/sunsetcomp/LarpX/main/release-banner.png" alt="LarpX Next" width="100%" />
 
@@ -25,7 +25,7 @@
 
 ### 3.9.0 — infrastructure, telemetry, diagnostics
 
-**Product statistics (like big projects)**
+**Product statistics**
 - Anonymous installs and unique devices, **DAU / WAU / MAU**, peak online per hour, launcher opens, daily activity chart, version and platform breakdown, runner launches and product events (game launched, launch error, auto-tune applied).
 - Daily aggregate store + retained MQTT topics under `larpx/stats/*`; a new `telemetry.rs` backend module builds the summary in parallel.
 - The **Statistics page is now public** and shows a product-telemetry dashboard (KPI tiles, daily bars, hourly heartbeats, versions, platforms, events, runners) on top of the familiar GitHub counters.
