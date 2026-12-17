@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::sync::{Arc, Mutex};
 
-pub const APP_VERSION: &str = "3.8.0";
+pub const APP_VERSION: &str = "3.9.0";
 pub const REPO: &str = "sunsetcomp/LarpX";
 pub const FLUXER_DEFAULT: &str = "https://fluxer.gg/lwgea7Sl";
 pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
@@ -28,6 +28,7 @@ pub struct UiConfig {
     pub overlay_autostart: bool,
     pub launch_priority: bool,
     pub ai_provider: String,
+    pub telemetry: bool,
 }
 impl Default for UiConfig {
     fn default() -> Self {
@@ -48,6 +49,7 @@ impl Default for UiConfig {
             overlay_autostart: true,
             launch_priority: false,
             ai_provider: "auto".into(),
+            telemetry: true,
         }
     }
 }
