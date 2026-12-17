@@ -54,7 +54,7 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 ## Contributors
 - **sunsetcomp** — creator and maintainer
 - **Claude (Anthropic)** — AI development assistant: code review, documentation and English localization
-- **DeepSeek** — AI development assistant
+- **DeepSeek** — AI development assistant: backend, chat and tooling support
 
 ## Links
 - Fluxer community — please subscribe: https://fluxer.gg/lwgea7Sl
