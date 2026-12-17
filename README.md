@@ -53,7 +53,7 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 
 ## Contributors
 - **sunsetcomp** — creator and maintainer
-- **Claude (Anthropic)** — AI development assistant
+- **Claude (Anthropic)** — AI development assistant: code review, documentation and English localization
 - **DeepSeek** — AI development assistant
 
 ## Links
