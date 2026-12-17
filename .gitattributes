@@ -1,6 +1,8 @@
-# Language stats: only real code, no PowerShell helper scripts; Rust stays on top
+# Language stats: Rust on top, PowerShell helper scripts excluded, big UI files grouped as TypeScript
 *.ps1 linguist-detectable=false
 *.rs linguist-detectable=true
-launcher/src/main.ts linguist-detectable=false
+*.ts linguist-detectable=true
+launcher/src/style.css linguist-detectable=false
+site/styles.css linguist-detectable=false
 *.png binary
 *.exe binary
