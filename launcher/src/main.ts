@@ -5,11 +5,12 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { t, setLang, getLang, LANG_ORDER, LANG_SHORT, LANG_NAMES, type Lang } from "./i18n";
 import "./style.css";
 import "./vodka.css";
+import "./americas.css";
 import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAiProvider, paidDailyKey } from "./aiConfig";
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.9.0";
+const VERSION_FALLBACK = "4.0.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -26,11 +27,15 @@ function L(ru: string, en: string, de: string, es: string): string {
 const FLUXER_URL = "https://fluxer.gg/lwgea7Sl";
 let cfg: Any = { lang: "en", theme: "vice", skin: "larpx", sound: true, video: true, notify: true, overlay: false, overlay_autostart: true, launch_priority: false, ai_provider: "auto", runtime: "", launches: 0, sessions: 0, profile: "s", fluxer: FLUXER_URL, telemetry: true };
 function isVodkaSkin(): boolean { return cfg && cfg.skin === "vodka"; }
+function isAmericasSkin(): boolean { return cfg && cfg.skin === "americas"; }
+function currentSkin(): string { return cfg && ["vodka", "americas"].includes(cfg.skin) ? cfg.skin : "larpx"; }
 function applySkin() {
-  const vk = isVodkaSkin();
-  document.documentElement.dataset.design = vk ? "vodka" : "larpx";
-  try { localStorage.setItem("larpx.skin", vk ? "vodka" : "larpx"); } catch { /* ignore */ }
+  const sk = currentSkin();
+  document.documentElement.dataset.design = sk;
+  try { localStorage.setItem("larpx.skin", sk); } catch { /* ignore */ }
 }
+let amFamily: "larp" | "darner" = "larp";
+let amRunnerSel = "";
 let version = VERSION_FALLBACK;
 let runners: Any[] = [];
 let runtime = "";
@@ -284,6 +289,7 @@ function applyTheme() {
 function updateVideo() {
   const v = $("#bgVideo") as HTMLVideoElement | null;
   if (!v) return;
+  if (isAmericasSkin()) { try { v.pause(); } catch { /* ignore */ } v.classList.add("hidden"); return; }
   const app = $("#appRoot");
   const on = !!cfg.video;
   v.classList.toggle("hidden", !on);
@@ -347,15 +353,41 @@ function updateStateUI() {
   if (vkc) vkc.textContent = "LARPX";
 }
 
+function trackPlayStart() {
+  try {
+    const now = Date.now();
+    localStorage.setItem("larpx.playStart", String(now));
+    localStorage.setItem("larpx.lastLaunch", String(now));
+    localStorage.setItem("larpx.lastRunner", runtime);
+  } catch { /* ignore */ }
+}
+function trackPlayEnd() {
+  try {
+    const s = Number(localStorage.getItem("larpx.playStart") || 0);
+    if (s > 0) {
+      const cur = Number(localStorage.getItem("larpx.playMs") || 0) + Math.max(0, Date.now() - s);
+      localStorage.setItem("larpx.playMs", String(cur));
+      localStorage.removeItem("larpx.playStart");
+    }
+  } catch { /* ignore */ }
+}
+function amPlayStats(): { totalMin: number; last: number; runner: string } {
+  try {
+    return { totalMin: Math.round(Number(localStorage.getItem("larpx.playMs") || 0) / 60000), last: Number(localStorage.getItem("larpx.lastLaunch") || 0), runner: localStorage.getItem("larpx.lastRunner") || "" };
+  } catch { return { totalMin: 0, last: 0, runner: "" }; }
+}
+
 async function handleGameStatus(gs: Any) {
   if (!gs) return;
   if (gs.running && !running) {
     running = true;
     gameState = "running";
+    if (!localStorage.getItem("larpx.playStart")) trackPlayStart();
     updateStateUI();
   } else if (!gs.running && running) {
     running = false;
     gameState = gs.error_line ? "closed" : "stopped";
+    trackPlayEnd();
     updateStateUI();
     if (gs.error_line) {
       toast(t("t.game_exited_err", { e: gs.error_line }), "error");
@@ -371,6 +403,7 @@ async function handleGameStatus(gs: Any) {
 async function startOrStop() {
   if (running) {
     try { await invite("stop_game"); } catch { /* ignore */ }
+    trackPlayEnd();
     running = false;
     gameState = "stopped";
     updateStateUI();
@@ -395,6 +428,7 @@ async function startOrStop() {
         toast(t("t.game_started"), "ok");
       }
       playCue("start");
+      trackPlayStart();
       telemetryEvent("launch", runtimeKind || "none", String(res.kind || ""));
       if (cfg.overlay_autostart && !overlayVisible) await toggleOverlay(true);
       if (page === "home" || page === "logs") refreshLog();
@@ -468,6 +502,17 @@ function buildShell() {
     ["stats", "📊", "nav.stats", "community"],
     ["logs", "≡", "nav.logs", "community"],
   ];
+  if (isAmericasSkin()) {
+    app.innerHTML = americasShellHtml();
+    applyTheme();
+    updateVideo();
+    updateStateUI();
+    bindShell();
+    refreshOwnerNav();
+    renderSideUpdate();
+    updateAmericasChrome();
+    return;
+  }
   const navSections: [string, string][] = [["", ""], ["play", L("Игра", "Play", "Spielen", "Jugar")], ["library", L("Библиотека", "Library", "Bibliothek", "Biblioteca")], ["community", L("Сообщество", "Community", "Community", "Comunidad")]];
   const navHtml = navSections.map(([sec, label]) => {
     const items = nav.filter((n) => n[3] === sec).map(([pid, ic, k]) => `<button class="nav-item ${pid === page ? "active" : ""}" data-page="${pid}"><span class="nav-ic">${ic}</span><span>${esc(t(k))}</span></button>`).join("");
@@ -569,6 +614,115 @@ function buildShell() {
   renderSideUpdate();
 }
 
+function amIcon(name: string): string {
+  const p: Record<string, string> = {
+    home: `<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>`,
+    play: `<path d="M8 5.5v13l10-6.5z" fill="currentColor" stroke="none"/>`,
+    save: `<path d="M5 5h11l3 3v11H5z"/><path d="M8 5v5h8V5"/><rect x="8" y="13" width="8" height="4"/>`,
+    mods: `<path d="M10 4h4v3a2 2 0 1 0 4 2v4h-3a2 2 0 1 0-4 2v3H7v-3a2 2 0 1 0-4-2v-4h3a2 2 0 1 0 4-2z"/>`,
+    runtime: `<path d="M4 20l5-1 9-9-4-4-9 9z"/><path d="M13 5l3-2 4 4-2 3"/>`,
+    game: `<path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/>`,
+    notes: `<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h6M9 16h6"/>`,
+    status: `<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 14l2-2 2 2 3-4"/>`,
+    settings: `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="17" r="2" fill="currentColor"/>`,
+    coffee: `<path d="M4 9h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M16 10h2a2 2 0 0 1 0 4h-2"/><path d="M7 3v2M11 3v2"/>`,
+    tools: `<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>`,
+    tweaks: `<path d="M12 3l7 3v5c0 4.4-3 7.9-7 10-4-2.1-7-5.6-7-10V6z"/><path d="M9 12l2 2 4-4"/>`,
+    chat: `<rect x="3" y="4" width="18" height="16" rx="2.2"/><path d="M7 9l3 3-3 3"/><line x1="12" y1="15" x2="17" y2="15"/>`,
+    uchat: `<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.2"/><path d="M16 14c2.8 0 5 2.2 5 5"/>`,
+    stats: `<line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="18" y1="20" x2="18" y2="10"/>`,
+    logs: `<line x1="5" y1="7" x2="19" y2="7"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="5" y1="17" x2="14" y2="17"/>`,
+    github: `<path d="M9 19c-4 1.5-4-2-6-2m12 4v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 4.8 5.4 5.1 5.4 5.1a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 11.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>`,
+    headset: `<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M19 19a3 3 0 0 1-3 3h-3"/>`,
+    power: `<path d="M12 3v9"/><path d="M7 6a7 7 0 1 0 10 0"/>`,
+    folder: `<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>`,
+    gear: `<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>`,
+    down: `<path d="M12 5v14"/><path d="M7 14l5 5 5-5"/>`,
+    wifi: `<path d="M4 9a12 12 0 0 1 16 0"/><path d="M7 12.5a8 8 0 0 1 10 0"/><circle cx="12" cy="17" r="1.5" fill="currentColor"/>`,
+    info: `<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/>`,
+  };
+  return `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name] || p.home}</svg>`;
+}
+
+function americasShellHtml(): string {
+  const item = (pid: string, icon: string, label: string) => `<button class="nav-item am-item ${page === pid ? "active" : ""}" data-page="${pid}">${amIcon(icon)}<span>${esc(label)}</span></button>`;
+  return `
+  <div class="app am-app" id="appRoot">
+    <video id="bgVideo" class="bg-video hidden" src="/media/trailer.mp4" autoplay muted loop playsinline preload="auto"></video>
+    <div class="am-shell">
+      <aside class="am-side" id="amNav">
+        <div class="am-brand">
+          <div class="am-logo">AL</div>
+          <div class="am-brand-txt"><b>LarpX Launcher</b><small>v${esc(version)}</small></div>
+          <button class="am-burger" id="amBurger" title="Menu">&#9776;</button>
+        </div>
+        <div class="am-scroll">
+          ${item("home", "home", "Home")}
+          <div class="am-sec">Play</div>
+          <button class="am-item am-launch-toggle ${page === "play" ? "active" : ""}" id="amLaunchToggle">${amIcon("play")}<span>Launch</span><i class="am-chev">&#8963;</i></button>
+          <div class="am-sub ${page === "play" ? "open" : ""}" id="amSub">
+            <button class="am-sub-item" data-am-play="larp">Larp Based</button>
+            <button class="am-sub-item" data-am-play="darner">Darner</button>
+          </div>
+          <div class="am-sec">Library</div>
+          <button class="am-item" data-am-act="saves">${amIcon("save")}<span>Save</span></button>
+          <button class="am-item" data-am-act="mods">${amIcon("mods")}<span>Mods</span></button>
+          ${item("runners", "runtime", "Runtime")}
+          <button class="am-item" data-am-act="game">${amIcon("game")}<span>Game</span></button>
+          <div class="am-sec">More</div>
+          ${item("news", "notes", "Release Notes")}
+          ${item("tools", "status", "Port Status")}
+          ${item("settings", "settings", "Settings")}
+          <button class="am-item am-coffee" data-am-act="support">${amIcon("coffee")}<span>Support the project</span></button>
+          <div class="am-sec">Extra</div>
+          ${item("tweaks", "tweaks", "Tweaks")}
+          ${item("chat", "chat", "AI Chat")}
+          ${item("uchat", "uchat", "General Chat")}
+          ${item("stats", "stats", "Statistics")}
+          ${item("logs", "logs", "Logs")}
+        </div>
+        <div class="am-side-foot">
+          <button class="am-icbtn" data-am-act="github" title="GitHub">${amIcon("github")}</button>
+          <button class="am-icbtn" data-am-act="fluxer" title="Fluxer">${amIcon("headset")}</button>
+          <button class="am-support" data-am-act="fluxer"><i>&#9679;</i><span>Fluxer</span></button>
+          <button class="am-icbtn" data-am-act="quit" title="Close">${amIcon("power")}</button>
+        </div>
+      </aside>
+      <div class="am-body">
+        <header class="am-titlebar" id="amTitlebar" data-tauri-drag-region>
+          <div class="am-tb-title" data-tauri-drag-region><span class="am-tb-logo">AL</span><span>LarpX Launcher - <b id="amTbPage">Home</b></span></div>
+          <div class="am-win">
+            <button class="am-wbtn" id="amMin" title="Minimize">&#8212;</button>
+            <button class="am-wbtn" id="amMax" title="Maximize">&#9633;</button>
+            <button class="am-wbtn close" id="amClose" title="Close">&#10005;</button>
+          </div>
+        </header>
+        <main class="am-content" id="view"></main>
+      </div>
+    </div>
+    <div class="toasts" id="toasts"></div>
+    <div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
+  </div>`;
+}
+
+function amPageTitle(): string {
+  if (page === "play") return amFamily === "darner" ? "Darner" : "Larp Based";
+  const map: Record<string, string> = { home: "Home", runners: "Runtime", settings: "Settings", tools: "Port Status", tweaks: "Tweaks", chat: "AI Chat", uchat: "General Chat", news: "Release Notes", stats: "Statistics", logs: "Logs" };
+  return map[page] || "Home";
+}
+
+function updateAmericasChrome() {
+  if (!isAmericasSkin()) return;
+  const tb = $("#amTbPage");
+  if (tb) tb.textContent = amPageTitle();
+  document.querySelectorAll<HTMLElement>("#amSub .am-sub-item").forEach((b) => {
+    const fam = b.dataset.amPlay || "";
+    b.classList.toggle("active", page === "play" && fam === amFamily);
+  });
+  document.querySelector("#amSub")?.classList.toggle("open", page === "play");
+  document.querySelector("#amLaunchToggle")?.classList.toggle("active", page === "play");
+}
+
 function bindShell() {
   // window controls
   const win = getCurrentWindow();
@@ -578,6 +732,42 @@ function bindShell() {
   $("#vkMin")?.addEventListener("click", () => { win.minimize().catch(() => {}); });
   $("#vkMax")?.addEventListener("click", () => { win.toggleMaximize().catch(() => {}); });
   $("#vkClose")?.addEventListener("click", () => { win.close().catch(() => {}); });
+  $("#amMin")?.addEventListener("click", () => { win.minimize().catch(() => {}); });
+  $("#amMax")?.addEventListener("click", () => { win.toggleMaximize().catch(() => {}); });
+  $("#amClose")?.addEventListener("click", () => { win.close().catch(() => {}); });
+  const amTb = $("#amTitlebar");
+  amTb?.addEventListener("mousedown", (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    if (e.button === 0) win.startDragging().catch(() => {});
+  });
+  $("#amBurger")?.addEventListener("click", () => { $("#appRoot")?.classList.toggle("am-side-mini"); });
+  $("#amNav")?.addEventListener("click", async (e: MouseEvent) => {
+    const tgt = e.target as HTMLElement;
+    const playBtn = tgt.closest("[data-am-play]") as HTMLElement | null;
+    if (playBtn) {
+      amFamily = playBtn.dataset.amPlay === "darner" ? "darner" : "larp";
+      amRunnerSel = "";
+      playCue("click");
+      await navigate("play");
+      return;
+    }
+    if (tgt.closest("#amLaunchToggle")) {
+      $("#amSub")?.classList.toggle("open");
+      playCue("click");
+      return;
+    }
+    const actBtn = tgt.closest("[data-am-act]") as HTMLElement | null;
+    if (actBtn) {
+      const act = actBtn.dataset.amAct || "";
+      playCue("click");
+      if (act === "saves") savesFlow();
+      else if (act === "mods") openUrl(URL_MODS);
+      else if (act === "game") await pickGameFolder();
+      else if (act === "support" || act === "fluxer") openUrl(FLUXER_URL);
+      else if (act === "github") openUrl("https://github.com/sunsetcomp/LarpX");
+      else if (act === "quit") { const ok = await confirmModal(L("Закрыть LarpX?", "Close LarpX?", "LarpX schließen?", "¿Cerrar LarpX?")); if (ok) win.close().catch(() => {}); }
+    }
+  });
   $("#vkHome")?.addEventListener("click", () => { if (booted) { playCue("click"); navigate("home"); } });
   $("#vkPlay")?.addEventListener("click", () => { if (booted) startOrStop(); });
   $("#vkPlayMore")?.addEventListener("click", () => { if (booted) { $("#vktBottom")?.classList.toggle("open"); playCue("click"); } });
@@ -650,6 +840,7 @@ function bindShell() {
   };
   $("#nav")?.addEventListener("click", onNavClick);
   $("#vkNav")?.addEventListener("click", onNavClick);
+  $("#amNav")?.addEventListener("click", onNavClick);
   $("#vkMore")?.addEventListener("click", (e: MouseEvent) => {
     e.stopPropagation();
     playCue("click");
@@ -736,6 +927,7 @@ async function navigate(p: string, section?: string) {
   document.querySelectorAll<HTMLElement>(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
   document.querySelector("#vkMore")?.classList.toggle("active", ["news", "stats", "logs"].includes(p));
   document.querySelector("#vkMoreMenu")?.classList.remove("open");
+  updateAmericasChrome();
   await preload(p);
   paint();
 }
@@ -753,6 +945,8 @@ async function preload(p: string) {
     } else if (p === "tweaks") {
       if (tweaks.length === 0) await loadTweaks();
       await loadSetups();
+    } else if (p === "play") {
+      await refreshRunners(false);
     } else if (p === "stats") {
       const jobs: Promise<any>[] = [];
       if (!statsData || !statsData.ok) jobs.push(loadStats());
@@ -844,6 +1038,7 @@ function paint(animate = true) {
   let html = "";
   switch (page) {
     case "home": html = renderHome(); break;
+    case "play": html = renderPlayAmericas(); break;
     case "runners": html = renderRunners(); break;
     case "settings": html = renderSettings(); break;
     case "tools": html = renderTools(); break;
@@ -861,10 +1056,12 @@ function paint(animate = true) {
   if (animate) view.classList.add("in");
   bindPage();
   updateStateUI();
+  updateAmericasChrome();
 }
 
 function bindPage() {
   if (page === "home") bindHome();
+  else if (page === "play") bindPlayAmericas();
   else if (page === "runners") bindRunners();
   else if (page === "settings") bindSettings();
   else if (page === "tools") bindTools();
@@ -932,7 +1129,272 @@ function runnerCard(r: Any): string {
   </button>`;
 }
 
+type AmRunner = { id: string; path: string; name: string; sub: string; gpu: string; installed: boolean; family: string; desc: string; kind: string };
+const AM_PLACEHOLDER_DESC = "Black: Runner is not built yet. You can follow the current status of building the emulator at the links below.";
+
+function amRunnerDisplayName(s: string): string {
+  const l = s.toLowerCase();
+  if (l.includes("vodka")) return "Vodka";
+  if (l.includes("cnf")) return "Original CNF";
+  if (l.includes("larpcity") || /(^|[\\/])larp([\\/]|$)/i.test(s)) return "Larpcity (Community)";
+  return s;
+}
+
+function amRunnerList(family: string = "larp"): AmRunner[] {
+  const cards = dedupRunners(runners.filter((r) => r && r.kind !== "none"));
+  const hasVodka = cards.some((r) => /vodka/i.test(String(r.path)) && !/pivo/i.test(String(r.path)));
+  const real: AmRunner[] = cards.filter((r) => !(hasVodka && /pivo/i.test(String(r.path)))).map((r) => {
+    const path = String(r.path || "");
+    const title = amRunnerDisplayName(portInfo(r).title || String(r.name || ""));
+    const lower = (title + " " + path).toLowerCase();
+    const fam = lower.includes("darner") ? "darner" : "larp";
+    return {
+      id: path,
+      path,
+      name: title,
+      sub: title.startsWith("Larpcity") ? "" : "",
+      gpu: lower.includes("vodka") ? "nvidia" : lower.includes("darner") ? "amd" : "any",
+      installed: true,
+      family: fam,
+      desc: `${runnerKindLabel(r.kind || "larp")} · ${path}`,
+      kind: String(r.kind || "larp"),
+    };
+  });
+  const hasReal = (re: RegExp) => real.some((r) => re.test(r.name) || re.test(r.path));
+  const placeholders: AmRunner[] = family === "darner"
+    ? [
+        { id: "ph:darner", path: "", name: "Darner", sub: "AMD Only", gpu: "amd", installed: false, family: "darner", desc: AM_PLACEHOLDER_DESC, kind: "" },
+        { id: "ph:darner-old", path: "", name: "Darner (Old Nvidia-VIctory)", sub: "AMD Only", gpu: "amd", installed: false, family: "darner", desc: AM_PLACEHOLDER_DESC, kind: "" },
+        { id: "ph:sandbar", path: "", name: "VIctory - SandBar", sub: "", gpu: "any", installed: false, family: "darner", desc: AM_PLACEHOLDER_DESC, kind: "" },
+      ]
+    : [
+        ...(hasReal(/vodka/i) ? [] : [{ id: "ph:vodka", path: "", name: "Vodka", sub: "", gpu: "nvidia", installed: false, family: "larp", desc: AM_PLACEHOLDER_DESC, kind: "" } as AmRunner]),
+        ...(hasReal(/larp-amd/i) ? [] : [{ id: "ph:larp-amd", path: "", name: "Larp-AMD", sub: "", gpu: "amd", installed: false, family: "larp", desc: AM_PLACEHOLDER_DESC, kind: "" } as AmRunner]),
+        ...(hasReal(/gimzzy/i) ? [] : [{ id: "ph:gimzzy", path: "", name: "Gimzzy", sub: "", gpu: "nvidia", installed: false, family: "larp", desc: AM_PLACEHOLDER_DESC, kind: "" } as AmRunner]),
+        ...(hasReal(/original cnf|cnf/i) ? [] : [{ id: "ph:cnf", path: "", name: "Original CNF", sub: "", gpu: "any", installed: false, family: "larp", desc: AM_PLACEHOLDER_DESC, kind: "" } as AmRunner]),
+        { id: "ph:minixs", path: "", name: "MiniXS", sub: "", gpu: "any", installed: false, family: "larp", desc: AM_PLACEHOLDER_DESC, kind: "" },
+      ];
+  const orderedReal = [...real].sort((a, b) => (/vodka/i.test(b.name) ? 1 : 0) - (/vodka/i.test(a.name) ? 1 : 0));
+  return [...orderedReal.filter((r) => r.family === family), ...placeholders];
+}
+
+function renderHomeAmericas(): string {
+  const list = amRunnerList("larp");
+  const real = list.filter((r) => r.installed);
+  const active = real.find((r) => sameRunnerPath(r.path, runtime)) || null;
+  const ps = amPlayStats();
+  const gpu = sysGpuName || (sysChipCache ? sysChipCache.split(" · ")[0] : "");
+  const chip = (name: string, match: string) => `<button type="button" class="am-chip" data-am-chip="${esc(name)}" data-am-match="${esc(match)}">${esc(name)}</button>`;
+  const nvChips = [
+    chip("Vodka in Larp Based", "vodka"),
+    chip("Larpcity in Larp Based", "larpcity|larp"),
+    chip("Original CNF in Larp Based", "cnf"),
+    chip("Gimzzy in Larp Based", "gimzzy"),
+    chip("MiniXS", "minixs"),
+  ].join("");
+  const amdChips = [
+    chip("Larpcity in Larp Based", "larpcity|larp"),
+    chip("Larp-AMD in Larp Based", "larp-amd"),
+    chip("MiniXS", "minixs"),
+  ].join("");
+  const lastTxt = ps.last ? new Date(ps.last).toLocaleDateString(getLang() === "ru" ? "ru-RU" : getLang() === "de" ? "de-DE" : getLang() === "es" ? "es-ES" : "en-US") : "—";
+  const lastRunnerName = ps.runner ? amRunnerDisplayName(ps.runner.split(/[\\/]/).filter(Boolean).pop() || "") : (active ? active.name : "—");
+  return `<section class="page am-page am-home-page" id="amHomePage">
+    <div class="am-home-grid">
+      <div class="am-home-main">
+        <div class="am-hero">
+          <video class="am-hero-vid" src="/media/trailer.mp4" autoplay muted loop playsinline preload="auto"></video>
+          <div class="am-hero-shade"></div>
+          <button class="am-hero-gear" id="amHeroGear" title="${esc(L("Настройки", "Settings", "Einstellungen", "Ajustes"))}">${amIcon("gear")}</button>
+          <div class="am-hero-body">
+            <span class="am-chip-gray">${esc(L("Ваш прогресс", "Your progress", "Dein Fortschritt", "Tu progreso"))}</span>
+            <h1 class="am-hero-title">${esc(L("Quick Play", "Quick Play", "Quick Play", "Quick Play"))}</h1>
+            <div class="am-hero-sub">${esc(L("Настройтесь один раз: выберите раннер и его настройки. После этого — только Проверить обновления, Собрать и Играть.", "Set up once: pick a runner and its settings. After that it is just Check Update, Build and Play.", "Einmal einrichten: Runner und Einstellungen wählen. Danach nur noch Update prüfen, bauen und spielen.", "Configura una vez: elige un runner y sus ajustes. Después solo actualizar, compilar y jugar."))}</div>
+            <div class="am-hero-hint">${esc(L("Картинка игры появится здесь после быстрой настройки.", "The game picture will show here after the Quick Play setup.", "Das Spielbild erscheint hier nach dem Quick-Play-Setup.", "La imagen del juego aparecerá aquí después de la configuración rápida."))}</div>
+            <button class="am-blue" id="amStartSetup">${esc(L("Начать настройку", "Start setup", "Setup starten", "Iniciar configuración"))}</button>
+          </div>
+        </div>
+        <div class="am-rec">
+          <div class="am-rec-head">${esc(L("Рекомендуемые раннеры", "Recommended Runners for now", "Empfohlene Runner", "Runners recomendados"))}</div>
+          <div class="am-rec-row"><span class="am-dot green"></span><b>NVIDIA</b><div class="am-chips">${nvChips}</div></div>
+          <div class="am-rec-row"><span class="am-dot red"></span><b>AMD</b><div class="am-chips">${amdChips}</div></div>
+        </div>
+        <div class="am-footer-note">${esc(L("Установите раннер, выберите настройки и запустите свою копию игры. Лаунчер бесплатный и всегда останется бесплатным.", "Install a runner, choose your settings and launch your own copy of the game. The Launcher is free and will always remain free.", "Installiere einen Runner, wähle deine Einstellungen und starte deine eigene Spielkopie. Der Launcher ist kostenlos und bleibt es immer.", "Instala un runner, elige tus ajustes y lanza tu propia copia del juego. El lanzador es gratis y siempre lo seguirá siendo."))}</div>
+      </div>
+      <aside class="am-home-side">
+        <div class="am-card am-playtime">
+          <div class="am-playtime-head"><h3>${esc(L("Время в игре", "Play time", "Spielzeit", "Tiempo de juego"))}</h3><span ${gpu ? `title="${esc(gpu)}"` : ""}>${esc(L("Всего", "In all", "Gesamt", "Total"))}: ${ps.totalMin} ${esc(L("мин", "min", "Min.", "min"))}</span></div>
+          <div class="am-playtime-body">
+            ${running ? `<div class="am-playtime-live"><i></i>${esc(t("state.running"))}</div>` : ""}
+            <div class="am-pt-runner"><b>${esc(lastRunnerName)}</b><span>${ps.totalMin} ${esc(L("мин", "min", "Min.", "min"))} · ${esc(L("последний запуск", "Last played", "Zuletzt gespielt", "Última partida"))} ${esc(lastTxt)}</span></div>
+          </div>
+          <button class="am-darkbtn" id="amMeasurePerf">${esc(L("Замерить производительность", "Measure performance", "Leistung messen", "Medir rendimiento"))}</button>
+        </div>
+        <div class="am-card am-planned">
+          <h3>${esc(L("Планы / будущие обновления", "Planned / Future Updates", "Geplante Updates", "Planes / próximas actualizaciones"))}</h3>
+          <div class="am-plan"><span class="am-plan-ic">${amIcon("mods")}</span><p>${esc(L("В будущем будет добавлено больше раннеров.", "More runners will be added in the future.", "In Zukunft werden weitere Runner hinzugefügt.", "Se añadirán más runners en el futuro."))}</p></div>
+          <div class="am-plan"><span class="am-plan-ic">${amIcon("info")}</span><p>${esc(L("Хотите новый язык в лаунчере? Напишите об этом в нашей Fluxer-команде — ссылка внизу слева.", "Want a new language in the launcher? Send your language request to our Fluxer community — link in the bottom left.", "Neue Sprache im Launcher? Schick uns deinen Wunsch über Fluxer — Link unten links.", "¿Quieres un nuevo idioma? Envía tu solicitud a nuestra comunidad de Fluxer — enlace abajo a la izquierda."))}</p></div>
+          <div class="am-plan"><span class="am-plan-ic">${amIcon("logs")}</span><p>${esc(L("Раздел модов будет доработан, список модов — расширен.", "The Mods section will be improved and its mod list expanded.", "Der Mods-Bereich wird verbessert und die Mod-Liste erweitert.", "La sección de mods se mejorará y su lista se ampliará."))}</p></div>
+        </div>
+      </aside>
+    </div>
+  </section>`;
+}
+
+function bindAmericasHome() {
+  const page = $("#amHomePage");
+  if (!page) return;
+  page.addEventListener("click", async (e: MouseEvent) => {
+    const tgt = e.target as HTMLElement;
+    if (tgt.closest("#amHeroGear") || tgt.closest("#amStartSetup")) { playCue("click"); await navigate("play"); return; }
+    if (tgt.closest("#amMeasurePerf")) { playCue("click"); turboFlow(); return; }
+    const chipBtn = tgt.closest("[data-am-chip]") as HTMLElement | null;
+    if (chipBtn) {
+      const label = chipBtn.dataset.amChip || "";
+      const re = new RegExp(chipBtn.dataset.amMatch || "", "i");
+      const found = dedupRunners(runners.filter((r) => r && r.kind !== "none")).find((r) => re.test(String(r.path || "")) || re.test(String(r.name || "")));
+      if (found) { playCue("click"); await setRuntimeFromCard(String(found.path)); }
+      else { playCue("warn"); toast(`${label} · ${L("не установлен на этом ПК", "is not installed on this PC", "ist auf diesem PC nicht installiert", "no está instalado en este PC")}`, "warn"); }
+    }
+  });
+}
+
+function renderPlayAmericas(): string {
+  const entries = amRunnerList(amFamily);
+  const real = dedupRunners(runners.filter((r) => r && r.kind !== "none"));
+  let sel = entries.find((r) => r.id === amRunnerSel);
+  if (!sel) sel = entries.find((r) => r.installed && sameRunnerPath(r.path, runtime));
+  if (!sel) sel = entries.find((r) => r.installed);
+  if (!sel) sel = entries[0];
+  const gpuLabel = sel.gpu === "nvidia" ? "NVIDIA Only" : sel.gpu === "amd" ? "AMD Only" : "All GPUs";
+  const subText = amFamily === "darner" ? L("AMD Based", "AMD Based", "AMD-basiert", "Basado en AMD") : L("Larp Based", "Larp Based", "Larp-basiert", "Basado en Larp");
+  const cardsHtml = entries.map((r) => `<button type="button" class="am-runner-card ${sel && sel.id === r.id ? "active" : ""}" data-am-runner="${esc(r.id)}">
+      <span class="am-rc-logo">${esc((r.name[0] || "?").toUpperCase())}</span>
+      <span class="am-rc-txt"><b>${esc(r.name)}</b>${r.sub ? `<em>${esc(r.sub)}</em>` : ""}</span>
+      <span class="am-pill ${r.installed ? "in" : "out"}">${r.installed ? esc(L("Установлен", "Installed", "Installiert", "Instalado")) : esc(L("Не установлен", "Not installed", "Nicht installiert", "No instalado"))}</span>
+    </button>`).join("");
+  const desc = sel.installed
+    ? `${sel.desc}`
+    : sel.desc;
+  const cmdHint = L("Введите команду (help, launch, settings, update, runtime)…", "Type a command (help, launch, settings, update, runtime)…", "Befehl eingeben (help, launch, settings, update, runtime)…", "Escribe un comando (help, launch, settings, update, runtime)…");
+  return `<section class="page am-page am-play-page" id="amPlayPage">
+    <div class="am-play-grid">
+      <aside class="am-runner-list" id="amRunnerList">
+        ${cardsHtml || `<div class="am-empty">${esc(L("Раннеры не найдены", "No runners found", "Keine Runner gefunden", "No se encontraron runners"))}</div>`}
+      </aside>
+      <div class="am-detail">
+        <div class="am-detail-top">
+          <div class="am-detail-title"><span class="am-detail-logo">${esc((sel.name[0] || "?").toUpperCase())}</span><h1>${esc(sel.name)}</h1></div>
+          <div class="am-detail-badges"><span class="am-pill ghost">${esc(gpuLabel)}</span><span class="am-pill ${sel.installed ? "in" : "out"}">${sel.installed ? esc(L("Установлен", "Installed", "Installiert", "Instalado")) : esc(L("Не установлен", "Not installed", "Nicht installiert", "No instalado"))}</span></div>
+        </div>
+        <p class="am-detail-desc">${esc(desc)}</p>
+        <div class="am-console-line">
+          <span class="am-lbl">Console</span>
+          <div class="am-seg"><button type="button" class="${profile.profile === "s" ? "on" : ""}" data-am-console="s">Series S</button><button type="button" class="${profile.profile === "x" ? "on" : ""}" data-am-console="x">Series X</button></div>
+          <button type="button" class="am-link" data-am-goto="settings">Game Settings</button>
+        </div>
+        <button type="button" class="am-launch-game ${sel.installed ? "" : "disabled"}" id="amLaunchGame" ${sel.installed ? "" : "disabled"}>${running ? esc(L("Остановить игру", "Stop Game", "Spiel stoppen", "Detener juego")) : esc(L("Запустить игру", "Launch Game", "Spiel starten", "Iniciar juego"))}</button>
+        <div class="am-block">
+          <div class="am-block-h">Runtime</div>
+          <div class="am-row"><button type="button" class="am-darkbtn" id="amRuntimeBtn">Runtime</button><span class="am-mut">${esc(subText)}</span></div>
+        </div>
+        <div class="am-block">
+          <div class="am-block-h">${esc(L("Источник установки", "Install Source", "Installationsquelle", "Fuente de instalación"))}</div>
+          <div class="am-row">
+            <span class="am-gh">${amIcon("github")} GitHub</span>
+            <button type="button" class="am-link" data-am-url="repo">${esc(L("Репозиторий", "Repository", "Repository", "Repositorio"))}</button>
+            <button type="button" class="am-darkbtn" id="amCheckUpd">${esc(L("Проверить обновления", "Check for updates", "Nach Updates suchen", "Buscar actualizaciones"))}</button>
+          </div>
+        </div>
+        <div class="am-row am-version-row">
+          <span class="am-lbl">${esc(L("Версия эмулятора:", "Emulator version:", "Emulator-Version:", "Versión del emulador:"))}</span>
+          <b>${sel.installed ? esc(L("установлен", "installed", "installiert", "instalado")) : esc(L("не установлен", "not installed", "nicht installiert", "no instalado"))}</b>
+          <button type="button" class="am-link" data-am-url="repo">GitHub</button>
+        </div>
+        <div class="am-have">
+          <div class="am-block-h">${esc(L("Уже есть?", "Already have it?", "Schon vorhanden?", "¿Ya lo tienes?"))}</div>
+          <p class="am-mut">${esc(L("Если раннер уже есть на ПК, лаунчер может найти его сам или указать путь вручную.", "If you already have a runner, you can let the launcher find it or specify the path to it yourself.", "Wenn du bereits einen Runner hast, kann der Launcher ihn finden oder du gibst den Pfad selbst an.", "Si ya tienes un runner, el lanzador puede encontrarlo o puedes indicar la ruta manualmente."))}</p>
+          <div class="am-have-btns">
+            <button type="button" class="am-darkbtn" id="amFind">${esc(L("Найти за меня", "Find it for me", "Für mich finden", "Encontrar por mí"))}</button>
+            <button type="button" class="am-darkbtn" id="amChoose">${esc(L("Выбрать папку", "Choose folder", "Ordner wählen", "Elegir carpeta"))}</button>
+            <button type="button" class="am-darkbtn" id="amManage">${esc(L("Управление", "Manage", "Verwalten", "Gestionar"))}</button>
+          </div>
+        </div>
+        <div class="am-warn">${esc(L("Перед использованием консоли скачайте игровой конфиг и необходимую прошивку для вашего поколения консоли.", "Before using console download the Game Config and the required firmware for your console generation.", "Lade vor der Konsolennutzung die Spielkonfiguration und die nötige Firmware für deine Konsolengeneration herunter.", "Antes de usar la consola descarga la configuración del juego y el firmware necesario para tu generación."))}</div>
+        <div class="am-cmd">
+          <span class="am-prompt">&#8250;</span>
+          <input id="amCmdInput" autocomplete="off" spellcheck="false" placeholder="${esc(cmdHint)}" />
+          <button type="button" class="am-blue am-cmd-send" id="amCmdSend">${esc(L("Отправить", "Send", "Senden", "Enviar"))}</button>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
+function bindPlayAmericas() {
+  const root = $("#amPlayPage");
+  if (!root) return;
+  const entries = amRunnerList(amFamily);
+  const real = dedupRunners(runners.filter((r) => r && r.kind !== "none"));
+  root.addEventListener("click", async (e: MouseEvent) => {
+    const tgt = e.target as HTMLElement;
+    const card = tgt.closest("[data-am-runner]") as HTMLElement | null;
+    if (card) { amRunnerSel = card.dataset.amRunner || ""; playCue("click"); paint(false); return; }
+    const cons = tgt.closest("[data-am-console]") as HTMLElement | null;
+    if (cons) { profile.profile = cons.dataset.amConsole === "x" ? "x" : "s"; playCue("click"); if (runtime) await saveProfileFlow(true); paint(false); return; }
+    const goto = tgt.closest("[data-am-goto]") as HTMLElement | null;
+    if (goto) { playCue("click"); await navigate(goto.dataset.amGoto || "settings"); return; }
+    if (tgt.closest("[data-am-url='repo']")) { playCue("click"); openUrl("https://github.com/sunsetcomp/LarpX"); return; }
+    if (tgt.closest("#amRuntimeBtn") || tgt.closest("#amManage")) { playCue("click"); await navigate("runners"); return; }
+    if (tgt.closest("#amCheckUpd")) { playCue("click"); await checkUpdates(true); return; }
+    if (tgt.closest("#amChoose")) { playCue("click"); addPortFlow(); return; }
+    if (tgt.closest("#amFind")) {
+      playCue("click");
+      await refreshRunners(true);
+      const n = dedupRunners(runners.filter((r) => r && r.kind !== "none")).length;
+      toast(n ? L(`Найдено раннеров: ${n}`, `Runners found: ${n}`, `Runner gefunden: ${n}`, `Runners encontrados: ${n}`) : L("Раннеры не найдены", "No runners found", "Keine Runner gefunden", "No se encontraron runners"), n ? "ok" : "warn");
+      paint(false);
+      return;
+    }
+    if (tgt.closest("#amLaunchGame")) {
+      const selId = root.querySelector(".am-runner-card.active")?.getAttribute("data-am-runner") || "";
+      const sel = entries.find((r) => r.id === selId);
+      if (!sel || !sel.installed) { playCue("warn"); toast(L("Этот раннер не установлен", "This runner is not installed", "Dieser Runner ist nicht installiert", "Este runner no está instalado"), "warn"); return; }
+      playCue("click");
+      if (sel.path && !sameRunnerPath(sel.path, runtime)) await setRuntimeFromCard(sel.path);
+      await startOrStop();
+      paint(false);
+      return;
+    }
+  });
+  const selId = root.querySelector(".am-runner-card.active")?.getAttribute("data-am-runner") || entries[0]?.id || "";
+  const sel = entries.find((r) => r.id === selId) || entries[0];
+  const runCmd = async () => {
+    const inp = $("#amCmdInput") as HTMLInputElement | null;
+    const raw = (inp?.value || "").trim();
+    if (!raw) return;
+    if (inp) inp.value = "";
+    const cmd = raw.toLowerCase().split(/\s+/)[0];
+    playCue("click");
+    if (["launch", "play", "start", "играть"].includes(cmd)) {
+      if (!sel || !sel.installed) { toast(L("Раннер не установлен", "Runner is not installed", "Runner ist nicht installiert", "Runner no instalado"), "warn"); return; }
+      if (sel.path && !sameRunnerPath(sel.path, runtime)) await setRuntimeFromCard(sel.path);
+      await startOrStop();
+    } else if (cmd === "settings") { await navigate("settings"); }
+    else if (cmd === "update") { await checkUpdates(true); }
+    else if (["runtime", "runners"].includes(cmd)) { await navigate("runners"); }
+    else if (cmd === "home") { await navigate("home"); }
+    else if (cmd === "clear" && inp) { inp.value = ""; }
+    else if (cmd === "help") { toast(L("Команды: help, launch, settings, update, runtime, home, clear", "Commands: help, launch, settings, update, runtime, home, clear", "Befehle: help, launch, settings, update, runtime, home, clear", "Comandos: help, launch, settings, update, runtime, home, clear"), "info"); }
+    else { toast(L("Неизвестная команда. Введите help", "Unknown command. Type help", "Unbekannter Befehl. Gib help ein", "Comando desconocido. Escribe help"), "warn"); }
+  };
+  $("#amCmdSend")?.addEventListener("click", runCmd);
+  $("#amCmdInput")?.addEventListener("keydown", (e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); runCmd(); } });
+  void real;
+}
+
 function renderHome(): string {
+  if (isAmericasSkin()) return renderHomeAmericas();
   if (isVodkaSkin()) return renderHomeVodka();
   const allCards = dedupRunners(runners.filter((r) => r && r.kind !== "none"));
   const hasVodka = allCards.some((r) => /vodka/i.test(String(r.path)) && !/pivo/i.test(String(r.path)));
@@ -1170,6 +1632,7 @@ function bindHome() {
   $("#btnMods")?.addEventListener("click", () => openUrl(URL_MODS));
   $("#btnSaves")?.addEventListener("click", savesFlow);
   if (isVodkaSkin()) bindVodkaHome();
+  if (isAmericasSkin()) bindAmericasHome();
 }
 
 async function setRuntimeFromCard(path: string) {
@@ -1470,13 +1933,14 @@ function renderSettings(): string {
           <div class="hint" id="autoTuneHint" style="margin-top:8px">${esc(lastAutoTuneHint || "")}</div>
           <div class="hint" style="margin-top:6px">${esc(t("profile.note"))}</div>
         </div>`;
-  const curSkin = cfg.skin === "vodka" ? "vodka" : "larpx";
+  const curSkin = currentSkin();
   const lookCard = `<div class="card behavior-card">
           <div class="card-head"><h3>${esc(isVodkaSkin() ? L("Интерфейс и поведение", "Interface & behavior", "Oberfläche & Verhalten", "Interfaz y comportamiento") : t("set.behavior"))}</h3></div>
           <div class="field"><label>${esc(L("Дизайн интерфейса", "Interface design", "Oberflächendesign", "Diseño de interfaz"))}</label>
             <div class="seg" id="segSkin">
               <button type="button" data-skin-val="larpx" class="${curSkin === "larpx" ? "on" : ""}">LarpX</button>
               <button type="button" data-skin-val="vodka" class="${curSkin === "vodka" ? "on" : ""}">VODKA</button>
+              <button type="button" data-skin-val="americas" class="${curSkin === "americas" ? "on" : ""}">Americas</button>
             </div>
             <div class="hint" style="margin-top:8px">${esc(L("Режим VODKA полностью перестраивает интерфейс в стиль VODKA, сохраняя название LarpX и все функции", "VODKA mode completely rebuilds the interface in VODKA style while keeping the LarpX name and all features", "Der VODKA-Modus baut die gesamte Oberfläche im VODKA-Stil um und behält den Namen LarpX sowie alle Funktionen", "El modo VODKA reconstruye toda la interfaz al estilo VODKA y mantiene el nombre LarpX y todas las funciones"))}</div>
           </div>
