@@ -1,6 +1,6 @@
 ﻿# Changelog
 
-## Unreleased — VODKA design skin
+## 4.0.0 — 17.12.2026
 
 - **VODKA-style design switch**: Settings → Interface → Interface design → **VODKA**. The whole launcher switches to the VODKA launcher look (pure black, big bold titles, narrow icon rail with Fluxer / GitHub / version tiles, flat settings rows with white segmented controls, big white split Play button) while keeping the **LarpX** name and all LarpX features.
 - VODKA skin home screen ("Play"): huge title, GPU/VRAM line, status dots (game folder, components, shaders, PC recommendations), GRAPHICS section with Profile (Performance / Balanced / Quality), Console profile (Series S / X), Resolution, Upscaler + mode, texture quality, frame generation + Reflex, frame limit, port selection and runner pills; update banner appears when a new version is available.
@@ -8,6 +8,8 @@
 - **VODKA-style "by sunsetcomp"** caption under the LARPX wordmark, VODKA-style UE «Play» screen (Profile / Console profile / Resolution / Upscaler-TAAU / Textures / Frame generation / Reflex / Frame rate / Port rows + PC recommendations card) and matching settings layout.
 - Micro-fixes: profile save no longer resets budget when the budget slider is not on screen; GPU/VRAM is loaded before the first paint so the GPU line is filled immediately.
 - VODKA skin: AI chat is now monochrome and readable — dark assistant bubbles, white user bubbles with black text, monochrome AI avatar, dark input/chips/send button, no white-on-white; chat auto-scrolls after new messages.
+- **Americas Launcher theme**: third design in Settings → Interface → Interface design → **Americas**. Southern-style dark UI: 260px sidebar with LarpX Launcher logo/version, Home, Play (Launch → Larp Based / Darner), Library (Save, Mods, Runtime, Game), More (Release Notes, Port Status, Settings, Support the project), Extra (Tools, Tweaks, AI Chat, General Chat, Statistics, Logs), bottom GitHub/Fluxer/power; home with video hero, Quick Play, Start setup, Recommended Runners (NVIDIA/AMD chips), Play time and Planned / Future Updates cards; Launch page with runner cards (Vodka, Larpcity (Community), Original CNF, Larp-AMD, Gimzzy, MiniXS), runner details, Install Source, Already have it?, warning and command box (help, launch, settings, update, runtime, home, clear).
+- Play time tracking (minutes + last played date) and Americas window title bar with current page; Desktop\launcher\LarpXNext.exe updated.
 ## 3.9.0 — 17.12.2026
 
 - **Product telemetry like big projects**: anonymous installs and unique devices, **DAU / WAU / MAU**, peak online per hour, launcher opens, local activity by days, version and platform breakdown, runner usage and product events. Aggregates live in a daily store (`textdb.online`, `larpx_telemetry_v1_<day>`) and in retained MQTT topics under `larpx/stats/*`; the backend (`telemetry.rs`) computes the summary in parallel (up to 10 workers).
