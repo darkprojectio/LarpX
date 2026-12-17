@@ -1,0 +1,296 @@
+/* VODKA-style skin for LarpX Next (toggled in Settings → Interface → Design → VODKA). */
+
+.vk-top, .vk-rail, .vk-bottom { display: none; }
+
+html[data-design="vodka"] {
+  --accent: #ffffff;
+  --accent2: #e5e5e5;
+  --accent-soft: rgba(255, 255, 255, 0.12);
+  --accent2-soft: rgba(255, 255, 255, 0.08);
+  --bg: #0a0a0a;
+  --panel: #121212;
+  --panel2: #101010;
+  --line: rgba(255, 255, 255, 0.09);
+  --text: #f5f5f5;
+  --muted: #9a9a9a;
+  --ok: #f5f5f5;
+  --warn: #bdbdbd;
+  --bad: #f5f5f5;
+  --cyan: #f5f5f5;
+  --violet: #f5f5f5;
+  --radius: 18px;
+  color-scheme: dark;
+}
+html[data-design="vodka"] body {
+  background: #0a0a0a;
+  color: #f5f5f5;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+html[data-design="vodka"] .app { background: #0a0a0a; display: flex; flex-direction: column; }
+html[data-design="vodka"] .bg-video,
+html[data-design="vodka"] .aurora,
+html[data-design="vodka"] .bg-veil,
+html[data-design="vodka"] .titlebar,
+html[data-design="vodka"] .sidebar { display: none !important; }
+html[data-design="vodka"] .body { flex: 1; min-height: 0; display: flex; background: #0a0a0a; }
+html[data-design="vodka"] .content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 26px 64px 150px 152px;
+  background: #0a0a0a;
+  scrollbar-color: #3a3a3a #0a0a0a;
+}
+html[data-design="vodka"] .content::-webkit-scrollbar { width: 10px; }
+html[data-design="vodka"] .content::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 999px; border: 2px solid #0a0a0a; }
+html[data-design="vodka"] .content::-webkit-scrollbar-track { background: transparent; }
+
+/* top bar with brand + window controls */
+html[data-design="vodka"] .vk-top {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  flex: 0 0 48px; height: 48px; padding: 10px 22px 0 26px; position: relative; z-index: 30;
+}
+html[data-design="vodka"] .vk-word {
+  font-size: 26px; font-weight: 800; letter-spacing: 0.6px; color: #ffffff; line-height: 1; user-select: none;
+}
+html[data-design="vodka"] .vk-win { display: flex; align-items: center; gap: 6px; }
+html[data-design="vodka"] .vk-wbtn {
+  width: 38px; height: 30px; border: none; background: transparent; color: #a8a8a8; font-size: 14px;
+  border-radius: 8px; cursor: pointer; display: grid; place-items: center;
+}
+html[data-design="vodka"] .vk-wbtn:hover { background: #1c1c1c; color: #fff; }
+html[data-design="vodka"] .vk-wbtn.close:hover { background: #e5484d; color: #fff; }
+
+/* left icon rail */
+html[data-design="vodka"] .vk-rail {
+  display: flex; position: absolute; left: 0; top: 48px; bottom: 0; width: 116px;
+  flex-direction: column; align-items: center; padding: 14px 0 22px; z-index: 20; background: #0a0a0a;
+}
+html[data-design="vodka"] .vk-rail-nav {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; flex: 1 1 auto;
+  width: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding-bottom: 8px;
+}
+html[data-design="vodka"] .vk-rail-nav::-webkit-scrollbar { display: none; }
+html[data-design="vodka"] .vk-nav-btn {
+  width: 44px; height: 44px; flex: 0 0 44px; border-radius: 14px; padding: 0; margin: 0;
+  display: grid; place-items: center; color: #bdbdbd; background: transparent; border: none;
+  box-shadow: none; transform: none; animation: none;
+}
+html[data-design="vodka"] .vk-nav-btn:hover { background: #1a1a1a; color: #fff; transform: none; }
+html[data-design="vodka"] .vk-nav-btn.active { background: #1f1f1f; color: #ffffff; border: none; box-shadow: none; }
+html[data-design="vodka"] .vk-nav-btn.active .nav-ic { color: #fff; }
+html[data-design="vodka"] .vk-rail-bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 10px; }
+html[data-design="vodka"] .vk-tile {
+  width: 56px; height: 56px; border-radius: 17px; border: none; cursor: pointer; padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+html[data-design="vodka"] .vk-tile:hover { transform: translateY(-2px); }
+html[data-design="vodka"] .vk-tile img { width: 28px; height: 28px; object-fit: contain; border-radius: 7px; }
+html[data-design="vodka"] .vk-tile-blue { background: #5b5bf0; }
+html[data-design="vodka"] .vk-tile-light { background: #8fc2ff; }
+html[data-design="vodka"] .vk-tile-light img { filter: brightness(0); }
+html[data-design="vodka"] .vk-tile-white { background: #f2f2f2; color: #0a0a0a; }
+html[data-design="vodka"] .vk-tile-white .vk-tile-arr { font-size: 14px; line-height: 1; font-weight: 700; }
+html[data-design="vodka"] .vk-tile-white b { font-size: 12px; font-weight: 800; line-height: 1.1; }
+html[data-design="vodka"] .vk-tile.has-update { box-shadow: 0 0 0 2px #fff, 0 0 18px rgba(255,255,255,.45); }
+html[data-design="vodka"] .vk-rail-ver { display: none; }
+html[data-design="vodka"] .vk-more { font-size: 22px; color: #9a9a9a; letter-spacing: 1px; }
+html[data-design="vodka"] .vk-more-menu {
+  display: none; position: absolute; left: 104px; bottom: 210px; z-index: 60; flex-direction: column; gap: 2px;
+  background: #151515; border: 1px solid #2a2a2a; border-radius: 16px; padding: 6px; min-width: 190px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+html[data-design="vodka"] .vk-more-menu.open { display: flex; }
+html[data-design="vodka"] .vk-more-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 13px; border-radius: 11px;
+  border: none; background: transparent; color: #d8d8d8; font-size: 14px; font-weight: 600;
+  text-align: left; cursor: pointer; animation: none; box-shadow: none; transform: none;
+}
+html[data-design="vodka"] .vk-more-item .nav-ic { width: 20px; height: 20px; display: grid; place-items: center; opacity: 1; color: #cfcfcf; }
+html[data-design="vodka"] .vk-more-item .nav-ic svg { width: 19px; height: 19px; }
+html[data-design="vodka"] .vk-more-item:hover { background: #232323; color: #fff; transform: none; }
+html[data-design="vodka"] .vk-more-item.active { background: #ffffff; color: #0a0a0a; }
+html[data-design="vodka"] .vk-more-item.active .nav-ic { color: #0a0a0a; }
+
+/* floating bottom-right launch split button */
+html[data-design="vodka"] .vk-bottom {
+  display: flex; flex-direction: column; align-items: flex-end; position: absolute; right: 36px; bottom: 26px; z-index: 40;
+}
+html[data-design="vodka"] .vk-home { display: flex; align-items: stretch; filter: drop-shadow(0 10px 26px rgba(0,0,0,.55)); }
+html[data-design="vodka"] .vk-play-lg {
+  height: 66px; min-width: 270px; border: none; background: #ffffff; color: #0a0a0a;
+  border-radius: 22px 6px 6px 22px; font-size: 27px; font-weight: 700; letter-spacing: -0.3px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 14px; cursor: pointer;
+}
+html[data-design="vodka"] .vk-play-lg::before { content: "\25B6"; font-size: 22px; }
+html[data-design="vodka"] .vk-play-lg:hover { background: #f2f2f2; }
+html[data-design="vodka"] .vk-play-more {
+  width: 66px; height: 66px; border: none; background: #ffffff; color: #0a0a0a; font-size: 20px;
+  border-radius: 6px 22px 22px 6px; border-left: 1px solid #e4e4e4; cursor: pointer;
+}
+html[data-design="vodka"] .vk-play-more:hover { background: #f2f2f2; }
+html[data-design="vodka"] .vk-menu {
+  display: none; flex-direction: column; gap: 2px; margin-bottom: 10px; background: #151515;
+  border: 1px solid #2a2a2a; border-radius: 16px; padding: 6px; min-width: 230px; box-shadow: 0 14px 34px rgba(0,0,0,.55);
+}
+html[data-design="vodka"] .vk-bottom.open .vk-menu { display: flex; }
+html[data-design="vodka"] .vk-menu button {
+  text-align: left; padding: 12px 15px; border-radius: 12px; border: none; background: transparent;
+  color: #e8e8e8; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+html[data-design="vodka"] .vk-menu button:hover { background: #232323; }
+
+/* ---------- VODKA home (Play) ---------- */
+html[data-design="vodka"] .vk-page { display: block; padding-top: 16px; max-width: 1400px; }
+html[data-design="vodka"] .vk-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+html[data-design="vodka"] .vk-h1 { margin: 0; font-size: 54px; line-height: 1.04; font-weight: 700; letter-spacing: -2px; color: #ffffff; }
+html[data-design="vodka"] .vk-ports { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding-top: 16px; }
+html[data-design="vodka"] .vk-port {
+  border-radius: 999px; padding: 8px 15px; font-size: 13px; font-weight: 600; cursor: pointer;
+  background: #141414; color: #a3a3a3; border: 1px solid #262626;
+}
+html[data-design="vodka"] .vk-port:hover { color: #fff; border-color: #3a3a3a; }
+html[data-design="vodka"] .vk-port.on { background: #f5f5f5; color: #0a0a0a; border-color: #f5f5f5; }
+html[data-design="vodka"] .vk-gpu { margin-top: 16px; color: #c4c4c4; font-size: 19px; font-weight: 600; letter-spacing: -0.2px; }
+html[data-design="vodka"] .vk-status-row { display: flex; flex-wrap: wrap; gap: 12px 26px; margin-top: 24px; color: #d2d2d2; font-size: 16px; font-weight: 500; }
+html[data-design="vodka"] .vk-st { display: inline-flex; align-items: center; gap: 10px; }
+html[data-design="vodka"] .vk-st i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #cfcfcf; display: inline-block; box-sizing: border-box; }
+html[data-design="vodka"] .vk-st.ok i { background: #f5f5f5; border-color: #f5f5f5; }
+html[data-design="vodka"] .vk-st.warn i { background: transparent; border-color: #808080; }
+html[data-design="vodka"] .vk-update {
+  margin-top: 24px; background: #202020; border-radius: 20px; padding: 20px 26px;
+  display: flex; align-items: center; gap: 20px;
+}
+html[data-design="vodka"] .vk-update-ic { font-size: 28px; color: #e8e8e8; line-height: 1; }
+html[data-design="vodka"] .vk-update-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+html[data-design="vodka"] .vk-update-txt b { font-size: 23px; font-weight: 700; color: #fff; letter-spacing: -0.3px; }
+html[data-design="vodka"] .vk-update-txt span { color: #b4b4b4; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-design="vodka"] .vk-later { background: transparent; border: none; color: #d0d0d0; font-size: 19px; font-weight: 500; cursor: pointer; padding: 10px 16px; border-radius: 12px; }
+html[data-design="vodka"] .vk-later:hover { color: #fff; background: #2a2a2a; }
+html[data-design="vodka"] .vk-update-go { background: #fff; color: #0a0a0a; border: none; border-radius: 15px; padding: 15px 24px; font-size: 20px; font-weight: 700; cursor: pointer; }
+html[data-design="vodka"] .vk-update-go:hover { background: #f0f0f0; }
+html[data-design="vodka"] .vk-sec-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  margin-top: 38px; padding-bottom: 14px; border-bottom: 1px solid #222;
+}
+html[data-design="vodka"] .vk-sec { color: #b3b3b3; font-size: 15px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; }
+html[data-design="vodka"] .vk-link { background: none; border: none; color: #f2f2f2; font-size: 19px; font-weight: 600; cursor: pointer; padding: 0; }
+html[data-design="vodka"] .vk-link:hover { color: #fff; }
+html[data-design="vodka"] .vk-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 28px;
+  padding: 23px 0; border-bottom: 1px solid #1d1d1d;
+}
+html[data-design="vodka"] .vk-row-l { flex: 0 1 440px; min-width: 0; }
+html[data-design="vodka"] .vk-row-t { color: #ffffff; font-size: 21px; font-weight: 700; letter-spacing: -0.3px; }
+html[data-design="vodka"] .vk-row-d { color: #a8a8a8; font-size: 15.5px; line-height: 1.4; margin-top: 6px; }
+html[data-design="vodka"] .vk-row-r { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+html[data-design="vodka"] .vk-seg { display: inline-flex; align-items: center; gap: 2px; background: #111111; border-radius: 16px; padding: 4px; }
+html[data-design="vodka"] .vk-seg button {
+  border: none; background: transparent; color: #a6a6a6; font-size: 16px; font-weight: 600;
+  padding: 12px 20px; border-radius: 13px; cursor: pointer; white-space: nowrap; transition: background 0.15s ease, color 0.15s ease;
+}
+html[data-design="vodka"] .vk-seg button:hover { color: #ffffff; }
+html[data-design="vodka"] .vk-seg button.on { background: #f5f5f5; color: #0a0a0a; }
+html[data-design="vodka"] .vk-select {
+  appearance: none; background-color: #111111; color: #f5f5f5; border: 1px solid #242424;
+  border-radius: 16px; padding: 14px 48px 14px 20px; font-size: 18px; font-weight: 600; min-width: 230px;
+  cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10' viewBox='0 0 16 10'%3E%3Cpath d='M2 2l6 6 6-6' fill='none' stroke='%23bdbdbd' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 19px center;
+}
+html[data-design="vodka"] .vk-select:hover { border-color: #3a3a3a; }
+html[data-design="vodka"] .vk-select-sm { min-width: 200px; padding-top: 12px; padding-bottom: 12px; font-size: 16px; }
+html[data-design="vodka"] .vk-select option { background: #111; color: #f5f5f5; }
+html[data-design="vodka"] .vk-add-port { text-align: left; }
+
+/* ---------- VODKA look for all other pages ---------- */
+html[data-design="vodka"] .page-title { font-size: 46px; line-height: 1.05; font-weight: 700; letter-spacing: -1.8px; color: #fff; margin: 0 0 6px; }
+html[data-design="vodka"] .page-sub { color: #b0b0b0; font-size: 16px; max-width: 760px; }
+html[data-design="vodka"] .page-head { margin-bottom: 6px; }
+html[data-design="vodka"] .card,
+html[data-design="vodka"] .app.video-on .card,
+html[data-design="vodka"] .app.no-video .card {
+  background: #121212 !important; border: 1px solid #222222; border-radius: 20px; box-shadow: none; backdrop-filter: none;
+}
+html[data-design="vodka"] .settings-page .card,
+html[data-design="vodka"] .settings-page .app.video-on .card { background: transparent !important; border: none !important; border-radius: 0; }
+html[data-design="vodka"] .card-head h3 { font-size: 21px; font-weight: 700; letter-spacing: -0.3px; color: #fff; }
+html[data-design="vodka"] .hint { color: #999999; font-size: 13.5px; }
+html[data-design="vodka"] .btn {
+  background: #1a1a1a; color: #f0f0f0; border: 1px solid #2c2c2c; border-radius: 14px; box-shadow: none;
+  font-weight: 600; transform: none;
+}
+html[data-design="vodka"] .btn:hover { background: #242424; border-color: #3a3a3a; transform: none; box-shadow: none; filter: none; }
+html[data-design="vodka"] .btn.primary { background: #f5f5f5; color: #0a0a0a; border-color: #f5f5f5; }
+html[data-design="vodka"] .btn.primary:hover { background: #ffffff; }
+html[data-design="vodka"] .btn.blue, html[data-design="vodka"] .btn.turbo, html[data-design="vodka"] .btn.link-btn, html[data-design="vodka"] .btn.turbo {
+  background: #1c1c1c; color: #f5f5f5; border-color: #2e2e2e;
+}
+html[data-design="vodka"] .btn.glow, html[data-design="vodka"] .btn.glow2 { animation: none; }
+html[data-design="vodka"] .btn.danger { background: #2a1515; border-color: #5a2424; color: #ffd0d0; }
+html[data-design="vodka"] .input, html[data-design="vodka"] select.input, html[data-design="vodka"] .select {
+  background: #111111; color: #f5f5f5; border: 1px solid #262626; border-radius: 14px;
+}
+html[data-design="vodka"] .seg { background: #111111; border: none; border-radius: 16px; padding: 4px; gap: 2px; }
+html[data-design="vodka"] .seg button { background: transparent; color: #a6a6a6; border: none; border-radius: 13px; padding: 10px 16px; font-weight: 600; box-shadow: none; }
+html[data-design="vodka"] .seg button:hover { background: rgba(255,255,255,.05); color: #fff; }
+html[data-design="vodka"] .seg button.on { background: #f5f5f5; color: #0a0a0a; box-shadow: none; }
+html[data-design="vodka"] .chip { border-radius: 999px; background: #161616; border: 1px solid #262626; color: #bdbdbd; }
+html[data-design="vodka"] .chip.accent, html[data-design="vodka"] .chip.ok { background: #f5f5f5; color: #0a0a0a; border-color: #f5f5f5; }
+html[data-design="vodka"] .chip.warn { background: transparent; color: #cfcfcf; border-color: #3a3a3a; }
+
+/* settings page like VODKA settings */
+html[data-design="vodka"] .settings-layout { grid-template-columns: 280px minmax(0, 1fr); gap: 38px; margin-top: 18px; }
+html[data-design="vodka"] .settings-nav { display: flex; flex-direction: column; gap: 6px; background: transparent; border: none; padding: 0; }
+html[data-design="vodka"] .settings-tab {
+  display: flex; align-items: center; justify-content: flex-start; gap: 0;
+  background: transparent; border: none; color: #c9c9c9; font-size: 18px; font-weight: 600;
+  padding: 15px 18px; border-radius: 16px; text-align: left; width: 100%;
+}
+html[data-design="vodka"] .settings-tab:hover { background: #171717; color: #fff; }
+html[data-design="vodka"] .settings-tab.active { background: #1d1d1d; color: #ffffff; border-color: transparent; box-shadow: none; }
+html[data-design="vodka"] .settings-tab-ic { display: none; }
+html[data-design="vodka"] .settings-page .card { background: transparent; border: none; border-radius: 0; padding: 0; }
+html[data-design="vodka"] .settings-page .card-head { margin-bottom: 2px; }
+html[data-design="vodka"] .settings-page .field {
+  display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap;
+  margin: 0; padding: 20px 0; border-bottom: 1px solid #1e1e1e;
+}
+html[data-design="vodka"] .settings-page .field > label {
+  flex: 0 1 330px; margin: 0; color: #ffffff; font-size: 19px; font-weight: 700; letter-spacing: -0.2px;
+}
+html[data-design="vodka"] .settings-page .checkline {
+  display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 24px;
+  margin: 0; padding: 18px 0; border-bottom: 1px solid #1e1e1e;
+}
+html[data-design="vodka"] .checkline { color: #f0f0f0; font-size: 16px; font-weight: 600; }
+html[data-design="vodka"] .checkline input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; width: 48px; height: 28px; flex: 0 0 48px; margin: 0;
+  border-radius: 999px; background: #333333; position: relative; cursor: pointer; transition: background 0.2s ease;
+}
+html[data-design="vodka"] .checkline input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #a0a0a0; transition: left 0.2s ease, background 0.2s ease;
+}
+html[data-design="vodka"] .checkline input[type="checkbox"]:checked { background: #f5f5f5; }
+html[data-design="vodka"] .checkline input[type="checkbox"]:checked::after { left: 23px; background: #0a0a0a; }
+html[data-design="vodka"] .color-pick, html[data-design="vodka"] .palette-row { filter: grayscale(.2); }
+html[data-design="vodka"] .row, html[data-design="vodka"] .proc-row, html[data-design="vodka"] .ov-row { border-color: #202020; }
+html[data-design="vodka"] .stat-row, html[data-design="vodka"] .news-card { background: #131313; border-color: #222; }
+html[data-design="vodka"] .stat-total { color: #fff; }
+html[data-design="vodka"] .logbox { background: #0c0c0c; border: 1px solid #222; color: #d8d8d8; }
+html[data-design="vodka"] .modal-box { background: #151515; border: 1px solid #2c2c2c; border-radius: 22px; }
+html[data-design="vodka"] .toast { background: #1c1c1c; color: #f5f5f5; border: 1px solid #2e2e2e; border-radius: 14px; }
+html[data-design="vodka"] .folder-row, html[data-design="vodka"] .diag-card, html[data-design="vodka"] .tele-card { background: #121212; border-color: #222; }
+html[data-design="vodka"] .qbtn { background: #161616; border-color: #262626; color: #f0f0f0; }
+html[data-design="vodka"] .qbtn:hover { background: #1f1f1f; border-color: #3a3a3a; }
+html[data-design="vodka"] #splash { background: #0a0a0a; }
+html[data-design="vodka"] #splash .splash-aurora { display: none; }
+html[data-design="vodka"] #splash .splash-brand span { color: #ffffff; }
+
+@media (max-width: 1050px) {
+  html[data-design="vodka"] .content { padding: 22px 36px 150px 132px; }
+  html[data-design="vodka"] .hk-h1, html[data-design="vodka"] .vk-h1 { font-size: 44px; }
+  html[data-design="vodka"] .vk-row-l { flex: 0 1 300px; }
+  html[data-design="vodka"] .settings-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 24px; }
+}
