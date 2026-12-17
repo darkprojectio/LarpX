@@ -8,6 +8,7 @@ mod mqtt;
 mod net;
 mod state;
 mod sys;
+mod telemetry;
 mod tweaks;
 mod update;
 mod users;
@@ -52,11 +53,8 @@ fn overlay_toggle(app: tauri::AppHandle, state: tauri::State<'_, AppState>, show
 #[tauri::command]
 async fn chat_send(messages: Vec<Value>, model: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let client = reqwest::blocking::Client::builder()
-            .timeout(std::time::Duration::from_secs(75))
-            .user_agent("LarpXNext/3.1.0")
-            .build()
-            .unwrap_or_else(|_| reqwest::blocking::Client::new());
+        let ua = format!("LarpXNext/{}", APP_VERSION);
+        let client = net::client(75, Some(&ua));
         let mut models: Vec<String> = Vec::new();
         let req_model = model.trim().to_string();
         if !req_model.is_empty() {
@@ -151,7 +149,8 @@ async fn feedback_send(state: tauri::State<'_, AppState>, rating: u32, comment: 
             use std::io::Write;
             let _ = writeln!(f, "{}", line);
         }
-        let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(20)).build().unwrap_or_else(|_| reqwest::blocking::Client::new());
+        let fb_ua = format!("LarpXNext/{}", APP_VERSION);
+        let client = net::client(20, Some(&fb_ua));
         let read_url = format!("https://textdb.online/{}", FEEDBACK_KEY);
         let mut prev = String::new();
         if let Ok(r) = client.get(&read_url).send() {
@@ -179,7 +178,8 @@ async fn feedback_send(state: tauri::State<'_, AppState>, rating: u32, comment: 
 #[tauri::command]
 async fn anymodel_chat(messages: Vec<Value>, model: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let client = reqwest::blocking::Client::builder().local_address(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED)).timeout(std::time::Duration::from_secs(100)).build().unwrap_or_else(|_| reqwest::blocking::Client::new());
+        let am_ua = format!("LarpXNext/{}", APP_VERSION);
+        let client = net::client(100, Some(&am_ua));
         let key = ai_secret::key();
         let mut models: Vec<String> = Vec::new();
         if !model.trim().is_empty() {
@@ -314,6 +314,7 @@ fn save_settings(state: tauri::State<'_, AppState>, patch: Value) -> Value {
         if let Some(v) = patch["overlay"].as_bool() { c.overlay = v; }
         if let Some(v) = patch["overlay_autostart"].as_bool() { c.overlay_autostart = v; }
         if let Some(v) = patch["launch_priority"].as_bool() { c.launch_priority = v; }
+        if let Some(v) = patch["telemetry"].as_bool() { c.telemetry = v; }
         if let Some(v) = patch["ai_provider"].as_str() {
             if ["auto", "pollinations", "anymodel", "am/laguna-xs-2.1", "am/nemotron-3.5-lightning-30b-a3b", "am/nemotron-3-nano-omni-30b-a3b-reasoning", "ag/gemini-2.5-flash-lite", "ag/gemini-3.5-flash-lite", "am/nemotron-3-ultra-550b-a55b", "cc/claude-haiku-5-5"].contains(&v) { c.ai_provider = v.to_string(); }
         }
@@ -364,6 +365,10 @@ fn main() {
             mqtt::mqtt_start,
             mqtt::mqtt_publish,
             update::install_update,
+            telemetry::telemetry_register,
+            telemetry::telemetry_heartbeat,
+            telemetry::telemetry_event,
+            telemetry::telemetry_summary,
             owner_code,
             is_owner_pc,
             anymodel_chat,
@@ -388,6 +393,7 @@ fn main() {
             // system
             sys::processes_cmd,
             sys::system_info,
+            sys::quick_metrics,
             sys::overlays_scan,
             sys::overlays_disable,
             sys::vram_candidates,
@@ -420,6 +426,8 @@ fn main() {
             maint::report_cmd,
             maint::crash_diag,
             maint::crash_fix,
+            maint::self_diagnostics,
+            maint::crash_summary,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LarpX Next");
