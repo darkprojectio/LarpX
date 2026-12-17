@@ -51,6 +51,11 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - Network requests are limited to trusted services (GitHub, anymodel.org, the chat broker); updates are installed only from GitHub domains.
 - Tweaks are applied to HKCU only, always with a backup.
 
+## Contributors
+- **sunsetcomp** — creator and maintainer
+- **Claude (Anthropic)** — AI development assistant
+- **DeepSeek** — AI development assistant
+
 ## Links
 - Fluxer community — please subscribe: https://fluxer.gg/lwgea7Sl
 - Star LarpX on GitHub: https://github.com/sunsetcomp/LarpX/stargazers
