@@ -477,7 +477,10 @@ function buildShell() {
   app.innerHTML = `
   <div class="app" id="appRoot">
     <div class="vk-top" data-tauri-drag-region>
-      <span class="vk-word" data-tauri-drag-region>LARPX</span>
+      <div class="vk-brand" data-tauri-drag-region>
+        <span class="vk-word" data-tauri-drag-region>LARPX</span>
+        <span class="vk-by" data-tauri-drag-region>by sunsetcomp</span>
+      </div>
       <div class="vk-win">
         <button class="vk-wbtn" id="vkMin" title="Minimize">${"&#8212;"}</button>
         <button class="vk-wbtn" id="vkMax" title="Maximize">&#9633;</button>
@@ -1061,9 +1064,10 @@ function renderHomeVodka(): string {
   if (!resOpts.includes(curRes)) resOpts.push(curRes);
   const resSel = `<select class="vk-select" data-vk-field="res">${resOpts.map((r) => `<option value="${esc(r)}" ${curRes === r ? "selected" : ""}>${esc(r === "default" ? L("По умолчанию", "Default", "Standard", "Predeterminado") : r)}</option>`).join("")}</select>`;
   const modeOpts: [string, string][] = [["native", "Native"], ["quality", "Quality"], ["balanced", "Balanced"], ["performance", "Performance"]];
-  const upVals: [string, string][] = [["auto", "Auto"], ["dlss", "DLSS"], ["fsr", "FSR"], ["xess", "XeSS"]];
-  const curUp = String(pr.upscaler || "dlss");
-  const upCtl = `<div class="vk-seg">${upVals.map(([v, l]) => `<button type="button" class="${curUp === v ? "on" : ""}" data-vk-set="upscaler" data-vk-val="${v}">${esc(l)}</button>`).join("")}</div><select class="vk-select vk-select-sm" data-vk-field="mode">${modeOpts.map(([v, l]) => `<option value="${v}" ${String(pr.mode || "quality") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const upVals: [string, string][] = [["dlss", "DLSS"], ["fsr", "FSR"], ["xess", "XeSS"], ["taau", "TAAU"]];
+  const curUp = upVals.some(([v]) => v === String(pr.upscaler || "")) ? String(pr.upscaler) : "dlss";
+  const upRow = `<div class="vk-row vk-row-top"><div class="vk-row-l"><div class="vk-row-t">${esc(L("Апскейлер", "Upscaler", "Upscaler", "Upscaler"))}</div><div class="vk-row-d">${esc(L("Апскейлер", "Upscaler", "Upscaler", "Upscaler"))}</div></div><div class="vk-row-r vk-row-col"><div class="vk-seg">${upVals.map(([v, l]) => `<button type="button" class="${curUp === v ? "on" : ""}" data-vk-set="upscaler" data-vk-val="${v}">${esc(l)}</button>`).join("")}</div></div></div>
+    <div class="vk-row vk-row-sub"><div class="vk-row-r vk-row-col"><select class="vk-select" data-vk-field="mode">${modeOpts.map(([v, l]) => `<option value="${v}" ${String(pr.mode || "quality") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>`;
   const texOpts: [string, string][] = [["full", L("Полные", "Full", "Voll", "Completa")], ["1 level down", L("На уровень ниже", "1 level down", "1 Stufe niedriger", "1 nivel menos")], ["2 levels down", L("На 2 уровня ниже", "2 levels down", "2 Stufen niedriger", "2 niveles menos")]];
   const ports = cards.map((r) => {
     const act = sameRunnerPath(r.path, runtime);
@@ -1085,11 +1089,16 @@ function renderHomeVodka(): string {
       ${row(L("Профиль", "Profile", "Profil", "Perfil"), presetLabel, `<div class="vk-seg">${[["speed", L("Производительность", "Performance", "Leistung", "Rendimiento")], ["balance", L("Баланс", "Balanced", "Ausgewogen", "Equilibrado")], ["quality", L("Качество", "Quality", "Qualität", "Calidad")]].map(([v, l]) => `<button type="button" class="${curPreset === v ? "on" : ""}" data-vk-preset="${v}">${esc(l)}</button>`).join("")}</div>`)}
       ${row(L("Профиль консоли", "Console profile", "Konsolenprofil", "Perfil de consola"), L("Series S требует меньше видеопамяти. Series X показывает больше деталей.", "Series S uses less VRAM. Series X shows more detail.", "Series S braucht weniger VRAM. Series X zeigt mehr Details.", "Series S usa menos VRAM. Series X muestra más detalle."), chip("profile", [["s", "Series S"], ["x", "Series X"]]))}
       ${row(L("Разрешение", "Resolution", "Auflösung", "Resolución"), "", resSel)}
-      ${row(L("Апскейлер", "Upscaler", "Upscaler", "Upscaler"), "", upCtl)}
-      ${row(L("Качество и мир", "Quality & world", "Qualität & Welt", "Calidad y mundo"), L("Детализация текстур", "Texture detail", "Texturdetails", "Detalle de texturas"), `<select class="vk-select" data-vk-field="tex">${texOpts.map(([v, l]) => `<option value="${v}" ${String(pr.tex || "full") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
-      ${row(L("Эффекты и камера", "Effects & camera", "Effekte & Kamera", "Efectos y cámara"), "Frame generation · Reflex", `<div class="vk-seg">${[["off", "Off"], ["2x", "2x"], ["3x", "3x"], ["4x", "4x"]].map(([v, l]) => `<button type="button" class="${String(pr.fg || "2x") === v ? "on" : ""}" data-vk-set="fg" data-vk-val="${v}">${l}</button>`).join("")}</div><select class="vk-select vk-select-sm" data-vk-field="reflex">${[["off", "Reflex Off"], ["on", "Reflex On"], ["boost", "Reflex Boost"]].map(([v, l]) => `<option value="${v}" ${String(pr.reflex || "boost") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
+      ${upRow}
+      ${row(L("Текстуры", "Textures", "Texturen", "Texturas"), "", `<select class="vk-select" data-vk-field="tex">${texOpts.map(([v, l]) => `<option value="${v}" ${String(pr.tex || "full") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
+      ${row(L("Генерация кадров", "Frame generation", "Framegenerierung", "Generación de fotogramas"), "DLSS Frame Generation", `<div class="vk-seg">${[["off", "Off"], ["2x", "2x"], ["3x", "3x"], ["4x", "4x"]].map(([v, l]) => `<button type="button" class="${String(pr.fg || "2x") === v ? "on" : ""}" data-vk-set="fg" data-vk-val="${v}">${l}</button>`).join("")}</div>`)}
+      ${row("Reflex", "NVIDIA Reflex", `<select class="vk-select" data-vk-field="reflex">${[["off", "Off"], ["on", "On"], ["boost", "Boost"]].map(([v, l]) => `<option value="${v}" ${String(pr.reflex || "boost") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
       ${row(L("Лимит кадров", "Frame rate", "Bildrate", "Fotogramas"), L("Плавность и нагрузка на систему", "Smoothness and system load", "Flüssigkeit und Systemlast", "Suavidad y carga del sistema"), chip("fps", [["30", "30"], ["40", "40"], ["60", "60"]]))}
       ${row(L("Порт и запуск", "Port & launch", "Port & Start", "Puerto e inicio"), active ? `${runnerKindLabel(active.kind || "larp")} · ${runtime}` : L("Раннер не выбран", "No runner selected", "Kein Runner gewählt", "Runner no seleccionado"), `<button type="button" class="vk-select vk-add-port" data-vk-goto="runners">${esc(L("Выбрать порт", "Choose port", "Port wählen", "Elegir puerto"))}</button>`)}
+    </div>
+    <div class="vk-reco">
+      <span class="vk-reco-ic">&#9733;</span>
+      <div class="vk-reco-txt"><b>${esc(L("Рекомендации для вашего ПК: 0", "PC recommendations: 0", "PC-Empfehlungen: 0", "Recomendaciones para tu PC: 0"))}</b><span>${esc(L("LarpX проверит настройки графики и подскажет, что изменить — как в VODKA.", "LarpX checks your graphics settings and suggests what to change — like VODKA.", "LarpX prüft die Grafikeinstellungen und schlägt Änderungen vor — wie VODKA.", "LarpX revisa tus ajustes gráficos y sugiere cambios — como VODKA."))}</span></div>
     </div>
   </section>`;
 }
@@ -2418,11 +2427,23 @@ function renderChatMessages() {
   const box = $("#chatScroll");
   if (!box) return;
   box.innerHTML = chatMsgsHtml();
+  scrollChat();
 }
 
 function scrollChat() {
   const s = $("#chatScroll");
-  if (s) s.scrollTop = s.scrollHeight;
+  if (!s) return;
+  const stick = () => { s.scrollTop = s.scrollHeight; };
+  stick();
+  requestAnimationFrame(stick);
+  setTimeout(stick, 120);
+  if (typeof ResizeObserver !== "undefined") {
+    if (!(s as any).__ro) {
+      const ro = new ResizeObserver(() => stick());
+      ro.observe(s);
+      (s as any).__ro = ro;
+    }
+  }
 }
 
 function aiSettingsHtml(): string {
