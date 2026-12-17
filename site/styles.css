@@ -134,3 +134,19 @@ td .open{color:var(--blue);font-weight:800;white-space:nowrap}
 .error{color:var(--danger);font-weight:700}
 @media(max-width:980px){.hero{grid-template-columns:1fr;gap:18px}.promos{grid-template-columns:1fr 1fr}.cards{grid-template-columns:repeat(3,1fr)}.two{grid-template-columns:1fr}}
 @media(max-width:640px){.wrap{padding:14px 12px 0}.topnav{display:none}.hero{padding:22px 18px}.hero h1{font-size:34px}.promos{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}.latest-tag{font-size:26px}.latest-side{width:100%;justify-content:space-between}.foot{flex-direction:column}}
+
+/* TELEMETRY */
+.tele-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:4px 0 16px}
+.tele-kpi{padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.tele-kpi b{display:block;font-size:22px;font-weight:800;line-height:1.1;background:linear-gradient(90deg,var(--accent),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tele-kpi span{font-size:11.5px;color:var(--mut);margin-top:3px;display:block}
+.tele-title{font-size:12px;font-weight:700;color:var(--tx);margin:6px 0 10px}
+.tele-days{display:flex;align-items:flex-end;gap:5px;height:96px;padding:4px 0}
+.tele-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%;min-width:8px}
+.tele-col b{width:100%;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--blue),var(--accent));min-height:4px}
+.tele-col span{font-size:10px;color:var(--mut)}
+.tele-row{display:grid;grid-template-columns:78px 1fr 42px;align-items:center;gap:8px;font-size:12px;margin-bottom:6px}
+.tele-row span{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tele-row i{display:block;height:6px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+.tele-row i b{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--violet))}
+.tele-row em{font-style:normal;font-weight:700;text-align:right}
