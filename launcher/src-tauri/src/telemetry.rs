@@ -445,6 +445,20 @@ mod tests {
     }
 
     #[test]
+    fn next_ts_is_monotonic() {
+        let mut doc = Map::new();
+        let first = next_ts(&doc);
+        doc.insert("_ts".to_string(), json!(first));
+        let second = next_ts(&doc);
+        assert!(second > first);
+    }
+
+    #[test]
+    fn fmt_date_handles_leap_day() {
+        assert_eq!(fmt_date(19782), "2024-02-29");
+    }
+
+    #[test]
     fn tag_validation() {
         assert!(valid_tag("uABCDEFGH1234"));
         assert!(!valid_tag("short"));
