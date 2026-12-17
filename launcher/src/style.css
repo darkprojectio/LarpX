@@ -999,3 +999,35 @@ html[data-theme="ice"] .btn.turbo { background: linear-gradient(135deg, #67e8f9,
 .app.video-on .card { background: linear-gradient(180deg, rgba(20,13,34,.82), rgba(11,8,20,.86)); }
 .app.video-on .titlebar { background: rgba(8,6,14,.62); }
 .app.no-video .bg-veil { background: linear-gradient(180deg, rgba(12,9,19,.35) 0%, rgba(12,9,19,.55) 40%, rgba(12,9,19,.78) 100%); }
+/* ---------- 3.9.0: телеметрия и диагностика ---------- */
+.tele-card { margin-bottom: 14px; }
+.tele-chip { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--text); border: 1px solid var(--line); }
+.tele-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 9px; margin: 4px 0 14px; }
+.tele-kpi { padding: 10px 12px; border-radius: 13px; background: rgba(255,255,255,.035); border: 1px solid var(--line); }
+.tele-kpi-v { font-size: 22px; font-weight: 800; line-height: 1.1; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tele-kpi-k { font-size: 11px; font-weight: 600; color: var(--text); margin-top: 3px; }
+.tele-kpi-s { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.tele-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 10px; }
+.tele-panel { padding: 11px 12px; border-radius: 13px; background: rgba(255,255,255,.03); border: 1px solid var(--line); min-width: 0; }
+.tele-title { font-size: 11.5px; font-weight: 700; margin-bottom: 8px; color: var(--text); letter-spacing: .2px; }
+.tele-bar { display: grid; grid-template-columns: 92px 1fr 46px; align-items: center; gap: 8px; font-size: 11px; margin-bottom: 5px; }
+.tele-k { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tele-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden; }
+.tele-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+.tele-bar b { text-align: right; font-weight: 700; }
+.tele-days { display: flex; align-items: flex-end; gap: 3px; height: 70px; }
+.tele-day { flex: 1; min-width: 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; height: 100%; justify-content: flex-end; }
+.tele-day-bar { width: 100%; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--accent2), var(--accent)); min-height: 4px; }
+.tele-day span { font-size: 9px; color: var(--muted); }
+.tele-spark { width: 100%; height: 48px; color: var(--accent2); display: block; }
+.tele-broker { font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+.tele-broker b.ok { color: var(--ok); }
+.tele-broker b.bad { color: var(--warn); }
+.diag-card { margin-bottom: 14px; }
+.diag-row { display: flex; gap: 10px; align-items: baseline; font-size: 12px; padding: 3px 0; }
+.diag-row span { color: var(--muted); min-width: 120px; }
+.diag-row b { font-weight: 600; word-break: break-all; }
+.diag-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0; }
+.diag-chip { font-size: 10.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.035); }
+.diag-chip.ok { color: var(--ok); border-color: rgba(74, 222, 128, .35); }
+.diag-chip.bad { color: var(--warn); border-color: rgba(251, 191, 36, .35); }
