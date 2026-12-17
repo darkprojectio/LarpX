@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.8.0 — 17.12.2026
+
+- **New interface inspired by Americas Launcher**: sidebar split into **Play / Library / Community** sections; the home page now has a runner rail on the left and a large hero card of the active runner (status, settings pills, launch/TURBO/overlay buttons) with the log and links underneath.
+- **Settings redesigned** with a left section menu: Game profile, Quick presets, Interface, Folders, Extra settings — one panel at a time.
+- **Window size** is now 1120×640 by default (minimum 980×560), so the launcher fits comfortably on any screen.
+- **Fixed duplicate VODKA port**: copies like `vodka-win64 (2)` are no longer listed twice.
+- **Port avatars**: larpcity, CNF Larp, VODKA, Pivo and generic SVG avatars are shown in the runner rail and on the Runners page.
+- **GTA 6 trailer background**: the video background is back, stretched full-screen behind the whole launcher (faststart MP4 so playback starts reliably in WebView2).
+- Compact sidebar (Fluxer + GitHub in one row) and a new 3.8.0 entry in the news feed.
+
 ## 3.7.0 — 17.12.2026
 
 - **English is now the default interface language for everyone** (including existing installs — the language is switched to English once on update; you can still pick RU / DE / ES in Settings at any time).
