@@ -1,7 +1,6 @@
-# Исключаем вспомогательные PowerShell-скрипты сборки из статистики языков
+# Language stats: only real code, no PowerShell helper scripts; Rust stays on top
 *.ps1 linguist-detectable=false
+*.rs linguist-detectable=true
+launcher/src/main.ts linguist-detectable=false
 *.png binary
 *.exe binary
-# Rust backend and TypeScript frontend are both counted normally
-*.rs linguist-detectable=true
-*.ts linguist-detectable=true
