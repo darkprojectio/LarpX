@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { t, setLang, getLang, LANG_ORDER, LANG_SHORT, LANG_NAMES, type Lang } from "./i18n";
 import "./style.css";
+import "./vodka.css";
 import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAiProvider, paidDailyKey } from "./aiConfig";
 
 type Any = Record<string, any>;
@@ -23,7 +24,13 @@ function L(ru: string, en: string, de: string, es: string): string {
 }
 
 const FLUXER_URL = "https://fluxer.gg/lwgea7Sl";
-let cfg: Any = { lang: "en", theme: "vice", sound: true, video: true, notify: true, overlay: false, overlay_autostart: true, launch_priority: false, ai_provider: "auto", runtime: "", launches: 0, sessions: 0, profile: "s", fluxer: FLUXER_URL };
+let cfg: Any = { lang: "en", theme: "vice", skin: "larpx", sound: true, video: true, notify: true, overlay: false, overlay_autostart: true, launch_priority: false, ai_provider: "auto", runtime: "", launches: 0, sessions: 0, profile: "s", fluxer: FLUXER_URL, telemetry: true };
+function isVodkaSkin(): boolean { return cfg && cfg.skin === "vodka"; }
+function applySkin() {
+  const vk = isVodkaSkin();
+  document.documentElement.dataset.design = vk ? "vodka" : "larpx";
+  try { localStorage.setItem("larpx.skin", vk ? "vodka" : "larpx"); } catch { /* ignore */ }
+}
 let version = VERSION_FALLBACK;
 let runners: Any[] = [];
 let runtime = "";
@@ -271,6 +278,7 @@ function applyTheme() {
     ["--accent", "--accent2", "--accent-soft", "--accent2-soft", "--bg"].forEach((k) => r.removeProperty(k));
   }
   try { localStorage.setItem("larpx.theme", th); localStorage.setItem("larpx.palette", JSON.stringify(customPalette)); } catch { /* ignore */ }
+  applySkin();
 }
 
 function updateVideo() {
@@ -333,6 +341,10 @@ function updateStateUI() {
   if (top) top.textContent = running ? t("stop") : (runtimeKind === "vodka" ? t("open_vodka") : t("btn.start_game"));
   const big = $("#btnLaunchBig");
   if (big) big.textContent = running ? t("stop") : t("btn.start_game");
+  const vkp = $("#vkPlay .vk-play-txt");
+  if (vkp) vkp.textContent = running ? t("stop") : L("Играть", "Play", "Spielen", "Jugar");
+  const vkc = $("#vkTopCard .vk-title");
+  if (vkc) vkc.textContent = "LARPX";
 }
 
 async function handleGameStatus(gs: Any) {
@@ -464,6 +476,29 @@ function buildShell() {
   }).join("");
   app.innerHTML = `
   <div class="app" id="appRoot">
+    <div class="vk-top" data-tauri-drag-region>
+      <span class="vk-word" data-tauri-drag-region>LARPX</span>
+      <div class="vk-win">
+        <button class="vk-wbtn" id="vkMin" title="Minimize">${"&#8212;"}</button>
+        <button class="vk-wbtn" id="vkMax" title="Maximize">&#9633;</button>
+        <button class="vk-wbtn close" id="vkClose" title="Close">&#10005;</button>
+      </div>
+    </div>
+    <aside class="vk-rail" id="vkNav">
+      <div class="vk-rail-nav">
+        ${nav.filter(([pid]) => ["home", "runners", "settings", "tools", "tweaks", "chat", "uchat"].includes(pid)).map(([pid, , k]) => `<button class="nav-item vk-nav-btn ${pid === page ? "active" : ""}" data-page="${pid}" title="${esc(t(k))}">${vkIcon(pid)}</button>`).join("")}
+        <button class="vk-nav-btn vk-more" id="vkMore" title="${esc(L("Ещё", "More", "Mehr", "Más"))}">&#8943;</button>
+      </div>
+      <div class="vk-more-menu" id="vkMoreMenu">
+        ${nav.filter(([pid]) => ["news", "stats", "logs"].includes(pid)).map(([pid, , k]) => `<button class="nav-item vk-more-item ${pid === page ? "active" : ""}" data-page="${pid}"><span class="nav-ic">${vkIcon(pid)}</span><span>${esc(t(k))}</span></button>`).join("")}
+      </div>
+      <div class="vk-rail-bottom">
+        <button class="vk-tile vk-tile-blue" id="vkFluxer" title="Fluxer"><img src="/media/fluxer.png" alt="" /></button>
+        <button class="vk-tile vk-tile-light" id="vkGithub" title="GitHub"><img src="/media/github.png" alt="" /></button>
+        <button class="vk-tile vk-tile-white" id="sideUpdate" title="LarpX"><span class="vk-tile-arr">&#8681;</span><b id="vkVer">v${esc(version)}</b></button>
+        <div class="vk-rail-ver">${esc(t("version", { v: version }))}</div>
+      </div>
+    </aside>
     <video id="bgVideo" class="bg-video" src="/media/trailer.mp4" autoplay muted loop playsinline preload="auto"></video>
     <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="bg-veil"></div>
@@ -507,6 +542,18 @@ function buildShell() {
       </aside>
       <main class="content" id="view"></main>
     </div>
+    <div class="vk-bottom" id="vktBottom">
+      <div class="vk-menu" id="vkMenu">
+        <button data-vk-act="turbo">TURBO</button>
+        <button data-vk-act="folder">${esc(L("Папка игры", "Game folder", "Spielordner", "Carpeta del juego"))}</button>
+        <button data-vk-act="overlay">${esc(L("Оверлей", "Overlay", "Overlay", "Superposición"))}</button>
+        <button data-vk-act="update">${esc(L("Обновление", "Update", "Update", "Actualización"))}</button>
+      </div>
+      <div class="vk-home">
+        <button class="vk-play-lg" id="vkPlay"><span class="vk-play-txt">${esc(L("Играть", "Play", "Spielen", "Jugar"))}</span></button>
+        <button class="vk-play-more" id="vkPlayMore" title="${esc(L("Дополнительно", "More", "Mehr", "Más"))}">&#8963;</button>
+      </div>
+    </div>
     <div class="toasts" id="toasts"></div>
     <div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
   </div>`;
@@ -525,6 +572,27 @@ function bindShell() {
   $("#btnMin")?.addEventListener("click", () => { win.minimize().catch(() => {}); });
   $("#btnMax")?.addEventListener("click", () => { win.toggleMaximize().catch(() => {}); });
   $("#btnClose")?.addEventListener("click", () => { win.close().catch(() => {}); });
+  $("#vkMin")?.addEventListener("click", () => { win.minimize().catch(() => {}); });
+  $("#vkMax")?.addEventListener("click", () => { win.toggleMaximize().catch(() => {}); });
+  $("#vkClose")?.addEventListener("click", () => { win.close().catch(() => {}); });
+  $("#vkHome")?.addEventListener("click", () => { if (booted) { playCue("click"); navigate("home"); } });
+  $("#vkPlay")?.addEventListener("click", () => { if (booted) startOrStop(); });
+  $("#vkPlayMore")?.addEventListener("click", () => { if (booted) { $("#vktBottom")?.classList.toggle("open"); playCue("click"); } });
+  $("#vkMenu")?.addEventListener("click", async (e: MouseEvent) => {
+    const b = (e.target as HTMLElement).closest("[data-vk-act]") as HTMLElement | null;
+    if (!b) return;
+    $("#vktBottom")?.classList.remove("open");
+    const act = b.dataset.vkAct || "";
+    if (act === "turbo") turboFlow();
+    else if (act === "folder") pickGameFolder();
+    else if (act === "overlay") toggleOverlay();
+    else if (act === "update") { if (updateInfo.has) showUpdateModal(); else await checkUpdates(true); if (updateInfo.has) showUpdateModal(); }
+  });
+  const vkTop = $("#appRoot .vk-top");
+  vkTop?.addEventListener("mousedown", (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    if (e.button === 0) win.startDragging().catch(() => {});
+  });
   const tb = $("#titlebar");
   tb?.addEventListener("mousedown", (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest("button")) return;
@@ -570,15 +638,24 @@ function bindShell() {
   ($("#btnVideo") as HTMLElement)?.classList.toggle("off", !cfg.video);
 
   // nav
-  $("#nav")?.addEventListener("click", (e: MouseEvent) => {
+  const onNavClick = (e: MouseEvent) => {
     const b = (e.target as HTMLElement).closest(".nav-item") as HTMLElement | null;
     if (!b) return;
     const p = b.dataset.page || "home";
     playCue("click");
     navigate(p);
+  };
+  $("#nav")?.addEventListener("click", onNavClick);
+  $("#vkNav")?.addEventListener("click", onNavClick);
+  $("#vkMore")?.addEventListener("click", (e: MouseEvent) => {
+    e.stopPropagation();
+    playCue("click");
+    $("#vkMoreMenu")?.classList.toggle("open");
   });
   $("#sideFluxer")?.addEventListener("click", () => openUrl(FLUXER_URL));
   $("#sideGithub")?.addEventListener("click", () => openUrl("https://github.com/sunsetcomp/LarpX"));
+  $("#vkFluxer")?.addEventListener("click", () => openUrl(FLUXER_URL));
+  $("#vkGithub")?.addEventListener("click", () => openUrl("https://github.com/sunsetcomp/LarpX"));
   $("#sideUpdate")?.addEventListener("click", async () => {
     if (updateInfo.has) { showUpdateModal(); return; }
     await checkUpdates(true);
@@ -589,6 +666,14 @@ function bindShell() {
 function renderSideUpdate() {
   const el = $("#sideUpdate");
   if (!el) return;
+  if (el.classList.contains("vk-tile")) {
+    el.classList.remove("has-update", "err");
+    el.classList.toggle("has-update", updateInfo.kind === "done" && !!updateInfo.has);
+    el.title = updateInfo.has ? t("update_available", { v: updateInfo.latest }) : t("up_to_date");
+    const vkVer = $("#vkVer");
+    if (vkVer) vkVer.textContent = "v" + version;
+    return;
+  }
   el.classList.remove("has-update", "err");
   if (updateInfo.kind === "checking") {
     el.textContent = t("st.loading");
@@ -607,6 +692,13 @@ function renderSideUpdate() {
   }
   const ver = $("#sideVer");
   if (ver) ver.textContent = t("version", { v: version });
+  const vkVer = $("#vkVer");
+  if (vkVer) vkVer.textContent = "v" + version;
+  const vkUpd = $("#vkUpdate");
+  if (vkUpd) {
+    vkUpd.classList.toggle("has", !!updateInfo.has);
+    vkUpd.textContent = updateInfo.has ? "v" + version : "v" + version;
+  }
 }
 
 async function checkUpdates(showToast = false) {
@@ -635,9 +727,12 @@ async function checkUpdates(showToast = false) {
 // ---------- navigation & painting ----------
 const LOADED: Record<string, boolean> = {};
 
-async function navigate(p: string) {
+async function navigate(p: string, section?: string) {
   page = p;
+  if (p === "settings" && section) settingsSection = section;
   document.querySelectorAll<HTMLElement>(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
+  document.querySelector("#vkMore")?.classList.toggle("active", ["news", "stats", "logs"].includes(p));
+  document.querySelector("#vkMoreMenu")?.classList.remove("open");
   await preload(p);
   paint();
 }
@@ -835,6 +930,7 @@ function runnerCard(r: Any): string {
 }
 
 function renderHome(): string {
+  if (isVodkaSkin()) return renderHomeVodka();
   const allCards = dedupRunners(runners.filter((r) => r && r.kind !== "none"));
   const hasVodka = allCards.some((r) => /vodka/i.test(String(r.path)) && !/pivo/i.test(String(r.path)));
   const cards = allCards.filter((r) => !(hasVodka && /pivo/i.test(String(r.path))));
@@ -911,6 +1007,140 @@ function buildSysChip(): string {
   return sysChipCache || "";
 }
 let sysChipCache = "";
+let sysGpuName = "";
+let sysVramGb = 0;
+
+function vkIcon(name: string): string {
+  const p: Record<string, string> = {
+    home: `<path d="M8 5.5v13l10-6.5z" fill="currentColor" stroke="none"/>`,
+    runners: `<rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/>`,
+    settings: `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.1" fill="currentColor"/><circle cx="15" cy="12" r="2.1" fill="currentColor"/><circle cx="8" cy="17" r="2.1" fill="currentColor"/>`,
+    tools: `<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>`,
+    tweaks: `<path d="M12 3l7 3v5c0 4.4-3 7.9-7 10-4-2.1-7-5.6-7-10V6z"/><path d="M9 12l2 2 4-4"/>`,
+    chat: `<rect x="3" y="4" width="18" height="16" rx="2.2"/><path d="M7 9l3 3-3 3"/><line x1="12" y1="15" x2="17" y2="15"/>`,
+    uchat: `<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.2"/><path d="M16 14c2.8 0 5 2.2 5 5"/>`,
+    news: `<rect x="4" y="5" width="16" height="14" rx="2.2"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>`,
+    stats: `<line x1="6" y1="20" x2="6" y2="12"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="18" y1="20" x2="18" y2="10"/>`,
+    logs: `<line x1="5" y1="7" x2="19" y2="7"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="5" y1="17" x2="14" y2="17"/>`,
+  };
+  return `<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p[name] || p.home}</svg>`;
+}
+
+let vkUpdateHidden = false;
+
+function renderHomeVodka(): string {
+  const allCards = dedupRunners(runners.filter((r) => r && r.kind !== "none"));
+  const hasVodka = allCards.some((r) => /vodka/i.test(String(r.path)) && !/pivo/i.test(String(r.path)));
+  const cards = allCards.filter((r) => !(hasVodka && /pivo/i.test(String(r.path))));
+  const active = cards.find((r) => sameRunnerPath(r.path, runtime)) || null;
+  const pr = profile;
+  const presets: Record<string, Any> = {
+    speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
+    balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
+    quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
+  };
+  const curPreset = Object.keys(presets).find((k) => ["fps", "budget", "upscaler", "mode", "tex"].every((f) => String(pr[f]) === String(presets[k][f]))) || "";
+  const presetLabel = curPreset === "speed" ? L("Производительность", "Performance", "Leistung", "Rendimiento")
+    : curPreset === "quality" ? L("Качество", "Quality", "Qualität", "Calidad")
+    : curPreset === "balance" ? L("Баланс", "Balanced", "Ausgewogen", "Equilibrado")
+    : L("Свой вариант", "Custom", "Benutzerdefiniert", "Personalizado");
+  const gpuName = sysGpuName || (sysChipCache ? sysChipCache.split(" · ")[0] : "GPU");
+  const vramText = sysVramGb > 0 ? `${sysVramGb.toFixed(1).replace(".", ",")} ${L("ГиБ", "GiB", "GiB", "GiB")}` : "—";
+  const gpuLine = `${gpuName} · ${L("видеопамять", "VRAM", "VRAM", "VRAM")}: ${vramText}`;
+  const shaderOk = shaderData.length > 0;
+  const dots = [
+    { ok: !!gameDir, label: L("Папка игры", "Game folder", "Spielordner", "Carpeta del juego") },
+    { ok: runtimeKind !== "none", label: L("Компоненты проверены", "Components verified", "Komponenten geprüft", "Componentes verificados") },
+    { ok: shaderOk, label: shaderOk ? L("Шейдеры · Проверены", "Shaders · Verified", "Shader · Geprüft", "Shaders · Verificados") : L("Шейдеры · Не проверены", "Shaders · Not verified", "Shader · Nicht geprüft", "Shaders · Sin verificar") },
+    { ok: true, label: `${L("Рекомендации для ПК", "PC recommendations", "PC-Empfehlungen", "Recomendaciones para PC")} · 0` },
+  ].map((d) => `<span class="vk-st ${d.ok ? "ok" : "warn"}"><i></i>${esc(d.label)}</span>`).join("");
+  const chip = (field: string, opts: [string, string][]) => `<div class="vk-seg">${opts.map(([v, l]) => `<button type="button" class="${String(pr[field] ?? "") === v ? "on" : ""}" data-vk-set="${field}" data-vk-val="${esc(v)}">${esc(l)}</button>`).join("")}</div>`;
+  const row = (title: string, desc: string, ctrl: string) => `<div class="vk-row"><div class="vk-row-l"><div class="vk-row-t">${esc(title)}</div>${desc ? `<div class="vk-row-d">${esc(desc)}</div>` : ""}</div><div class="vk-row-r">${ctrl}</div></div>`;
+  const resOpts = ["default", "1280x720", "1920x1080", "2560x1440", "3840x2160"];
+  const curRes = String(pr.res || "default");
+  if (!resOpts.includes(curRes)) resOpts.push(curRes);
+  const resSel = `<select class="vk-select" data-vk-field="res">${resOpts.map((r) => `<option value="${esc(r)}" ${curRes === r ? "selected" : ""}>${esc(r === "default" ? L("По умолчанию", "Default", "Standard", "Predeterminado") : r)}</option>`).join("")}</select>`;
+  const modeOpts: [string, string][] = [["native", "Native"], ["quality", "Quality"], ["balanced", "Balanced"], ["performance", "Performance"]];
+  const upVals: [string, string][] = [["auto", "Auto"], ["dlss", "DLSS"], ["fsr", "FSR"], ["xess", "XeSS"]];
+  const curUp = String(pr.upscaler || "dlss");
+  const upCtl = `<div class="vk-seg">${upVals.map(([v, l]) => `<button type="button" class="${curUp === v ? "on" : ""}" data-vk-set="upscaler" data-vk-val="${v}">${esc(l)}</button>`).join("")}</div><select class="vk-select vk-select-sm" data-vk-field="mode">${modeOpts.map(([v, l]) => `<option value="${v}" ${String(pr.mode || "quality") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const texOpts: [string, string][] = [["full", L("Полные", "Full", "Voll", "Completa")], ["1 level down", L("На уровень ниже", "1 level down", "1 Stufe niedriger", "1 nivel menos")], ["2 levels down", L("На 2 уровня ниже", "2 levels down", "2 Stufen niedriger", "2 niveles menos")]];
+  const ports = cards.map((r) => {
+    const act = sameRunnerPath(r.path, runtime);
+    return `<button type="button" class="vk-port ${act ? "on" : ""}" data-vk-runner="${esc(r.path)}" title="${esc(r.path)}">${esc(portInfo(r).title)}</button>`;
+  }).join("");
+  const banner = updateInfo.has && !vkUpdateHidden ? `<div class="vk-update">
+      <span class="vk-update-ic">&#8681;</span>
+      <div class="vk-update-txt"><b>${esc(L("Доступна версия LarpX", "LarpX update available", "LarpX-Update verfügbar", "Actualización de LarpX disponible"))} ${esc(String(updateInfo.latest || "").replace(/^v/, ""))}</b><span>${esc(String(updateInfo.body || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120))}</span></div>
+      <button type="button" class="vk-later" data-vk-dismiss="1">${esc(L("Позже", "Later", "Später", "Después"))}</button>
+      <button type="button" class="vk-update-go" id="vkUpdateGo">${esc(L("Обновить", "Update", "Aktualisieren", "Actualizar"))}</button>
+    </div>` : "";
+  return `<section class="page vk-page" id="vkHomePage">
+    <div class="vk-head-row"><h1 class="vk-h1">${esc(L("Играть", "Play", "Spielen", "Jugar"))}</h1><div class="vk-ports">${ports}</div></div>
+    <div class="vk-gpu">${esc(gpuLine)}</div>
+    <div class="vk-status-row">${dots}</div>
+    ${banner}
+    <div class="vk-sec-head"><span class="vk-sec">${esc(L("ГРАФИКА", "GRAPHICS", "GRAFIK", "GRÁFICOS"))}</span><button type="button" class="vk-link" data-vk-goto="settings">${esc(L("Все настройки", "All settings", "Alle Einstellungen", "Todos los ajustes"))} &#8594;</button></div>
+    <div class="vk-rows">
+      ${row(L("Профиль", "Profile", "Profil", "Perfil"), presetLabel, `<div class="vk-seg">${[["speed", L("Производительность", "Performance", "Leistung", "Rendimiento")], ["balance", L("Баланс", "Balanced", "Ausgewogen", "Equilibrado")], ["quality", L("Качество", "Quality", "Qualität", "Calidad")]].map(([v, l]) => `<button type="button" class="${curPreset === v ? "on" : ""}" data-vk-preset="${v}">${esc(l)}</button>`).join("")}</div>`)}
+      ${row(L("Профиль консоли", "Console profile", "Konsolenprofil", "Perfil de consola"), L("Series S требует меньше видеопамяти. Series X показывает больше деталей.", "Series S uses less VRAM. Series X shows more detail.", "Series S braucht weniger VRAM. Series X zeigt mehr Details.", "Series S usa menos VRAM. Series X muestra más detalle."), chip("profile", [["s", "Series S"], ["x", "Series X"]]))}
+      ${row(L("Разрешение", "Resolution", "Auflösung", "Resolución"), "", resSel)}
+      ${row(L("Апскейлер", "Upscaler", "Upscaler", "Upscaler"), "", upCtl)}
+      ${row(L("Качество и мир", "Quality & world", "Qualität & Welt", "Calidad y mundo"), L("Детализация текстур", "Texture detail", "Texturdetails", "Detalle de texturas"), `<select class="vk-select" data-vk-field="tex">${texOpts.map(([v, l]) => `<option value="${v}" ${String(pr.tex || "full") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
+      ${row(L("Эффекты и камера", "Effects & camera", "Effekte & Kamera", "Efectos y cámara"), "Frame generation · Reflex", `<div class="vk-seg">${[["off", "Off"], ["2x", "2x"], ["3x", "3x"], ["4x", "4x"]].map(([v, l]) => `<button type="button" class="${String(pr.fg || "2x") === v ? "on" : ""}" data-vk-set="fg" data-vk-val="${v}">${l}</button>`).join("")}</div><select class="vk-select vk-select-sm" data-vk-field="reflex">${[["off", "Reflex Off"], ["on", "Reflex On"], ["boost", "Reflex Boost"]].map(([v, l]) => `<option value="${v}" ${String(pr.reflex || "boost") === v ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
+      ${row(L("Лимит кадров", "Frame rate", "Bildrate", "Fotogramas"), L("Плавность и нагрузка на систему", "Smoothness and system load", "Flüssigkeit und Systemlast", "Suavidad y carga del sistema"), chip("fps", [["30", "30"], ["40", "40"], ["60", "60"]]))}
+      ${row(L("Порт и запуск", "Port & launch", "Port & Start", "Puerto e inicio"), active ? `${runnerKindLabel(active.kind || "larp")} · ${runtime}` : L("Раннер не выбран", "No runner selected", "Kein Runner gewählt", "Runner no seleccionado"), `<button type="button" class="vk-select vk-add-port" data-vk-goto="runners">${esc(L("Выбрать порт", "Choose port", "Port wählen", "Elegir puerto"))}</button>`)}
+    </div>
+  </section>`;
+}
+
+function bindVodkaHome() {
+  const page = $("#vkHomePage");
+  if (!page) return;
+  page.addEventListener("click", async (e: MouseEvent) => {
+    const tgt = e.target as HTMLElement;
+    const runner = tgt.closest("[data-vk-runner]") as HTMLElement | null;
+    if (runner && runner.dataset.vkRunner) { await setRuntimeFromCard(runner.dataset.vkRunner); return; }
+    const presetBtn = tgt.closest("[data-vk-preset]") as HTMLElement | null;
+    if (presetBtn) {
+      const sets: Record<string, Any> = {
+        speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
+        balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
+        quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
+      };
+      const key = presetBtn.dataset.vkPreset || "";
+      if (sets[key]) {
+        Object.assign(profile, sets[key]);
+        await saveProfileFlow(true);
+        telemetryEvent("autotune", runtimeKind || "none", key);
+        playCue("ok");
+        paint(false);
+      }
+      return;
+    }
+    const setBtn = tgt.closest("[data-vk-set]") as HTMLElement | null;
+    if (setBtn) {
+      const f = setBtn.dataset.vkSet || "";
+      profile[f] = setBtn.dataset.vkVal || "";
+      playCue("click");
+      if (runtime) await saveProfileFlow(true);
+      paint(false);
+      return;
+    }
+    const goto = tgt.closest("[data-vk-goto]") as HTMLElement | null;
+    if (goto) { playCue("click"); navigate(goto.dataset.vkGoto || "settings", goto.dataset.vkGoto === "settings" ? "look" : undefined); return; }
+    if (tgt.closest("[data-vk-dismiss]")) { vkUpdateHidden = true; paint(false); return; }
+    if (tgt.closest("#vkUpdateGo")) { playCue("click"); showUpdateModal(); return; }
+  });
+  page.querySelectorAll<HTMLSelectElement>("select[data-vk-field]").forEach((sel) => {
+    sel.addEventListener("change", async () => {
+      profile[sel.dataset.vkField || ""] = sel.value;
+      playCue("click");
+      if (runtime) await saveProfileFlow(true);
+      paint(false);
+    });
+  });
+}
 
 function bindHome() {
   $("#btnLaunchTop")?.addEventListener("click", startOrStop);
@@ -930,6 +1160,7 @@ function bindHome() {
   $("#btnPorts")?.addEventListener("click", () => openUrl(URL_BUILDWATCH));
   $("#btnMods")?.addEventListener("click", () => openUrl(URL_MODS));
   $("#btnSaves")?.addEventListener("click", savesFlow);
+  if (isVodkaSkin()) bindVodkaHome();
 }
 
 async function setRuntimeFromCard(path: string) {
@@ -1187,13 +1418,20 @@ function renderSettings(): string {
   const themes: [string, string][] = [["vice", t("theme.vice")], ["ember", t("theme.ember")], ["violet", t("theme.violet")], ["ice", t("theme.ice")], ["custom", t("theme.custom")]];
   const curTheme = cfg.theme || "vice";
   const curLang = getLang();
-  const tabs: [string, string, string][] = [
-    ["game", "🎮", L("Game profile", "Game profile", "Spielprofil", "Perfil de juego")],
-    ["quick", "⚡", L("Quick presets", "Quick presets", "Schnellprofile", "Ajustes rápidos")],
-    ["look", "🎨", L("Interface", "Interface", "Oberfläche", "Interfaz")],
-    ["folders", "📁", L("Folders", "Folders", "Ordner", "Carpetas")],
-    ["extra", "⚙", L("Extra settings", "Extra settings", "Erweiterte Einstellungen", "Ajustes extra")],
+  const vkTabs: [string, string][] = [
+    ["game", L("Профиль игры", "Game profile", "Spielprofil", "Perfil de juego")],
+    ["quick", L("Быстрые пресеты", "Quick presets", "Schnellprofile", "Ajustes rápidos")],
+    ["look", L("Интерфейс", "Interface", "Oberfläche", "Interfaz")],
+    ["folders", L("Папки", "Folders", "Ordner", "Carpetas")],
+    ["extra", L("Дополнительно", "Extra settings", "Erweiterte Einstellungen", "Ajustes extra")],
   ];
+  const tabsHtml = isVodkaSkin()
+    ? vkTabs.map(([id, label]) => `<button type="button" class="settings-tab ${settingsSection === id ? "active" : ""}" data-settings-tab="${id}"><span>${esc(label)}</span></button>`).join("")
+    : `<button type="button" class="settings-tab ${settingsSection === "game" ? "active" : ""}" data-settings-tab="game"><span class="settings-tab-ic">🎮</span><span>${esc(L("Game profile", "Game profile", "Spielprofil", "Perfil de juego"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "quick" ? "active" : ""}" data-settings-tab="quick"><span class="settings-tab-ic">⚡</span><span>${esc(L("Quick presets", "Quick presets", "Schnellprofile", "Ajustes rápidos"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "look" ? "active" : ""}" data-settings-tab="look"><span class="settings-tab-ic">🎨</span><span>${esc(L("Interface", "Interface", "Oberfläche", "Interfaz"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "folders" ? "active" : ""}" data-settings-tab="folders"><span class="settings-tab-ic">📁</span><span>${esc(L("Folders", "Folders", "Ordner", "Carpetas"))}</span></button>
+       <button type="button" class="settings-tab ${settingsSection === "extra" ? "active" : ""}" data-settings-tab="extra"><span class="settings-tab-ic">⚙</span><span>${esc(L("Extra settings", "Extra settings", "Erweiterte Einstellungen", "Ajustes extra"))}</span></button>`;
   const gameCard = `<div class="card">
         <div class="card-head"><h3>${esc(t("set.profile"))}</h3></div>
         ${seg("profile", pr.profile, [["s", "Series S"], ["x", "Series X"]])}
@@ -1223,8 +1461,16 @@ function renderSettings(): string {
           <div class="hint" id="autoTuneHint" style="margin-top:8px">${esc(lastAutoTuneHint || "")}</div>
           <div class="hint" style="margin-top:6px">${esc(t("profile.note"))}</div>
         </div>`;
+  const curSkin = cfg.skin === "vodka" ? "vodka" : "larpx";
   const lookCard = `<div class="card behavior-card">
-          <div class="card-head"><h3>${esc(t("set.behavior"))}</h3></div>
+          <div class="card-head"><h3>${esc(isVodkaSkin() ? L("Интерфейс и поведение", "Interface & behavior", "Oberfläche & Verhalten", "Interfaz y comportamiento") : t("set.behavior"))}</h3></div>
+          <div class="field"><label>${esc(L("Дизайн интерфейса", "Interface design", "Oberflächendesign", "Diseño de interfaz"))}</label>
+            <div class="seg" id="segSkin">
+              <button type="button" data-skin-val="larpx" class="${curSkin === "larpx" ? "on" : ""}">LarpX</button>
+              <button type="button" data-skin-val="vodka" class="${curSkin === "vodka" ? "on" : ""}">VODKA</button>
+            </div>
+            <div class="hint" style="margin-top:8px">${esc(L("Режим VODKA полностью перестраивает интерфейс в стиль VODKA, сохраняя название LarpX и все функции", "VODKA mode completely rebuilds the interface in VODKA style while keeping the LarpX name and all features", "Der VODKA-Modus baut die gesamte Oberfläche im VODKA-Stil um und behält den Namen LarpX sowie alle Funktionen", "El modo VODKA reconstruye toda la interfaz al estilo VODKA y mantiene el nombre LarpX y todas las funciones"))}</div>
+          </div>
           <div class="field"><label>${esc(t("set.theme_l"))}</label>
             <div class="seg" id="segTheme">${themes.map(([v, l]) => `<button type="button" data-theme-val="${v}" class="${curTheme === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
           </div>
@@ -1264,7 +1510,7 @@ function renderSettings(): string {
     <div class="page-head"><div><h1 class="page-title">${esc(t("nav.settings"))}</h1><div class="page-sub">${esc(t("profile.note"))}</div></div></div>
     <div class="settings-layout">
       <aside class="settings-nav">
-        ${tabs.map(([id, ic, label]) => `<button type="button" class="settings-tab ${settingsSection === id ? "active" : ""}" data-settings-tab="${id}"><span class="settings-tab-ic">${ic}</span><span>${esc(label)}</span></button>`).join("")}
+        ${tabsHtml}
       </aside>
       <div class="settings-panel">${panel}</div>
     </div>
@@ -1283,9 +1529,12 @@ async function saveProfileFlow(silent = false) {
   if (!runtime) { toast(t("t.no_runner"), "warn"); return; }
   try {
     const copy: Any = { ...profile };
-    const r = parseInt((($("#budgetRange") as HTMLInputElement)?.value) || "4200", 10);
-    profile.budget = r;
-    copy.budget = r;
+    const rangeEl = $("#budgetRange") as HTMLInputElement | null;
+    if (rangeEl) {
+      const r = parseInt(rangeEl.value || String(profile.budget || 4200), 10);
+      profile.budget = r;
+      copy.budget = r;
+    }
     const res = await invite("save_profile", { profile: copy });
     if (res && res.ok) {
       await persist({ profile: copy.profile, runtime } as Any);
@@ -1326,6 +1575,16 @@ function bindSettings() {
       applyTheme();
       playCue("click");
       paint(false);
+    });
+  });
+  document.querySelectorAll<HTMLElement>("#segSkin button").forEach((b) => {
+    b.addEventListener("click", async () => {
+      const val = b.dataset.skinVal || "larpx";
+      if (val === (cfg.skin || "larpx")) return;
+      await persist({ skin: val });
+      applySkin();
+      playCue("ok");
+      await remount();
     });
   });
   document.querySelectorAll<HTMLElement>(".lang-btn").forEach((b) => {
@@ -2092,6 +2351,7 @@ async function pollSystem() {
     const g = info.gpu || {};
     const vram = g.ok ? `${g.vram_used_gb ?? 0}/${g.vram_gb} GB VRAM` : "VRAM —";
     sysChipCache = `${g.ok ? g.name : "GPU"} · ${vram} · CPU ${info.cpu_pct ?? 0}% · RAM ${info.ram_used_gb ?? 0}/${info.ram_total_gb ?? 0} GB`;
+    if (g.ok) { sysGpuName = String(g.name || "GPU"); sysVramGb = Number(g.vram_gb || 0); }
     const el = $("#chipSys");
     if (el) el.textContent = sysChipCache;
   } catch { /* ignore */ }
@@ -3336,6 +3596,7 @@ async function boot() {
     const sv = $("#splashVer");
     if (sv) sv.textContent = "v" + version;
     cfg = { ...cfg, ...(data.cfg || {}) };
+    applySkin();
     setLang(cfg.lang || "en");
     runners = data.runners || [];
     runtime = data.runtime || "";
@@ -3352,6 +3613,7 @@ async function boot() {
   overlayVisible = !!cfg.overlay;
   try { ownerPc = !!(await invite("is_owner_pc")); } catch { ownerPc = false; }
   uchatLoadCache();
+  await pollSystem();
   buildShell();
   booted = true;
   await navigate("home");
