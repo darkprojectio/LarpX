@@ -46,6 +46,7 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - **Community & news**: **Fluxer** server button and invite popup, news feed, **public Statistics page** (GitHub download/repo counters, local game sessions, product-telemetry dashboard: unique devices, DAU/WAU/MAU, peak online, versions, platforms, runners, events) and **logs**.
 - **Install diagnostics & auto-tune**: one-click checks of the data files, runner, game folder and Windows build with a copyable report; auto-tune picks Speed / Balance / Quality from GPU VRAM and RAM.
 - **Privacy**: telemetry is anonymous (random equipment tag + aggregates only) and can be switched off in Settings → Interface.
+- **VODKA design mode**: one click in Settings → Interface → Interface design switches the whole launcher to the VODKA launcher look (black canvas, icon rail, flat rows, big white Play button) while keeping the LarpX name and every LarpX feature.
 
 ## Data & Security
 - Data is stored next to the app in `data/`: `ui.json`, `tweaks.json`, `presets/`, `saves/`, `lang/`, `logs/`, `backup/`.
