@@ -48,10 +48,14 @@ html[data-design="vodka"] .content::-webkit-scrollbar-track { background: transp
 /* top bar with brand + window controls */
 html[data-design="vodka"] .vk-top {
   display: flex; align-items: flex-start; justify-content: space-between;
-  flex: 0 0 48px; height: 48px; padding: 10px 22px 0 26px; position: relative; z-index: 30;
+  flex: 0 0 66px; height: 66px; padding: 12px 22px 0 26px; position: relative; z-index: 30;
 }
+html[data-design="vodka"] .vk-brand { display: flex; flex-direction: column; gap: 1px; user-select: none; }
 html[data-design="vodka"] .vk-word {
-  font-size: 26px; font-weight: 800; letter-spacing: 0.6px; color: #ffffff; line-height: 1; user-select: none;
+  font-size: 28px; font-weight: 800; letter-spacing: 0.6px; color: #ffffff; line-height: 1; user-select: none;
+}
+html[data-design="vodka"] .vk-by {
+  font-size: 12px; font-weight: 500; letter-spacing: 0.25px; color: #8f8f8f; line-height: 1.1;
 }
 html[data-design="vodka"] .vk-win { display: flex; align-items: center; gap: 6px; }
 html[data-design="vodka"] .vk-wbtn {
@@ -63,7 +67,7 @@ html[data-design="vodka"] .vk-wbtn.close:hover { background: #e5484d; color: #ff
 
 /* left icon rail */
 html[data-design="vodka"] .vk-rail {
-  display: flex; position: absolute; left: 0; top: 48px; bottom: 0; width: 116px;
+  display: flex; position: absolute; left: 0; top: 66px; bottom: 0; width: 116px;
   flex-direction: column; align-items: center; padding: 14px 0 22px; z-index: 20; background: #0a0a0a;
 }
 html[data-design="vodka"] .vk-rail-nav {
@@ -202,6 +206,75 @@ html[data-design="vodka"] .vk-select:hover { border-color: #3a3a3a; }
 html[data-design="vodka"] .vk-select-sm { min-width: 200px; padding-top: 12px; padding-bottom: 12px; font-size: 16px; }
 html[data-design="vodka"] .vk-select option { background: #111; color: #f5f5f5; }
 html[data-design="vodka"] .vk-add-port { text-align: left; }
+html[data-design="vodka"] .vk-row-top { border-bottom: none; padding-bottom: 6px; align-items: flex-start; }
+html[data-design="vodka"] .vk-row-sub { border-bottom: 1px solid #1d1d1d; padding-top: 0; }
+html[data-design="vodka"] .vk-row-col { flex-direction: column; align-items: flex-end; gap: 8px; }
+html[data-design="vodka"] .vk-row-top .vk-row-d { display: none; }
+html[data-design="vodka"] .vk-reco {
+  margin-top: 30px; background: #191919; border-radius: 20px; padding: 22px 26px; display: flex; align-items: center; gap: 18px;
+}
+html[data-design="vodka"] .vk-reco-ic { width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%; display: grid; place-items: center; background: #262626; color: #e8e8e8; font-size: 20px; }
+html[data-design="vodka"] .vk-reco-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+html[data-design="vodka"] .vk-reco-txt b { font-size: 19px; font-weight: 700; color: #fff; }
+html[data-design="vodka"] .vk-reco-txt span { font-size: 14px; color: #a8a8a8; line-height: 1.35; }
+
+/* ---------- AI chat in VODKA mode: monochrome, readable, no white-on-white ---------- */
+html[data-design="vodka"] .chat-page .page-title { color: #fff; }
+html[data-design="vodka"] .chat-card { background: transparent !important; border: none !important; border-radius: 0; padding: 0; }
+html[data-design="vodka"] .chat-scroll {
+  flex: 1 1 auto; align-self: stretch; height: auto !important; min-height: 280px; max-height: none !important;
+  gap: 14px; padding: 4px 4px 6px 0;
+}
+html[data-design="vodka"] .chat-page { height: calc(100vh - 66px - 150px); min-height: 460px; }
+html[data-design="vodka"] .chat-page .chat-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+html[data-design="vodka"] .chat-page .chat-scroll { flex: 1 1 auto; min-height: 220px; }
+html[data-design="vodka"] .msg { max-width: 88%; }
+html[data-design="vodka"] .msg-avatar { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; }
+html[data-design="vodka"] .msg-avatar.ai { background: #f2f2f2; color: #0a0a0a; box-shadow: none; font-weight: 800; }
+html[data-design="vodka"] .msg-avatar.user { background: #191919; border: 1px solid #2e2e2e; }
+html[data-design="vodka"] .msg-bubble {
+  background: #161616; color: #f2f2f2; border: 1px solid #262626; box-shadow: none;
+  border-radius: 18px; padding: 12px 16px; font-size: 13.5px; line-height: 1.55;
+}
+html[data-design="vodka"] .msg.assistant .msg-bubble { border-top-left-radius: 6px; }
+html[data-design="vodka"] .msg.user .msg-bubble {
+  background: #f5f5f5; color: #0a0a0a; border-color: #f5f5f5; box-shadow: none; border-top-right-radius: 6px;
+}
+html[data-design="vodka"] .msg.user .msg-bubble .chat-code { background: #e6e6e6; color: #111; border-color: #d4d4d4; }
+html[data-design="vodka"] .msg.user .msg-bubble .chat-inline { background: #dedede; color: #111; }
+html[data-design="vodka"] .msg-bubble .chat-code { display: block; margin: 6px 0; padding: 10px 12px; border-radius: 12px; background: #0b0b0b; border: 1px solid #262626; color: #dedede; font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; white-space: pre-wrap; }
+html[data-design="vodka"] .msg-bubble .chat-inline { padding: 1px 5px; border-radius: 5px; background: rgba(255,255,255,.14); color: #fff; font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; }
+html[data-design="vodka"] .msg-meta { color: #8f8f8f; }
+html[data-design="vodka"] .msg-model { color: #8f8f8f; }
+html[data-design="vodka"] .msg-copy { color: #9a9a9a; background: transparent; border: none; }
+html[data-design="vodka"] .msg-copy:hover { color: #fff; background: #242424; }
+html[data-design="vodka"] .msg-reactions { gap: 6px; }
+html[data-design="vodka"] .react { background: #171717; border: 1px solid #2a2a2a; color: #d0d0d0; }
+html[data-design="vodka"] .react:hover { background: #242424; border-color: #3a3a3a; transform: none; }
+html[data-design="vodka"] .react b { color: #fff; }
+html[data-design="vodka"] .react.mine { background: #f2f2f2; border-color: #f2f2f2; color: #0a0a0a; box-shadow: none; }
+html[data-design="vodka"] .react.mine b { color: #0a0a0a; }
+html[data-design="vodka"] .msg-rate { color: #9a9a9a; }
+html[data-design="vodka"] .rate-btn { background: #151515; border: 1px solid #2a2a2a; color: #bdbdbd; border-radius: 9px; }
+html[data-design="vodka"] .rate-btn:hover { background: #f5f5f5; border-color: #f5f5f5; color: #0a0a0a; transform: none; }
+html[data-design="vodka"] .rate-btn.on, html[data-design="vodka"] .rate-btn.active { background: #f5f5f5; color: #0a0a0a; border-color: #f5f5f5; }
+html[data-design="vodka"] .rated { color: #e8e8e8; }
+html[data-design="vodka"] .chat-quick { gap: 8px; }
+html[data-design="vodka"] .chat-q { background: #141414; border: 1px solid #262626; color: #e4e4e4; border-radius: 999px; padding: 8px 14px; }
+html[data-design="vodka"] .chat-q:hover { background: #f5f5f5; border-color: #f5f5f5; color: #0a0a0a; transform: none; }
+html[data-design="vodka"] .chat-input-row { gap: 10px; }
+html[data-design="vodka"] .chat-input { background: #111111; border: 1px solid #262626; color: #f5f5f5; border-radius: 16px; padding: 11px 15px; }
+html[data-design="vodka"] .chat-input::placeholder { color: #777; }
+html[data-design="vodka"] .chat-input:focus { border-color: #565656; box-shadow: 0 0 0 2px rgba(255,255,255,.07); }
+html[data-design="vodka"] .chat-send { background: #f5f5f5; color: #0a0a0a; border: 1px solid #f5f5f5; border-radius: 16px; height: 44px; font-weight: 700; padding: 0 22px; }
+html[data-design="vodka"] .chat-send:hover { background: #fff; color: #0a0a0a; }
+html[data-design="vodka"] .chat-note { color: #8a8a8a; }
+html[data-design="vodka"] .typing-dots i { background: #f5f5f5; }
+html[data-design="vodka"] .typing-dots i:nth-child(2) { background: #cfcfcf; }
+html[data-design="vodka"] .typing-dots i:nth-child(3) { background: #9a9a9a; }
+html[data-design="vodka"] .chat-model-chip { background: #141414; border-color: #262626; color: #e0e0e0; }
+html[data-design="vodka"] .ai-prov { background: #141414; border-color: #262626; color: #dcdcdc; }
+html[data-design="vodka"] .ai-prov.on, html[data-design="vodka"] .ai-prov.active { background: #f5f5f5; border-color: #f5f5f5; color: #0a0a0a; }
 
 /* ---------- VODKA look for all other pages ---------- */
 html[data-design="vodka"] .page-title { font-size: 46px; line-height: 1.05; font-weight: 700; letter-spacing: -1.8px; color: #fff; margin: 0 0 6px; }
