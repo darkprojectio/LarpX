@@ -1,4 +1,4 @@
-# LarpX Next 3.6.6
+# LarpX Next 3.7.0
 
 ![LarpX Next — main window](screenshot-home.png)
 
@@ -37,8 +37,8 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 ## Features
 - **Home**: larpcity / CNF Larp / VODKA port cards, active runner selection, game launch and stop, live log, TURBO, add port/game folder, DLSS 5 button.
 - **AI chat**: AnyModel (Laguna XS 2.1, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni — free; Gemini Flash Lite, Claude Haiku 5.5 — with a 12-message daily limit), GPT-6 Luna; sees hardware, VRAM, disks, processes and the crash log; anti-flood and off-topic filter; answer ratings.
-- **General chat**: real-time over MQTT, history survives restarts and updates, reactions, replies, online counter, typing indicator, mini-profiles, moderation, anti-flood. Motivation system: XP and levels, daily streak, daily bonus, daily quests, question of the day, achievements and a chat leaderboard.
-- **Settings**: Series S/X profiles, FPS, streaming budget, upscaler, FG, 17 extra `settings.ini` parameters, game and runner folders, languages **RU / EN / DE / ES** (with country flags), themes.
+- **General chat**: real-time over MQTT, history survives restarts and updates, reactions, replies, online counter, typing indicator, mini-profiles, anti-flood. Motivation system: XP and levels, daily streak, daily bonus, daily quests, question of the day, achievements and a chat leaderboard. **Owner moderation**: ban and unban users by nickname, from a message or from the mini-profile; the admin panel shows the ban list, chat lock and announcements.
+- **Settings**: Series S/X profiles, FPS, streaming budget, upscaler, FG, 17 extra `settings.ini` parameters, game and runner folders, languages **EN / RU / DE / ES** (with country flags), themes. **English is the default interface language.**
 - **Tools**: shaders and cache, file integrity, disks, processes and VRAM, overlays, presets, crash diagnostics, reports.
 - **Tweaks**: 341 HKCU-only tweaks with backup and rollback.
 - **Overlay**: separate click-through window over the game (GPU, temperature, VRAM, CPU, RAM, FPS sparkline).
