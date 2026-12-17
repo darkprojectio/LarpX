@@ -28,7 +28,11 @@ $zsrc = "$out\LarpXNext-Source-$Version.zip"
 Compress-Archive -Path "$out\srcroot\*" -DestinationPath $zsrc -CompressionLevel Optimal
 $sums = @(); foreach ($f in $zapp, $zsrc, "$out\app\LarpXNext.exe") { $sums += "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)" }
 [IO.File]::WriteAllText("$out\SHA256SUMS.txt", ($sums -join "`n") + "`n", (New-Object Text.UTF8Encoding($false)))
-$body = [Text.Encoding]::UTF8.GetBytes((@{ tag_name = "v$Version"; name = "LarpX Next $Version"; draft = $false; prerelease = $false } | ConvertTo-Json -Compress))
+$notesFile = Join-Path $root "scripts\release-notes-$Version.md"
+$notes = if (Test-Path $notesFile) { [IO.File]::ReadAllText($notesFile, [Text.Encoding]::UTF8) } else { "" }
+$relObj = @{ tag_name = "v$Version"; name = "LarpX Next $Version"; draft = $false; prerelease = $false }
+if ($notes) { $relObj.body = $notes }
+$body = [Text.Encoding]::UTF8.GetBytes(($relObj | ConvertTo-Json -Compress -Depth 4))
 $rel = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$repo/releases" -Headers $headers -ContentType "application/json; charset=utf-8" -Body $body -TimeoutSec 30
 foreach ($n in "LarpXNext-$Version-win64.zip", "LarpXNext-Source-$Version.zip", "SHA256SUMS.txt") {
     Invoke-RestMethod -Method Post -Uri "https://uploads.github.com/repos/$repo/releases/$($rel.id)/assets?name=$n" -Headers $headers -InFile "$out\$n" -ContentType "application/octet-stream" -TimeoutSec 600 | Out-Null
