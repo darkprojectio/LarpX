@@ -848,6 +848,7 @@ html[data-theme="ice"] .btn.turbo { background: linear-gradient(135deg, #67e8f9,
 .uc-admin-body{padding:0 16px 14px}
 .uc-admin-body .row-btns{display:flex;gap:8px;flex-wrap:wrap}
 .uc-admin-body .input{flex:1;min-width:180px;border-radius:10px}
+.uc-admin-hint{font-size:12px;line-height:1.45;color:#93a0b8;margin-bottom:10px}
 .uc-bans{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .uc-ban-chip{font-size:12px;padding:3px 8px;border-radius:20px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);color:#fca5a5}
 @media (max-width:900px){.uc-prof{position:static;width:auto}.uc-msgs{height:48vh}.uc-row{max-width:92%}}
