@@ -16,12 +16,23 @@ const targets = [
   ["launcher/src-tauri/tauri.conf.json", /("version"\s*:\s*")[^"]+(")/],
   ["launcher/src-tauri/src/state.rs", /(pub const APP_VERSION: &str = ")[^"]+(")/],
   ["launcher/src/main.ts", /(const VERSION_FALLBACK = ")[^"]+(")/],
+  // необязательные: обновляются, если поле есть
+  ["launcher/src-tauri/Cargo.lock", /(name = "larpx-next"\nversion = ")[^"]+(")/],
+  [".github/workflows/packages.yml", /("version": ")[^"]+("),\n(\s*"description": "LarpX Next)/],
+  [".github/workflows/packages.yml", /(version: ")[^"]+(" \})/],
 ];
+const optional = new Set(["launcher/src-tauri/Cargo.lock", ".github/workflows/packages.yml"]);
 for (const [rel, re] of targets) {
   const file = path.join(root, rel);
+  if (!fs.existsSync(file)) {
+    if (optional.has(rel)) continue;
+    console.error(`нет файла ${rel}`);
+    process.exit(1);
+  }
   const before = fs.readFileSync(file, "utf8");
-  const after = before.replace(re, `$1${version}$2`);
+  const after = before.replace(re, (m, a, b) => `${a}${version}${b ?? ""}`);
   if (after === before) {
+    if (optional.has(rel)) continue;
     console.error(`не найдено поле версии в ${rel}`);
     process.exit(1);
   }
