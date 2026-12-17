@@ -157,12 +157,49 @@ function renderTable(releases) {
   }).join("");
 }
 
+function teleBars(list) {
+  const rows = (list || []).slice(0, 6);
+  if (!rows.length) return '<p class="hint">Пока нет данных.</p>';
+  const max = Math.max(1, ...rows.map((r) => Number(r.n || 0)));
+  return rows.map((r) => `<div class="tele-row"><span>${esc(r.k)}</span><i><b style="width:${Math.max(3, Math.round((Number(r.n || 0) / max) * 100))}%"></b></i><em>${fmt(r.n)}</em></div>`).join("");
+}
+
+function renderTelemetry(t) {
+  if (!t || !t.available) {
+    const h = $("tele-hint"); if (h) h.textContent = "данные появятся после первых запусков";
+    return;
+  }
+  setText("tele-unique", fmt(t.totalUnique));
+  setText("tele-installs", fmt(t.installs));
+  setText("tele-opens", fmt(t.opens));
+  const days = Array.isArray(t.perDay) ? t.perDay : [];
+  setText("tele-day", fmt(days.length ? days[days.length - 1].users : 0));
+  const box = $("tele-days");
+  if (box) {
+    const max = Math.max(1, ...days.map((d) => Number(d.users || 0)));
+    const labels = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+    box.innerHTML = days.map((d) => {
+      const pct = Math.max(4, Math.round((Number(d.users || 0) / max) * 100));
+      const n = days.length;
+      const idx = days.indexOf(d);
+      const dt = new Date(Date.now() - (n - 1 - idx) * 86400000);
+      const tip = `${dt.toLocaleDateString("ru-RU")} · устройств: ${fmt(d.users)} · новых установок: ${fmt(d.newInstalls)}`;
+      return `<div class="tele-col" title="${esc(tip)}"><b style="height:${pct}%"></b><span>${labels[dt.getDay()]}</span></div>`;
+    }).join("");
+  }
+  const set = (id, list) => { const el = $(id); if (el) el.innerHTML = teleBars(list); };
+  set("tele-versions", t.versions);
+  set("tele-platforms", t.platforms);
+  set("tele-runners", t.runners);
+}
+
 function render(s) {
   renderHero(s);
   renderLatest(s);
   renderBars(s.releases || []);
   renderLangs(s);
   renderTable(s.releases || []);
+  if (s.telemetry) renderTelemetry(s.telemetry);
   setText("stat-downloads", fmt(s.totalDownloads));
   setText("stat-assets", fmt(s.totalAssets) + " файлов в релизах");
   setText("stat-stars", fmt(s.repo?.stars ?? s.stars));
@@ -177,6 +214,16 @@ function render(s) {
   if (updated) { updated.classList.remove("error"); updated.textContent = (isNaN(d) ? "—" : "Данные получены: " + df.format(d)) + " · последний релиз: " + (s.latestRelease?.tag || "нет"); }
 }
 
+async function refreshTelemetry(stats) {
+  try {
+    const res = await fetch(`./stats.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const j = await res.json();
+    const t = (j && j.telemetry) || null;
+    if (t) { renderTelemetry(t); stats.telemetry = t; }
+  } catch { /* ignore */ }
+}
+
 async function loadStats(manual) {
   const btn = $("refresh-btn");
   if (btn) btn.classList.add("spin");
@@ -186,8 +233,10 @@ async function loadStats(manual) {
       ghJson(`${API}/releases?per_page=100`),
       ghJson(`${API}/languages`),
     ]);
-    render(buildStats(repo, releases, languages));
+    const stats = buildStats(repo, releases, languages);
+    render(stats);
     setLive("LIVE · GitHub API", false);
+    refreshTelemetry(stats);
   } catch (e) {
     console.warn("GitHub API недоступен, беру stats.json:", e);
     try {
