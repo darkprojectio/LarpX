@@ -104,6 +104,37 @@
       <article class="card metric"><div class="card-k">Наблюдатели</div><div class="card-v violet" id="stat-watchers">—</div><div class="card-d">watchers</div></article>
     </section>
 
+    <!-- LIVE TELEMETRY -->
+    <section class="card panel" id="tele-panel">
+      <div class="panel-head"><h2>👥 Пользователи лаунчера</h2><span class="hint" id="tele-hint">анонимная телеметрия · 14 дней</span></div>
+      <div class="tele-kpis">
+        <div class="tele-kpi"><b id="tele-unique">—</b><span>устройств</span></div>
+        <div class="tele-kpi"><b id="tele-installs">—</b><span>установок</span></div>
+        <div class="tele-kpi"><b id="tele-opens">—</b><span>запусков</span></div>
+        <div class="tele-kpi"><b id="tele-day">—</b><span>активных сегодня</span></div>
+      </div>
+      <div class="grid two">
+        <div>
+          <h3 class="tele-title">Активные устройства по дням</h3>
+          <div class="tele-days" id="tele-days"><div class="hint">загрузка…</div></div>
+        </div>
+        <div>
+          <h3 class="tele-title">Версии лаунчера</h3>
+          <div class="tele-list" id="tele-versions"><div class="hint">загрузка…</div></div>
+        </div>
+      </div>
+      <div class="grid two">
+        <div>
+          <h3 class="tele-title">Платформы</h3>
+          <div class="tele-list" id="tele-platforms"></div>
+        </div>
+        <div>
+          <h3 class="tele-title">Раннеры (запуски)</h3>
+          <div class="tele-list" id="tele-runners"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="grid two">
       <article class="card panel">
         <div class="panel-head"><h2>📊 Скачивания по релизам</h2><span class="hint">последние 8 версий</span></div>
