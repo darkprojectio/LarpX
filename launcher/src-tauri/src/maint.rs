@@ -741,6 +741,59 @@ pub async fn check_update() -> Result<Value, String> {
     .map_err(|e| e.to_string())
 }
 
+/// Быстрая самодиагностика установки: что есть в data/, версии, целостность путей.
+#[tauri::command]
+pub fn self_diagnostics(state: tauri::State<'_, AppState>) -> Value {
+    let data = state.data.as_path();
+    let mut checks: Vec<Value> = Vec::new();
+    let items: Vec<(&str, bool, &str)> = vec![
+        ("ui.json", data.join("ui.json").exists(), "settings"),
+        ("tweaks.json", data.join("tweaks.json").exists(), "catalog"),
+        ("lang", data.join("lang").is_dir(), "translations"),
+        ("presets", data.join("presets").is_dir(), "presets"),
+        ("saves", data.join("saves").is_dir(), "saves"),
+        ("logs", data.join("logs").exists(), "logs"),
+    ];
+    for (name, ok, _what) in items {
+        checks.push(json!({"name": name, "ok": ok}));
+    }
+    let rt = state.runtime();
+    let kind = crate::launch::kind_of(&rt);
+    let game_ok = std::path::Path::new(&state.game_dir()).join("game_scarlett_master.exe").exists();
+    json!({
+        "ok": true,
+        "version": APP_VERSION,
+        "exe": std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_string_lossy().to_string())).unwrap_or_default(),
+        "data": data.to_string_lossy(),
+        "runtime": rt,
+        "runtime_kind": kind,
+        "game_dir": state.game_dir(),
+        "game_ok": game_ok,
+        "checks": checks,
+        "os": crate::sys::windows_version(),
+        "arch": if cfg!(target_arch = "x86_64") { "x64" } else { "other" }
+    })
+}
+
+/// Короткий журнал последних ошибок для автоотчёта о крашах.
+#[tauri::command]
+pub fn crash_summary(state: tauri::State<'_, AppState>) -> Value {
+    let dir = state.reports_dir();
+    let mut files: Vec<Value> = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(&dir) {
+        for (i, e) in rd.flatten().enumerate() {
+            if i >= 10 { break; }
+            let p = e.path();
+            let name = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            let len = e.metadata().map(|m| m.len()).unwrap_or(0);
+            if name.ends_with(".txt") || name.ends_with(".log") || name.ends_with(".json") {
+                files.push(json!({"name": name, "len": len}));
+            }
+        }
+    }
+    json!({"ok": true, "reports": files})
+}
+
 #[tauri::command]
 pub fn open_url(url: String) -> Value {
     let u = url.trim();
