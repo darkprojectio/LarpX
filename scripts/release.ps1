@@ -1,7 +1,7 @@
 # Упаковка и публикация релиза LarpX Next на GitHub.
 # Требуется переменная окружения GH_TOKEN (или файл %TEMP%\gigatool\gh-token.txt).
 # Запуск из корня проекта:  powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 3.3.0
-param([Parameter(Mandatory=$true)][string]$Version)
+param([Parameter(Mandatory=$true)][string]$Version, [switch]$Prerelease)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $token = $env:GH_TOKEN
@@ -12,15 +12,16 @@ $repo = "sunsetcomp/LarpX"
 $out = Join-Path $env:TEMP "gigatool\rel$($Version.Replace('.',''))"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path "$out\app\data", "$out\src", "$out\srcroot", "$out\srcroot\launcher\src-tauri" -Force | Out-Null
-Copy-Item "$root\LarpXNext.exe", "$root\README.md", "$root\screenshot-home.png", "$root\screenshot-en.png" "$out\app\" -Force
+Copy-Item "$root\LarpXNext.exe", "$root\README.md", "$root\screenshot-home.png", "$root\screenshot-en.png", "$root\release-banner.png" "$out\app\" -Force
 foreach ($x in "tweaks.json", "lang", "presets", "saves") { Copy-Item "$root\data\$x" "$out\app\data\$x" -Recurse -Force }
 $zapp = "$out\LarpXNext-$Version-win64.zip"
 Compress-Archive -Path "$out\app\*" -DestinationPath $zapp -CompressionLevel Optimal
 # Исходники: всё, кроме node_modules/target/dist и ai_secret.rs
-Copy-Item "$root\README.md", "$root\CHANGELOG.md", "$root\ARCHITECTURE.md", "$root\CONTRIBUTING.md", "$root\SECURITY.md", "$root\screenshot-home.png", "$root\screenshot-en.png" "$out\srcroot\" -Force -ErrorAction SilentlyContinue
-Copy-Item "$root\.github", "$root\scripts" "$out\srcroot\" -Recurse -Force
-Copy-Item "$root\launcher\index.html", "$root\launcher\overlay.html", "$root\launcher\package.json", "$root\launcher\tsconfig.json", "$root\launcher\vite.config.ts" "$out\srcroot\launcher\" -Force
+Copy-Item "$root\README.md", "$root\CHANGELOG.md", "$root\ARCHITECTURE.md", "$root\CONTRIBUTING.md", "$root\SECURITY.md", "$root\screenshot-home.png", "$root\screenshot-en.png", "$root\release-banner.png", "$root\lx-logo.png", "$root\lx-logo.svg" "$out\srcroot\" -Force -ErrorAction SilentlyContinue
+Copy-Item "$root\.github", "$root\scripts", "$root\site" "$out\srcroot\" -Recurse -Force
+Copy-Item "$root\launcher\index.html", "$root\launcher\overlay.html", "$root\launcher\package.json", "$root\launcher\tsconfig.json", "$root\launcher\vite.config.ts", "$root\.gitattributes", "$root\.gitignore" "$out\srcroot\" -Force
 Copy-Item "$root\launcher\src", "$root\launcher\src-tauri\src", "$root\launcher\src-tauri\capabilities", "$root\launcher\src-tauri\icons" (Join-Path "$out\srcroot\launcher" "src-tauri") -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item "$root\launcher\public" "$out\srcroot\launcher\public" -Recurse -Force -ErrorAction SilentlyContinue
 Get-ChildItem "$root\launcher\src-tauri" -File | Where-Object { $_.Name -in @("Cargo.toml", "Cargo.lock", "tauri.conf.json", "build.rs") } | ForEach-Object { Copy-Item $_.FullName "$out\srcroot\launcher\src-tauri\" -Force }
 Remove-Item "$out\srcroot\launcher\src-tauri\src\ai_secret.rs" -Force -ErrorAction SilentlyContinue
 "pub fn key() -> String {`n    String::from(`"PUT_YOUR_ANYMODEL_KEY_HERE`")`n}`n`npub fn owner_code() -> String {`n    String::from(`"0000`")`n}`n`npub fn owner_pc_hash() -> u64 { 0 }`n" | Set-Content "$out\srcroot\launcher\src-tauri\src\ai_secret.rs" -Encoding UTF8
@@ -30,7 +31,7 @@ $sums = @(); foreach ($f in $zapp, $zsrc, "$out\app\LarpXNext.exe") { $sums += "
 [IO.File]::WriteAllText("$out\SHA256SUMS.txt", ($sums -join "`n") + "`n", (New-Object Text.UTF8Encoding($false)))
 $notesFile = Join-Path $root "scripts\release-notes-$Version.md"
 $notes = if (Test-Path $notesFile) { [IO.File]::ReadAllText($notesFile, [Text.Encoding]::UTF8) } else { "" }
-$relObj = @{ tag_name = "v$Version"; name = "LarpX Next $Version"; draft = $false; prerelease = $false }
+$pre = [bool]$Prerelease; $relName = if ($pre) { "LarpX Next $Version Beta" } else { "LarpX Next $Version" }; $relObj = @{ tag_name = "v$Version"; name = $relName; draft = $false; prerelease = $pre }
 if ($notes) { $relObj.body = $notes }
 $body = [Text.Encoding]::UTF8.GetBytes(($relObj | ConvertTo-Json -Compress -Depth 4))
 $rel = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$repo/releases" -Headers $headers -ContentType "application/json; charset=utf-8" -Body $body -TimeoutSec 30
