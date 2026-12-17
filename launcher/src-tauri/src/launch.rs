@@ -738,6 +738,11 @@ fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> 
             .map_err(|e| format!("spawn: {}", e))?;
         let pid = child.id();
         *state.child.lock().map_err(|e| e.to_string())? = Some(child);
+        if let Ok(mut c) = state.cfg.lock() {
+            c.launches += 1;
+            c.sessions += 1;
+        }
+        state.save_cfg();
         state.add_log(&format!("launch vodka pid={}", pid));
         return Ok(json!({ "ok": true, "kind": "vodka", "pid": pid }));
     }
@@ -810,7 +815,7 @@ fn launch_impl(state: &AppState, runtime: &str, game_dir: &str, turbo: bool) -> 
     *state.child.lock().map_err(|e| e.to_string())? = Some(child);
     if let Ok(mut c) = state.cfg.lock() {
         c.launches += 1;
-            c.sessions += 1;
+        c.sessions += 1;
     }
     state.save_cfg();
     state.add_log(&format!("launch direct pid={}", pid));
