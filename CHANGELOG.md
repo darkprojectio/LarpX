@@ -3,12 +3,8 @@
 ## 3.7.0 — 17.12.2026
 
 - **English is now the default interface language for everyone** (including existing installs — the language is switched to English once on update; you can still pick RU / DE / ES in Settings at any time).
-- **Owner moderation in the general chat — ban and unban made simple**:
-  - owner privileges are granted automatically on the owner's PC, or after entering the owner code in chat setup — no need to use the exact `sunset` nickname anymore;
-  - ban a user by hovering over their message and clicking 🚫, or from their mini-profile; unban there as well;
-  - new **Admin panel** in the chat (open by default for the owner) with a quick **Ban by nickname** field, the ban list with one-click unban (✕), chat lock and announcements;
-  - banned users can no longer send messages, and their messages are hidden from all clients; the ban list is synced in real time for every user.
-- **Improved English translation**: polished wording across the whole interface (78 updated strings) and localized the remaining hardcoded chat buttons, tooltips and admin texts.
+- **Improved English translation**: polished wording across the whole interface (78 updated strings) and localized the remaining hardcoded chat buttons and tooltips.
+- **General chat improvements**: more reliable chat actions, visible confirmations (toasts) and a slightly refreshed chat admin panel.
 - Smaller fixes and wording consistency in the general chat and splash screen.
 
 ## 3.6.6 — 16.12.2026
