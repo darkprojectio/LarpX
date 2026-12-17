@@ -1,10 +1,10 @@
-use serde::{Deserialize, Serialize};
+﻿use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 use std::process::Child;
 use std::sync::{Arc, Mutex};
 
-pub const APP_VERSION: &str = "3.9.0";
+pub const APP_VERSION: &str = "4.0.0";
 pub const REPO: &str = "sunsetcomp/LarpX";
 pub const FLUXER_DEFAULT: &str = "https://fluxer.gg/lwgea7Sl";
 pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
@@ -98,7 +98,7 @@ impl AppState {
         if !["s", "x"].contains(&cfg.profile.as_str()) {
             cfg.profile = "s".into();
         }
-        if !["larpx", "vodka"].contains(&cfg.skin.as_str()) {
+        if !["larpx", "vodka", "americas"].contains(&cfg.skin.as_str()) {
             cfg.skin = "larpx".into();
         }
         let st = Self {
