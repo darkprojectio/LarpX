@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/sunsetcomp/LarpX/main/release-banner.png" alt="LarpX Next" width="100%" />
 
-<h2 align="center">LarpX Next 3.8.0 Beta — redesigned interface</h2>
+<h2 align="center">LarpX Next 3.8.0 — redesigned interface</h2>
 
 [![⬇️ DOWNLOAD Windows x64](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20DOWNLOAD-Windows%20x64-f97316?style=for-the-badge&logo=windows&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/releases/download/v3.8.0/LarpXNext-3.8.0-win64.zip)
 [![📦 SOURCE CODE](https://img.shields.io/badge/%F0%9F%93%A6%20SOURCE-CODE-3b82f6?style=for-the-badge&logo=github&logoColor=white&labelColor=1e3a8a)](https://github.com/sunsetcomp/LarpX/releases/download/v3.8.0/LarpXNext-Source-3.8.0.zip)
@@ -23,9 +23,7 @@
 
 ---
 
-### Beta 3.8.0 — redesigned interface
-
-> **Beta / Pre-release**: this build is an early preview of the redesigned launcher. It is not served as the automatic update.
+### 3.8.0 — redesigned interface
 
 - **New interface inspired by Americas Launcher**: sidebar split into **Play / Library / Community** sections; the home page has a runner rail on the left and a large hero card of the active runner (status, settings pills, launch / TURBO / overlay buttons) with the log and links underneath.
 - **Settings redesigned** with a section menu: Game profile, Quick presets, Interface, Folders, Extra settings.
@@ -43,4 +41,4 @@
 
 **Please subscribe to our Fluxer community: https://fluxer.gg/lwgea7Sl** — updates, support and news are posted there.
 
-Thanks for testing the LarpX Next beta!
+Thanks for using LarpX Next!
