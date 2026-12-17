@@ -12,12 +12,12 @@ $repo = "sunsetcomp/LarpX"
 $out = Join-Path $env:TEMP "gigatool\rel$($Version.Replace('.',''))"
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path "$out\app\data", "$out\src", "$out\srcroot", "$out\srcroot\launcher\src-tauri" -Force | Out-Null
-Copy-Item "$root\LarpXNext.exe", "$root\README.md", "$root\screenshot-home.png", "$root\screenshot-en.png", "$root\screenshot-stats.png", "$root\release-banner.png" "$out\app\" -Force
+Copy-Item "$root\LarpXNext.exe", "$root\README.md", "$root\screenshot-home.png", "$root\screenshot-en.png", "$root\release-banner.png" "$out\app\" -Force
 foreach ($x in "tweaks.json", "lang", "presets", "saves") { Copy-Item "$root\data\$x" "$out\app\data\$x" -Recurse -Force }
 $zapp = "$out\LarpXNext-$Version-win64.zip"
 Compress-Archive -Path "$out\app\*" -DestinationPath $zapp -CompressionLevel Optimal
 # Исходники: всё, кроме node_modules/target/dist и ai_secret.rs
-Copy-Item "$root\README.md", "$root\CHANGELOG.md", "$root\ARCHITECTURE.md", "$root\CONTRIBUTING.md", "$root\SECURITY.md", "$root\screenshot-home.png", "$root\screenshot-en.png", "$root\screenshot-stats.png", "$root\release-banner.png", "$root\lx-logo.png", "$root\lx-logo.svg" "$out\srcroot\" -Force -ErrorAction SilentlyContinue
+Copy-Item "$root\README.md", "$root\CHANGELOG.md", "$root\ARCHITECTURE.md", "$root\CONTRIBUTING.md", "$root\SECURITY.md", "$root\screenshot-home.png", "$root\screenshot-en.png", "$root\release-banner.png", "$root\lx-logo.png", "$root\lx-logo.svg" "$out\srcroot\" -Force -ErrorAction SilentlyContinue
 Copy-Item "$root\.github", "$root\scripts", "$root\site" "$out\srcroot\" -Recurse -Force
 Copy-Item "$root\launcher\index.html", "$root\launcher\overlay.html", "$root\launcher\package.json", "$root\launcher\tsconfig.json", "$root\launcher\vite.config.ts", "$root\.gitattributes", "$root\.gitignore" "$out\srcroot\" -Force
 Copy-Item "$root\launcher\src", "$root\launcher\src-tauri\src", "$root\launcher\src-tauri\capabilities", "$root\launcher\src-tauri\icons" (Join-Path "$out\srcroot\launcher" "src-tauri") -Recurse -Force -ErrorAction SilentlyContinue
