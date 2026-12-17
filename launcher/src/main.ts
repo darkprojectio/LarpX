@@ -8,7 +8,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.7.0";
+const VERSION_FALLBACK = "3.8.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -269,13 +269,25 @@ function applyTheme() {
 function updateVideo() {
   const v = $("#bgVideo") as HTMLVideoElement | null;
   if (!v) return;
+  const app = $("#appRoot");
   const on = !!cfg.video;
   v.classList.toggle("hidden", !on);
-  $("#appRoot")?.classList.toggle("video-on", on);
-  if (on) {
-    v.play().catch(() => { $("#appRoot")?.classList.add("no-video"); });
-  } else {
-    v.pause();
+  app?.classList.toggle("video-on", on);
+  if (!on) { v.pause(); app?.classList.remove("no-video"); return; }
+  app?.classList.remove("no-video");
+  v.muted = true;
+  v.defaultMuted = true;
+  v.loop = true;
+  v.playsInline = true;
+  const tryPlay = () => {
+    const pr = v.play();
+    if (pr && typeof pr.catch === "function") pr.catch(() => {});
+  };
+  if (v.readyState >= 2) tryPlay();
+  else {
+    v.addEventListener("loadeddata", tryPlay, { once: true });
+    v.addEventListener("canplay", tryPlay, { once: true });
+    tryPlay();
   }
 }
 
@@ -425,21 +437,27 @@ function refreshOwnerNav() {
 }
 function buildShell() {
   const app = $("#app") as HTMLElement;
-  const nav = [
-    ["home", "⌂", "nav.home"],
-    ["runners", "▤", "nav.runners"],
-    ["settings", "⚙", "nav.settings"],
-    ["tools", "🛠", "nav.tools"],
-    ["tweaks", "✦", "nav.tweaks"],
-    ["chat", "💬", "nav.chat"],
-    ["uchat", "👥", "nav.uchat"],
-    ["news", "📰", "nav.news"],
-    ["stats", "📊", "nav.stats"],
-    ["logs", "≡", "nav.logs"],
+  const nav: [string, string, string, string][] = [
+    ["home", "⌂", "nav.home", ""],
+    ["runners", "▤", "nav.runners", "play"],
+    ["settings", "⚙", "nav.settings", "library"],
+    ["tools", "🛠", "nav.tools", "library"],
+    ["tweaks", "✦", "nav.tweaks", "library"],
+    ["chat", "💬", "nav.chat", "community"],
+    ["uchat", "👥", "nav.uchat", "community"],
+    ["news", "📰", "nav.news", "community"],
+    ["stats", "📊", "nav.stats", "community"],
+    ["logs", "≡", "nav.logs", "community"],
   ];
+  const navSections: [string, string][] = [["", ""], ["play", L("Игра", "Play", "Spielen", "Jugar")], ["library", L("Библиотека", "Library", "Bibliothek", "Biblioteca")], ["community", L("Сообщество", "Community", "Community", "Comunidad")]];
+  const navHtml = navSections.map(([sec, label]) => {
+    const items = nav.filter((n) => n[3] === sec).map(([pid, ic, k]) => `<button class="nav-item ${pid === page ? "active" : ""} ${pid === "stats" ? "owner-only" : ""}" data-page="${pid}"><span class="nav-ic">${ic}</span><span>${esc(t(k))}</span></button>`).join("");
+    if (!items) return "";
+    return `${label ? `<div class="nav-sec">${esc(label)}</div>` : ""}${items}`;
+  }).join("");
   app.innerHTML = `
   <div class="app" id="appRoot">
-    <video id="bgVideo" class="bg-video" src="/media/trailer.mp4" autoplay muted loop playsinline></video>
+    <video id="bgVideo" class="bg-video" src="/media/trailer.mp4" autoplay muted loop playsinline preload="auto"></video>
     <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="bg-veil"></div>
     <header class="titlebar" id="titlebar" data-tauri-drag-region>
@@ -471,7 +489,7 @@ function buildShell() {
           </div>
         </div>
         <nav class="nav" id="nav">
-          ${nav.map(([p, ic, k]) => `<button class="nav-item ${p === page ? "active" : ""} ${p === "stats" ? "owner-only" : ""}" data-page="${p}"><span class="nav-ic">${ic}</span><span>${esc(t(k))}</span></button>`).join("")}
+          ${navHtml}
         </nav>
         <div class="side-tools">
           <button class="side-link fluxer" id="sideFluxer"><img src="/media/fluxer.png" alt="" /><span>Fluxer</span></button>
@@ -762,63 +780,115 @@ function portInfo(r: Any): { title: string; pct: number; cls: string } {
   return { title: r.name || String(r.path || "").split(/[\\/]/).pop() || "Port", pct: 90, cls: "c-green" };
 }
 
+function runnerPathKey(p: string): string { return String(p || "").replace(/[\\/]+$/, "").toLowerCase().replace(/[\\/]([^\\/]+?)\s*\(\d+\)$/, "\\$1"); }
+function sameRunnerPath(a: string, b: string): boolean { return runnerPathKey(a) === runnerPathKey(b); }
+function dedupRunners(list: Any[]): Any[] {
+  const norm = (p: string) => String(p || "").replace(/\\+$/, "").toLowerCase();
+  const paths = new Set(list.map((r) => norm(r.path)));
+  return list.filter((r) => {
+    const p = String(r.path || "");
+    const leaf = p.split(/[\\/]/).pop() || "";
+    const m = /^(.*?)\s*\(\d+\)$/.exec(leaf);
+    if (m && m[1]) {
+      const orig = p.replace(/[\\/][^\\/]*$/, "\\" + m[1]);
+      if (paths.has(norm(orig))) return false;
+    }
+    return true;
+  });
+}
+function portAvatar(r: Any): string {
+  const hay = (String(r && r.path || "") + " " + String(r && r.name || "")).toLowerCase();
+  if (hay.includes("pivo")) return "/media/ports/pivo.svg";
+  if (hay.includes("vodka")) return "/media/ports/vodka.svg";
+  if (hay.includes("cnf")) return "/media/ports/cnf.svg";
+  if (hay.includes("larp")) return "/media/ports/larpcity.svg";
+  return "/media/ports/generic.svg";
+}
+
 function runnerCard(r: Any): string {
-  const active = r.path === runtime;
+  const active = sameRunnerPath(r.path, runtime);
   const kind = r.kind || "larp";
   const info = portInfo(r);
   return `<button class="runner-card ${info.cls} ${active ? "active" : ""}" data-path="${esc(r.path)}">
-    <div class="rc-top">
-      <span class="rc-name">${esc(info.title)}</span>
-      ${active ? `<span class="rc-badge">${esc(t("active_badge"))}</span>` : ""}
-    </div>
-    <div class="rc-kind">${esc(runnerKindLabel(kind))}</div>
-    <div class="rc-bar"><span style="--w:${info.pct}%"></span></div>
-    <div class="rc-ready"><b>${info.pct}%</b><span>ready</span></div>
-    <div class="rc-path" title="${esc(r.path)}">${esc(r.path)}</div>
+    <img class="rc-avatar" src="${esc(portAvatar(r))}" alt="" draggable="false" />
+    <span class="rc-info">
+      <span class="rc-top">
+        <span class="rc-name">${esc(info.title)}</span>
+        ${active ? `<span class="rc-badge">${esc(t("active_badge"))}</span>` : ""}
+      </span>
+      <span class="rc-kind">${esc(runnerKindLabel(kind))}</span>
+    </span>
   </button>`;
 }
 
 function renderHome(): string {
-  const allCards = runners.filter((r) => r && r.kind !== "none");
+  const allCards = dedupRunners(runners.filter((r) => r && r.kind !== "none"));
   const hasVodka = allCards.some((r) => /vodka/i.test(String(r.path)) && !/pivo/i.test(String(r.path)));
   const cards = allCards.filter((r) => !(hasVodka && /pivo/i.test(String(r.path))));
   const gpu = buildSysChip();
-  return `<section class="page">
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">${esc(t("home.title"))}</h1>
-        <div class="chips">
-          <span class="chip accent">${esc(t("home.active", { n: cards.length }))}</span>
-          <span class="chip" id="chipSys">${esc(gpu)}</span>
-          <span class="chip ${gameDir ? "ok" : "warn"}">${esc(t(gameDir ? "home.game_found" : "home.game_missing"))}</span>
+  const active = cards.find((r) => sameRunnerPath(r.path, runtime)) || null;
+  const ai = active ? portInfo(active) : null;
+  const stLabel = running ? t("state.running") : (gameState === "closed" ? t("state.closed") : t("state.ready"));
+  const pr = profile;
+  return `<section class="page home-page">
+    <div class="home-layout">
+      <aside class="card runner-rail">
+        <div class="card-head"><h3>${esc(t("nav.runners"))}</h3><span class="rail-count">${cards.length}</span></div>
+        ${cards.length === 0
+          ? `<div class="card empty">${esc(t("no_runners"))}</div>`
+          : `<div class="runner-list" id="runnerCards">${cards.map(runnerCard).join("")}</div>`}
+        <button class="btn blue rail-add" id="btnAddPort">${esc(t("btn.add_port"))}</button>
+      </aside>
+      <div class="home-main">
+        <div class="card home-hero">
+          <div class="hero-top">
+            <div class="chips">
+              <span class="chip ${running ? "accent" : "ok"}">${esc(stLabel)}</span>
+              <span class="chip accent">${esc(t("home.active", { n: cards.length }))}</span>
+              <span class="chip" id="chipSys">${esc(gpu)}</span>
+              <span class="chip ${gameDir ? "ok" : "warn"}">${esc(t(gameDir ? "home.game_found" : "home.game_missing"))}</span>
+            </div>
+          </div>
+          <div class="hero-content">
+            <div class="hero-info">
+              <div class="hero-kicker">${esc(t("home.title"))}</div>
+              <h1 class="hero-title">${esc(ai ? ai.title : t("runtime.none"))}</h1>
+              <div class="hero-sub">${active ? esc(runnerKindLabel(active.kind || "larp")) : esc(t("no_runners"))}</div>
+              <div class="hero-pills">
+                <span class="hero-pill"><b>${pr.profile === "x" ? "Series X" : "Series S"}</b></span>
+                <span class="hero-pill"><b>${esc(String(pr.fps || "60"))}</b> FPS</span>
+                <span class="hero-pill"><b>${esc(String(pr.budget || "4200"))}</b> MB</span>
+                <span class="hero-pill"><b>${esc(String(pr.upscaler || "dlss").toUpperCase())}</b> · ${esc(String(pr.mode || "quality"))}</span>
+                <span class="hero-pill">FG <b>${esc(String(pr.fg || "2x"))}</b></span>
+              </div>
+              <div class="hero-actions">
+                <button class="btn primary glow launch hero-launch" id="btnLaunchTop">${esc(running ? t("stop") : (runtimeKind === "vodka" ? t("open_vodka") : t("btn.start_game")))}</button>
+                <button class="btn turbo glow2" id="btnTurbo" title="${esc(t("btn.turbo_hint"))}">${esc(t("btn.turbo"))}</button>
+                <button class="btn ghost" id="btnGameFolder">${esc(t("btn.game_folder"))}</button>
+                <button class="btn ${overlayVisible ? "primary" : "ghost"}" id="btnOverlayHome" data-overlay-btn>${esc(t(overlayVisible ? "ov.hide" : "ov.show"))}</button>
+              </div>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <img src="/media/avatar.png" alt="" />
+              <span>LarpX Next</span>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="head-actions">
-        <button class="btn primary glow launch" id="btnLaunchTop">${esc(running ? t("stop") : (runtimeKind === "vodka" ? t("open_vodka") : t("btn.start_game")))}</button>
-      </div>
-    </div>
-    ${cards.length === 0
-      ? `<div class="card empty">${esc(t("no_runners"))}</div>`
-      : `<div class="cards-grid" id="runnerCards">${cards.map(runnerCard).join("")}</div>`}
-    <div class="home-actions">
-      <button class="btn turbo glow2" id="btnTurbo" title="${esc(t("btn.turbo_hint"))}">${esc(t("btn.turbo"))}</button>
-      <button class="btn blue" id="btnAddPort">${esc(t("btn.add_port"))}</button>
-      <button class="btn ghost" id="btnGameFolder">${esc(t("btn.game_folder"))}</button>
-      <button class="btn ${overlayVisible ? "primary" : "ghost"}" id="btnOverlayHome" data-overlay-btn>${esc(t(overlayVisible ? "ov.hide" : "ov.show"))}</button>
-    </div>
-    <div class="card log-card">
-      <div class="card-head"><h3>${esc(t("log.title"))}</h3><button class="btn small" id="btnOpenLog">${esc(t("logs.open"))}</button></div>
-      ${renderLogBox("homeLog")}
-    </div>
-    <div class="card links-card">
-      <div class="card-head"><h3>${esc(t("links.title"))}</h3></div>
-      <div class="links-row">
-        <button class="btn link-btn dl5" id="btnDlss5" title="${esc(t("dl5.hint"))}"><span class="dl5-badge">DLSS</span><span class="dl5-num">5</span></button>
-        <button class="btn link-btn" id="btnDlVodka">${esc(t("dl.vodka"))}</button>
-        <button class="btn link-btn" id="btnDlLarp">${esc(t("dl.larp"))}</button>
-        <button class="btn link-btn cyan" id="btnSaves">${esc(t("btn.saves"))}</button>
-        <button class="btn link-btn cyan" id="btnPorts">${esc(t("btn.ports"))}</button>
-        <button class="btn link-btn violet" id="btnMods">${esc(t("btn.mods"))}</button>
+        <div class="card log-card">
+          <div class="card-head"><h3>${esc(t("log.title"))}</h3><button class="btn small" id="btnOpenLog">${esc(t("logs.open"))}</button></div>
+          ${renderLogBox("homeLog")}
+        </div>
+        <div class="card links-card">
+          <div class="card-head"><h3>${esc(t("links.title"))}</h3></div>
+          <div class="links-row">
+            <button class="btn link-btn dl5" id="btnDlss5" title="${esc(t("dl5.hint"))}"><span class="dl5-badge">DLSS</span><span class="dl5-num">5</span></button>
+            <button class="btn link-btn" id="btnDlVodka">${esc(t("dl.vodka"))}</button>
+            <button class="btn link-btn" id="btnDlLarp">${esc(t("dl.larp"))}</button>
+            <button class="btn link-btn cyan" id="btnSaves">${esc(t("btn.saves"))}</button>
+            <button class="btn link-btn cyan" id="btnPorts">${esc(t("btn.ports"))}</button>
+            <button class="btn link-btn violet" id="btnMods">${esc(t("btn.mods"))}</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>`;
@@ -973,7 +1043,7 @@ async function openFolder(path: string) {
 
 // ---------- RUNNERS ----------
 function renderRunners(): string {
-  const list = runners.filter((r) => r && r.kind !== "none");
+  const list = dedupRunners(runners.filter((r) => r && r.kind !== "none"));
   return `<section class="page">
     <div class="page-head">
       <div>
@@ -989,8 +1059,9 @@ function renderRunners(): string {
       <span class="chip ${runtime ? "ok" : "warn"}">${esc(runtime ? runtime + " · " + kindText(runtimeKind) : t("runtime.none"))}</span>
     </div>
     ${list.length === 0 ? `<div class="card empty">${esc(t("nothing_found"))}</div>` : `<div class="runners-list">${list.map((r) => {
-      const active = r.path === runtime;
+      const active = sameRunnerPath(r.path, runtime);
       return `<div class="runner-row ${active ? "active" : ""}">
+        <img class="rr-avatar" src="${esc(portAvatar(r))}" alt="" draggable="false" />
         <div class="rr-main">
           <div class="rr-name">${esc(r.name)} ${active ? `<span class="rc-badge">${esc(t("active_badge"))}</span>` : ""}</div>
           <div class="rr-kind">${esc(runnerKindLabel(r.kind))}</div>
@@ -1090,6 +1161,7 @@ function folderRowsHtml(): string {
   return rows + dataRow;
 }
 
+let settingsSection = "game";
 function renderSettings(): string {
   const pr = profile;
   const ex = (pr.extra && typeof pr.extra === "object") ? pr.extra : {};
@@ -1102,10 +1174,14 @@ function renderSettings(): string {
   const themes: [string, string][] = [["vice", t("theme.vice")], ["ember", t("theme.ember")], ["violet", t("theme.violet")], ["ice", t("theme.ice")], ["custom", t("theme.custom")]];
   const curTheme = cfg.theme || "vice";
   const curLang = getLang();
-  return `<section class="page">
-    <div class="page-head"><div><h1 class="page-title">${esc(t("nav.settings"))}</h1><div class="page-sub">${esc(t("profile.note"))}</div></div></div>
-    <div class="grid-2">
-      <div class="card">
+  const tabs: [string, string, string][] = [
+    ["game", "🎮", L("Game profile", "Game profile", "Spielprofil", "Perfil de juego")],
+    ["quick", "⚡", L("Quick presets", "Quick presets", "Schnellprofile", "Ajustes rápidos")],
+    ["look", "🎨", L("Interface", "Interface", "Oberfläche", "Interfaz")],
+    ["folders", "📁", L("Folders", "Folders", "Ordner", "Carpetas")],
+    ["extra", "⚙", L("Extra settings", "Extra settings", "Erweiterte Einstellungen", "Ajustes extra")],
+  ];
+  const gameCard = `<div class="card">
         <div class="card-head"><h3>${esc(t("set.profile"))}</h3></div>
         ${seg("profile", pr.profile, [["s", "Series S"], ["x", "Series X"]])}
         <div class="field"><label>${esc(t("set.fps"))}</label>${seg("fps", pr.fps, fpsOpts)}</div>
@@ -1118,11 +1194,10 @@ function renderSettings(): string {
         <div class="field"><label>${esc(t("set.fg"))}</label>${seg("fg", pr.fg, fgOpts)}</div>
         <div class="field"><label>${esc(t("set.reflex"))}</label>${seg("reflex", pr.reflex, refOpts)}</div>
         <div class="field"><label>${esc(t("set.tex"))}</label>${seg("tex", pr.tex, texOpts)}</div>
-        <div class="field"><label>${esc(t("set.res"))}</label><input class="input" id="resInput" value="${esc(pr.res)}"placeholder="default" /></div>
+        <div class="field"><label>${esc(t("set.res"))}</label><input class="input" id="resInput" value="${esc(pr.res)}" placeholder="default" /></div>
         <div class="row-end"><button class="btn primary glow" id="btnSaveProfile">${esc(t("btn.apply_profile"))}</button></div>
-      </div>
-      <div>
-        <div class="card">
+      </div>`;
+  const quickCard = `<div class="card">
           <div class="card-head"><h3>${esc(t("quick.title"))}</h3></div>
           <div class="quick-list">
             <button class="qbtn" data-q="speed"><b>${esc(t("quick.max"))}</b><span>60 fps · 2200 MB · DLSS performance · −2</span></button>
@@ -1130,8 +1205,8 @@ function renderSettings(): string {
             <button class="qbtn" data-q="quality"><b>${esc(t("quick.qual"))}</b><span>60 fps · 5000 MB · DLSS quality · full</span></button>
           </div>
           <div class="hint">${esc(t("profile.note"))}</div>
-        </div>
-        <div class="card behavior-card">
+        </div>`;
+  const lookCard = `<div class="card behavior-card">
           <div class="card-head"><h3>${esc(t("set.behavior"))}</h3></div>
           <div class="field"><label>${esc(t("set.theme_l"))}</label>
             <div class="seg" id="segTheme">${themes.map(([v, l]) => `<button type="button" data-theme-val="${v}" class="${curTheme === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
@@ -1155,18 +1230,25 @@ function renderSettings(): string {
             <button class="btn ${overlayVisible ? "primary" : "ghost"}" id="btnOverlaySettings" data-overlay-btn>${esc(t(overlayVisible ? "ov.hide" : "ov.show"))}</button>
           </div>
           <div class="hint" style="margin-top:8px">${esc(t("set.overlay_hint"))}</div>
-        </div>
-      </div>
-    </div>
-    <div class="card folders-card">
+        </div>`;
+  const foldersCard = `<div class="card folders-card">
       <div class="card-head"><h3>${esc(t("set.folders"))}</h3><button class="btn small ghost" id="btnRescanAll">${esc(t("btn.rescan_all"))}</button></div>
       <div class="hint">${esc(t("set.folders_hint"))}</div>
       <div class="folder-grid">${folderRowsHtml()}</div>
-    </div>
-    <div class="card">
+    </div>`;
+  const extraCard = `<div class="card">
       <div class="card-head"><h3>${esc(t("set.extra"))}</h3><button class="btn small primary" id="btnSaveProfile2">${esc(t("set.extra_save"))}</button></div>
       <div class="hint">${esc(t("set.extra_hint"))}</div>
       <div class="extra-grid">${extraDefs().map((d) => `<div class="field compact"><label>${esc(t(d.label))}</label><select class="input select wide" data-xfield="${d.field}">${d.opts.map(([v, l]) => `<option value="${esc(v)}" ${String(ex[d.field] ?? "") === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`).join("")}</div>
+    </div>`;
+  const panel = settingsSection === "quick" ? quickCard : settingsSection === "look" ? lookCard : settingsSection === "folders" ? foldersCard : settingsSection === "extra" ? extraCard : gameCard;
+  return `<section class="page settings-page">
+    <div class="page-head"><div><h1 class="page-title">${esc(t("nav.settings"))}</h1><div class="page-sub">${esc(t("profile.note"))}</div></div></div>
+    <div class="settings-layout">
+      <aside class="settings-nav">
+        ${tabs.map(([id, ic, label]) => `<button type="button" class="settings-tab ${settingsSection === id ? "active" : ""}" data-settings-tab="${id}"><span class="settings-tab-ic">${ic}</span><span>${esc(label)}</span></button>`).join("")}
+      </aside>
+      <div class="settings-panel">${panel}</div>
     </div>
   </section>`;
 }
@@ -1195,6 +1277,13 @@ async function saveProfileFlow(silent = false) {
 }
 
 function bindSettings() {
+  document.querySelectorAll<HTMLElement>("[data-settings-tab]").forEach((b) => {
+    b.addEventListener("click", () => {
+      settingsSection = b.dataset.settingsTab || "game";
+      playCue("click");
+      paint(false);
+    });
+  });
   document.querySelectorAll<HTMLElement>(".seg button").forEach((b) => {
     b.addEventListener("click", () => {
       const segEl = b.closest(".seg") as HTMLElement;
@@ -2311,6 +2400,11 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
+  { v: "3.8.0", d: "17.12.2026", items: [
+    L("Новый интерфейс в духе Americas Launcher: сайдбар с секциями Play / Library / Community, главная с лентой раннеров и крупной карточкой активного раннера", "New interface inspired by Americas Launcher: sidebar with Play / Library / Community sections, a home page with a runner rail and a large active-runner hero card", "Neue Oberfläche im Stil von Americas Launcher: Seitenleiste mit Play / Library / Community, Startseite mit Runner-Leiste und großer Hero-Karte des aktiven Runners", "Nueva interfaz inspirada en Americas Launcher: barra lateral con secciones Play / Library / Community, inicio con lista de runners y gran tarjeta del runner activo"),
+    L("Настройки переехали в левое меню разделов: Game profile, Quick presets, Interface, Folders, Extra settings", "Settings now use a left section menu: Game profile, Quick presets, Interface, Folders, Extra settings", "Einstellungen mit linkem Bereichsmenü: Game profile, Quick presets, Interface, Folders, Extra settings", "Ajustes con menú de secciones a la izquierda: Game profile, Quick presets, Interface, Folders, Extra settings"),
+    L("Окно лаунчера по умолчанию 1120×640 (минимум 980×560) — целиком помещается на экране", "The launcher window now defaults to 1120×640 (minimum 980×560) and fits comfortably on screen", "Das Launcher-Fenster ist standardmäßig 1120×640 (Minimum 980×560) und passt bequem auf den Bildschirm", "La ventana del launcher ahora es de 1120×640 por defecto (mínimo 980×560) y cabe cómodamente en pantalla")
+  ] },
   { v: "3.7.0", d: "17.12.2026", items: [
     L("Английский язык теперь по умолчанию у всех; при обновлении язык один раз переключается на английский, RU/DE/ES можно выбрать в настройках", "English is now the default language for everyone; after updating it switches to English once, and you can pick RU/DE/ES in Settings anytime", "Englisch ist jetzt die Standardsprache für alle; nach dem Update wird einmalig auf Englisch umgestellt, RU/DE/ES sind jederzeit in den Einstellungen wählbar", "El inglés ahora es el idioma predeterminado para todos; tras actualizar se cambia una vez al inglés y puedes elegir RU/DE/ES en Ajustes"),
     L("Улучшен английский перевод интерфейса и чата", "Improved English translation across the interface and chat", "Englische Übersetzung für Oberfläche und Chat verbessert", "Mejorada la traducción al inglés de la interfaz y el chat")
