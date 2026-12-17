@@ -59,7 +59,7 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - **sunsetcomp** — creator and maintainer
 - **Claude (Anthropic)** — AI development assistant
 - **DeepSeek** — AI development assistant
-- **[cenagrynadru-commits](https://github.com/cenagrynadru-commits)** — community contributor (made a LarpX fork)
+- **cenagrynadru-commits** — community contributor (made a LarpX fork)
 
 ## Links
 - Fluxer community — please subscribe: https://fluxer.gg/lwgea7Sl
