@@ -1,4 +1,4 @@
-# LarpX Next 3.7.0
+# LarpX Next 3.8.0
 
 ![LarpX Next — main window](screenshot-home.png)
 
@@ -53,8 +53,8 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 
 ## Contributors
 - **sunsetcomp** — creator and maintainer
-- **Claude (Anthropic)** — AI development assistant: code review, documentation and English localization
-- **DeepSeek** — AI development assistant: backend, chat and tooling support
+- **Claude (Anthropic)** — AI development assistant
+- **DeepSeek** — AI development assistant
 
 ## Links
 - Fluxer community — please subscribe: https://fluxer.gg/lwgea7Sl
