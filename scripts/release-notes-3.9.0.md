@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/sunsetcomp/LarpX/main/release-banner.png" alt="LarpX Next" width="100%" />
 
-<h2 align="center">LarpX Next 3.9.0 Beta — product telemetry, diagnostics & auto-tune</h2>
+<h2 align="center">LarpX Next 3.9.0 — product telemetry, diagnostics & auto-tune</h2>
 
 [![⬇️ DOWNLOAD Windows x64](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20DOWNLOAD-Windows%20x64-f97316?style=for-the-badge&logo=windows&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/releases/download/v3.9.0/LarpXNext-3.9.0-win64.zip)
 [![📦 SOURCE CODE](https://img.shields.io/badge/%F0%9F%93%A6%20SOURCE-CODE-3b82f6?style=for-the-badge&logo=github&logoColor=white&labelColor=1e3a8a)](https://github.com/sunsetcomp/LarpX/releases/download/v3.9.0/LarpXNext-Source-3.9.0.zip)
@@ -23,9 +23,7 @@
 
 ---
 
-### Beta 3.9.0 — infrastructure, telemetry, diagnostics
-
-> **Beta / Pre-release**: early preview build. It is not served as the automatic update (which stays on the latest stable release).
+### 3.9.0 — infrastructure, telemetry, diagnostics
 
 **Product statistics (like big projects)**
 - Anonymous installs and unique devices, **DAU / WAU / MAU**, peak online per hour, launcher opens, daily activity chart, version and platform breakdown, runner launches and product events (game launched, launch error, auto-tune applied).
@@ -54,4 +52,4 @@
 
 **Please subscribe to our Fluxer community: https://fluxer.gg/lwgea7Sl** — updates, support and news are posted there.
 
-Thanks for testing the LarpX Next beta!
+Thanks for using LarpX Next!
