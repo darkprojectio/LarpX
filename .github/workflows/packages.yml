@@ -1,0 +1,47 @@
+name: Publish package to GitHub Packages
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://npm.pkg.github.com
+          scope: "@sunsetcomp"
+
+      - name: Publish @sunsetcomp/larpx-next
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p pkg
+          cat > pkg/package.json <<'EOF'
+          {
+            "name": "@sunsetcomp/larpx-next",
+            "version": "3.7.0",
+            "description": "LarpX Next - PC game launcher and performance toolkit",
+            "main": "index.js",
+            "license": "MIT",
+            "repository": { "type": "git", "url": "git+https://github.com/sunsetcomp/LarpX.git" },
+            "publishConfig": { "registry": "https://npm.pkg.github.com" }
+          }
+          EOF
+          cat > pkg/index.js <<'EOF'
+          module.exports = { name: "larpx-next", version: "3.7.0" };
+          EOF
+          cd pkg
+          npm publish --access public
