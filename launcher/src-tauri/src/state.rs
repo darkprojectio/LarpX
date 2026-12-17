@@ -29,6 +29,7 @@ pub struct UiConfig {
     pub launch_priority: bool,
     pub ai_provider: String,
     pub telemetry: bool,
+    pub skin: String,
 }
 impl Default for UiConfig {
     fn default() -> Self {
@@ -50,6 +51,7 @@ impl Default for UiConfig {
             launch_priority: false,
             ai_provider: "auto".into(),
             telemetry: true,
+            skin: "larpx".into(),
         }
     }
 }
@@ -95,6 +97,9 @@ impl AppState {
         }
         if !["s", "x"].contains(&cfg.profile.as_str()) {
             cfg.profile = "s".into();
+        }
+        if !["larpx", "vodka"].contains(&cfg.skin.as_str()) {
+            cfg.skin = "larpx".into();
         }
         let st = Self {
             base: Arc::new(base),
