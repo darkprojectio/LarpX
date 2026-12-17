@@ -115,6 +115,24 @@ fn scan_roots(base: &Path) -> Vec<PathBuf> {
     roots
 }
 
+fn copy_base_name(name: &str) -> Option<String> {
+    let t = name.trim_end();
+    if !t.ends_with(')') {
+        return None;
+    }
+    let open = t.rfind('(')?;
+    let inside = &t[open + 1..t.len() - 1];
+    if inside.is_empty() || !inside.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let base = t[..open].trim_end();
+    if base.is_empty() {
+        None
+    } else {
+        Some(base.to_string())
+    }
+}
+
 pub fn scan_runners(base: &Path, deep: bool) -> Vec<(String, String, String)> {
     let mut res: Vec<(String, String, String)> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
@@ -187,6 +205,27 @@ pub fn scan_runners(base: &Path, deep: bool) -> Vec<(String, String, String)> {
             }
         }
     }
+    // Drop duplicate copies like "vodka-win64 (2)" when the original folder is also found.
+    let found_paths: HashSet<String> = res
+        .iter()
+        .map(|(p, _, _)| p.trim_end_matches('\\').to_lowercase())
+        .collect();
+    res.retain(|(p, name, _)| {
+        let base = match copy_base_name(name) {
+            Some(b) => b,
+            None => return true,
+        };
+        let parent = Path::new(p)
+            .parent()
+            .map(|x| x.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        let orig = format!(
+            "{}\\{}",
+            parent.trim_end_matches('\\'),
+            base.to_lowercase()
+        );
+        !found_paths.contains(&orig)
+    });
     res.sort_by_key(|(p, _, k)| {
         let pl = p.to_lowercase();
         let kl = leaf(Path::new(p)).to_lowercase();
