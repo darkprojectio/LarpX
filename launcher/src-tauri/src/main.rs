@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai_secret;
 mod community;
@@ -316,7 +316,7 @@ fn save_settings(state: tauri::State<'_, AppState>, patch: Value) -> Value {
         if let Some(v) = patch["launch_priority"].as_bool() { c.launch_priority = v; }
         if let Some(v) = patch["telemetry"].as_bool() { c.telemetry = v; }
         if let Some(v) = patch["skin"].as_str() {
-            if ["larpx", "vodka"].contains(&v) { c.skin = v.to_string(); }
+            if ["larpx", "vodka", "americas"].contains(&v) { c.skin = v.to_string(); }
         }
         if let Some(v) = patch["ai_provider"].as_str() {
             if ["auto", "pollinations", "anymodel", "am/laguna-xs-2.1", "am/nemotron-3.5-lightning-30b-a3b", "am/nemotron-3-nano-omni-30b-a3b-reasoning", "ag/gemini-2.5-flash-lite", "ag/gemini-3.5-flash-lite", "am/nemotron-3-ultra-550b-a55b", "cc/claude-haiku-5-5"].contains(&v) { c.ai_provider = v.to_string(); }
