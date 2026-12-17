@@ -23,6 +23,8 @@ LarpX Next — настольный лаунчер GTA VI Recomp: **Rust + Tauri
 │  tweaks.rs    — 341 твик HKCU, бэкап и откат                │
 │  sys.rs       — GPU/CPU/RAM, процессы, оверлеи              │
 │  community.rs — общий чат (textdb.online, polling)          │
+│  telemetry.rs — продуктовая телеметрия, DAU/WAU/MAU, сводка │
+│  mqtt.rs      — MQTT-клиент (чат, присутствие, телеметрия)  │
 │  update.rs    — загрузка и установка обновлений             │
 │  net.rs       — HTTP-клиент (IPv4), urlencode, валидация    │
 │  util.rs      — запуск процессов, мелкие утилиты            │
@@ -40,13 +42,21 @@ LarpX Next — настольный лаунчер GTA VI Recomp: **Rust + Tauri
 - **Автообновление**: `check_update` (GitHub Releases API) → окно обновления → `update::install_update` (скачивание ZIP, распаковка `tar.exe`, подмена файлов через `update.cmd`, перезапуск).
 - **Безопасность**: твики только HKCU и с бэкапом; сеть — только доверенные хосты; ключи не коммитятся (`.gitignore` исключает `ai_secret.rs`).
 
+## Телеметрия
+
+- `telemetry.rs` — анонимная продуктовая статистика: `telemetry_register` (установка/запуск), `telemetry_heartbeat` (каждые 10 минут, часовые бакеты онлайна), `telemetry_event` (запуск игры, ошибка, автоподбор настроек), `telemetry_summary` (DAU/WAU/MAU, пик онлайна, версии, платформы, раннеры, события за N дней).
+- Дневные агрегаты: `https://textdb.online/larpx_telemetry_v1_<day>`; публичные retained-топики `larpx/stats/online`, `larpx/stats/install` → сайт собирает панель «Пользователи лаунчера» в `scripts/update-stats.mjs` и показывает её на GitHub Pages.
+- Отправку можно отключить в Настройках (`UiConfig.telemetry`). Пути, ники и личные данные не передаются.
+- `self_diagnostics` / `crash_summary` (`maint.rs`) — диагностика установки для кнопки «Скопировать отчёт».
+
 ## Данные
 
 `data/`: `ui.json` (настройки), `tweaks.json` (каталог), `lang/`, `presets/`, `saves/`, `backup/`, `setups/`, `logs/`, `reports/`, `feedback.txt`.
 
 ## Инфраструктура
 
-- `.github/workflows/ci.yml` — `npm run build`, проверка i18n, `cargo test` на Windows.
+- `.github/workflows/ci.yml` — `npm run build`, проверка i18n, `cargo test` и clippy на Windows, синтаксис скриптов (Node).
+- `.github/workflows/pages.yml` — сборка `site/stats.json` и деплой сайта; `.github/workflows/packages.yml` — публикация `@sunsetcomp/larpx-next` в GitHub Packages.
 - `scripts/build.ps1` — сборка exe одной командой.
 - `scripts/bump-version.mjs` — синхронный подъём версии во всех файлах.
 - `scripts/check-i18n.mjs` — проверка переводов (дубли и битые строки).
