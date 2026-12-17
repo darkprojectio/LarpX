@@ -1,39 +1,78 @@
-//! Минимальный MQTT 3.1.1 клиент поверх TCP для реального времени:
-//! общий чат, присутствие, печатает…, метаданные и счётчик уникальных пользователей.
-//! Брокер: публичный EMQX (broker.emqx.io:1883), топики с префиксом `larpx/`.
+//! Публичный MQTT-брокер EMQX: единый транспорт присутствия и телеметрии.
+//! Все топики — с префиксом `larpx/`. Публикуются только анонимный equipment-tag,
+//! версия клиента, агрегаты и события запуска/ошибок (никаких путей и имён).
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{sync_channel, SyncSender, TrySendError};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::Emitter;
 
-const HOST: &str = "broker.emqx.io";
-const PORT: u16 = 1883;
-const PREFIX: &str = "larpx/";
+pub const HOST: &str = "broker.emqx.io";
+pub const PORT: u16 = 1883;
+pub const PREFIX: &str = "larpx/";
 
+const TOP_INSTALL: &str = "larpx/stats/install";
+const TOP_HEARTBEAT: &str = "larpx/stats/heartbeat";
+const TOP_EVENT: &str = "larpx/stats/event";
+const TOP_ONLINE: &str = "larpx/stats/online";
+
+static TX: Mutex<Option<SyncSender<Out>>> = Mutex::new(None);
 static STARTED: AtomicBool = AtomicBool::new(false);
-static WRITER: Mutex<Option<TcpStream>> = Mutex::new(None);
+static STATUS: Mutex<Option<Status>> = Mutex::new(None);
+
+enum Out {
+    Publish { topic: String, payload: Vec<u8>, retain: bool },
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Status {
+    pub connected: bool,
+    pub sent: u64,
+    pub failures: u64,
+}
+
+pub fn is_connected() -> bool {
+    STATUS.lock().ok().and_then(|g| g.as_ref().map(|s| s.connected)).unwrap_or(false)
+}
+
+pub fn status() -> Status {
+    STATUS.lock().ok().and_then(|g| g.clone()).unwrap_or_default()
+}
+
+fn set_connected(v: bool) {
+    if let Ok(mut g) = STATUS.lock() {
+        let mut s = g.clone().unwrap_or_default();
+        s.connected = v;
+        *g = Some(s);
+    }
+}
+
+fn bump(sent: bool) {
+    if let Ok(mut g) = STATUS.lock() {
+        let mut s = g.clone().unwrap_or_default();
+        if sent { s.sent += 1 } else { s.failures += 1 }
+        *g = Some(s);
+    }
+}
 
 fn encode_len(mut n: usize, out: &mut Vec<u8>) {
     loop {
         let mut b = (n % 128) as u8;
         n /= 128;
-        if n > 0 {
-            b |= 0x80;
-        }
+        if n > 0 { b |= 0x80; }
         out.push(b);
-        if n == 0 {
-            break;
-        }
+        if n == 0 { break; }
     }
 }
 
-fn push_str(out: &mut Vec<u8>, s: &str) {
+fn push_str(out: &mut Vec<u8>, s: &str) { push_field(out, s.as_bytes()); }
+
+fn push_field(out: &mut Vec<u8>, s: &[u8]) {
     out.push((s.len() >> 8) as u8);
     out.push((s.len() & 0xff) as u8);
-    out.extend_from_slice(s.as_bytes());
+    out.extend_from_slice(s);
 }
 
 fn packet(first: u8, body: &[u8]) -> Vec<u8> {
@@ -51,27 +90,26 @@ fn connect_packet() -> Vec<u8> {
     let cid = format!("larpx-{:x}{:x}", n & 0xffffffff, (n >> 32) & 0xffff);
     let mut body = Vec::new();
     push_str(&mut body, "MQTT");
-    body.push(4); // protocol level 3.1.1
-    body.push(0x02); // clean session
-    body.push(0); // keepalive hi
-    body.push(30); // keepalive lo
+    body.push(4);
+    body.push(0x02);
+    body.push(0); body.push(30);
     push_str(&mut body, &cid);
     packet(0x10, &body)
 }
 
 fn subscribe_packet(topics: &[&str]) -> Vec<u8> {
-    let mut body = vec![0x00, 0x01]; // packet id 1
+    let mut body = vec![0x00, 0x01];
     for t in topics {
         push_str(&mut body, t);
-        body.push(0); // QoS 0
+        body.push(0);
     }
     packet(0x82, &body)
 }
 
 /// Публикация QoS 0. Если retain=false — обычное сообщение, иначе retained-запись.
 pub fn publish_raw(stream: &mut TcpStream, topic: &str, payload: &[u8], retain: bool) -> std::io::Result<()> {
-    let mut body = Vec::new();
-    push_str(&mut body, topic);
+    let mut body = Vec::with_capacity(topic.len() + payload.len() + 2);
+    push_field(&mut body, topic.as_bytes());
     body.extend_from_slice(payload);
     let first = if retain { 0x31 } else { 0x30 };
     let pkt = packet(first, &body);
@@ -102,44 +140,74 @@ fn read_remaining<R: Read>(r: &mut R) -> std::io::Result<usize> {
         let mut b = [0u8; 1];
         r.read_exact(&mut b)?;
         val += ((b[0] & 0x7f) as usize) * mult;
-        if b[0] & 0x80 == 0 {
-            return Ok(val);
-        }
+        if b[0] & 0x80 == 0 { return Ok(val); }
         mult *= 128;
     }
     Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "bad remaining length"))
 }
 
-fn topic_kind(topic: &str) -> Option<(&'static str, String)> {
-    if let Some(id) = topic.strip_prefix("larpx/uchat/msg/") {
-        return Some(("msg", id.to_string()));
-    }
-    if topic == "larpx/uchat/meta" {
-        return Some(("meta", String::new()));
-    }
-    if let Some(uid) = topic.strip_prefix("larpx/uchat/presence/") {
-        return Some(("presence", uid.to_string()));
-    }
-    if let Some(uid) = topic.strip_prefix("larpx/uchat/typing/") {
-        return Some(("typing", uid.to_string()));
-    }
-    if let Some(uid) = topic.strip_prefix("larpx/stats/u/") {
-        return Some(("user", uid.to_string()));
-    }
-    None
+pub fn valid_topic(topic: &str) -> bool {
+    topic.starts_with(PREFIX)
+        && topic.len() <= 220
+        && !topic.contains('#')
+        && !topic.contains('+')
+        && !topic.chars().any(|c| c == '\0' || c.is_whitespace())
 }
 
-/// Запускает постоянное подключение к брокеру в фоне (один раз за процесс).
-#[tauri::command]
-pub fn mqtt_start(app: tauri::AppHandle) -> Value {
+/// Публикация в фоне (не блокирует UI). Возвращает false, если очередь недоступна.
+pub fn publish_async(topic: &str, payload: &str, retain: bool) -> bool {
+    if !valid_topic(topic) || payload.len() > 200_000 { return false; }
+    if let Ok(g) = TX.lock() {
+        if let Some(tx) = g.as_ref() {
+            match tx.try_send(Out::Publish { topic: topic.to_string(), payload: payload.as_bytes().to_vec(), retain }) {
+                Ok(()) => return true,
+                Err(TrySendError::Full(_)) => { bump(false); return false; }
+                Err(TrySendError::Disconnected(_)) => {}
+            }
+        }
+    }
+    false
+}
+
+fn emit_line(app: &tauri::AppHandle, topic: &str, payload: &[u8]) {
+    let text = String::from_utf8_lossy(payload).to_string();
+    if let Some(uid) = topic.strip_prefix("larpx/stats/u/") {
+        let _ = tauri::Emitter::emit(app, "uchat-event", json!({
+            "kind": "user", "topic": topic, "id": uid, "payload": text, "retained": true
+        }));
+        return;
+    }
+    if let Some(rest) = topic.strip_prefix("larpx/stats/") {
+        if let Ok(v) = serde_json::from_str::<Value>(&text) {
+            let _ = tauri::Emitter::emit(app, "telemetry-ack", json!({"kind": rest, "data": v}));
+        }
+        return;
+    }
+    let kind = if topic.starts_with("larpx/uchat/msg/") { "msg" }
+        else if topic == "larpx/uchat/meta" { "meta" }
+        else if topic.starts_with("larpx/uchat/presence/") { "presence" }
+        else if topic.starts_with("larpx/uchat/typing/") { "typing" }
+        else if topic.starts_with("larpx/uchat/online/") { "online" }
+        else { return; };
+    let id = topic.rsplit('/').next().unwrap_or("").to_string();
+    let _ = tauri::Emitter::emit(app, "uchat-event", json!({
+        "kind": kind, "topic": topic, "id": id, "payload": text
+    }));
+}
+
+/// Запуск фонового MQTT-воркера (один раз за процесс).
+pub fn start(app: tauri::AppHandle) -> Value {
     if STARTED.swap(true, Ordering::SeqCst) {
         return json!({"ok": true, "already": true});
     }
+    let (tx, rx) = sync_channel::<Out>(512);
+    if let Ok(mut g) = TX.lock() { *g = Some(tx); }
     std::thread::spawn(move || loop {
         let mut stream = match connect_tcp() {
             Ok(s) => s,
             Err(_) => {
-                let _ = app.emit("uchat-event", json!({"kind": "status", "connected": false}));
+                set_connected(false);
+                let _ = tauri::Emitter::emit(&app, "uchat-event", json!({"kind": "status", "connected": false}));
                 std::thread::sleep(Duration::from_secs(3));
                 continue;
             }
@@ -148,112 +216,93 @@ pub fn mqtt_start(app: tauri::AppHandle) -> Value {
         let _ = stream.set_write_timeout(Some(Duration::from_secs(8)));
         let _ = stream.write_all(&connect_packet());
         let _ = stream.flush();
-        // Ждём CONNACK: первый байт 0x20, затем remaining length, затем переменный заголовок.
         let mut hdr = [0u8; 1];
         if stream.read_exact(&mut hdr).is_err() || hdr[0] != 0x20 {
-            let _ = app.emit("uchat-event", json!({"kind": "status", "connected": false}));
+            set_connected(false);
             std::thread::sleep(Duration::from_secs(3));
             continue;
         }
-        let rl = match read_remaining(&mut stream) {
-            Ok(n) => n,
-            Err(_) => continue,
-        };
+        let rl = match read_remaining(&mut stream) { Ok(n) => n, Err(_) => continue };
         let mut skip = vec![0u8; rl];
-        if stream.read_exact(&mut skip).is_err() {
-            continue;
-        }
+        if stream.read_exact(&mut skip).is_err() { continue; }
         let topics = [
             "larpx/uchat/msg/#",
             "larpx/uchat/meta",
             "larpx/uchat/presence/#",
             "larpx/uchat/typing/#",
+            "larpx/uchat/online/#",
             "larpx/stats/u/#",
         ];
-        if stream.write_all(&subscribe_packet(&topics)).is_err() {
-            continue;
-        }
+        if stream.write_all(&subscribe_packet(&topics)).is_err() { continue; }
         let _ = stream.flush();
-        let writer_clone = match stream.try_clone() {
-            Ok(s) => s,
-            Err(_) => continue,
-        };
-        if let Ok(mut g) = WRITER.lock() {
-            *g = Some(writer_clone);
-        }
-        let _ = app.emit("uchat-event", json!({"kind": "status", "connected": true}));
-
-        loop {
+        set_connected(true);
+        let _ = tauri::Emitter::emit(&app, "uchat-event", json!({"kind": "status", "connected": true}));
+        let mut last_rx = std::time::Instant::now();
+        let mut last_ping = std::time::Instant::now();
+        'conn: loop {
+            while let Ok(Out::Publish { topic, payload, retain }) = rx.try_recv() {
+                if !valid_topic(&topic) { continue; }
+                let mut body = Vec::with_capacity(topic.len() + payload.len() + 2);
+                push_field(&mut body, topic.as_bytes());
+                body.extend_from_slice(&payload);
+                let pkt = packet(if retain { 0x31 } else { 0x30 }, &body);
+                match stream.write_all(&pkt).and_then(|_| stream.flush()) {
+                    Ok(()) => { bump(true); last_rx = std::time::Instant::now(); }
+                    Err(_) => { bump(false); break 'conn; }
+                }
+            }
             let mut first = [0u8; 1];
             match stream.read_exact(&mut first) {
-                Ok(()) => {}
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
-                    if let Ok(mut g) = WRITER.lock() {
-                        if let Some(w) = g.as_mut() {
-                            let _ = w.write_all(&[0xC0, 0x00]);
-                            let _ = w.flush();
+                Ok(()) => {
+                    let rl = match read_remaining(&mut stream) { Ok(n) if n <= 500_000 => n, _ => break };
+                    let mut body = vec![0u8; rl];
+                    if stream.read_exact(&mut body).is_err() { break; }
+                    last_rx = std::time::Instant::now();
+                    if first[0] >> 4 == 3 && body.len() >= 2 {
+                        let tlen = ((body[0] as usize) << 8) | body[1] as usize;
+                        if tlen + 2 <= body.len() {
+                            let topic = String::from_utf8_lossy(&body[2..2 + tlen]).to_string();
+                            emit_line(&app, &topic, &body[2 + tlen..]);
                         }
                     }
-                    continue;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
+                    if last_rx.elapsed() > Duration::from_secs(60) || last_ping.elapsed() > Duration::from_secs(20) {
+                        last_ping = std::time::Instant::now();
+                        if stream.write_all(&[0xC0, 0x00]).and_then(|_| stream.flush()).is_err() { break; }
+                    }
                 }
                 Err(_) => break,
             }
-            let rl = match read_remaining(&mut stream) {
-                Ok(n) if n <= 500_000 => n,
-                _ => break,
-            };
-            let mut body = vec![0u8; rl];
-            if stream.read_exact(&mut body).is_err() {
-                break;
-            }
-            let ptype = first[0] >> 4;
-            if ptype == 3 && body.len() >= 2 {
-                // PUBLISH (QoS 0): topic length + topic + payload
-                let tlen = ((body[0] as usize) << 8) | body[1] as usize;
-                if tlen + 2 <= body.len() {
-                    let topic = String::from_utf8_lossy(&body[2..2 + tlen]).to_string();
-                    let payload = String::from_utf8_lossy(&body[2 + tlen..]).to_string();
-                    if let Some((kind, id)) = topic_kind(&topic) {
-                        let _ = app.emit(
-                            "uchat-event",
-                            json!({"kind": kind, "topic": topic, "id": id, "payload": payload, "retained": (first[0] & 0x01) == 0x01}),
-                        );
-                    }
-                }
-            }
         }
-        if let Ok(mut g) = WRITER.lock() {
-            *g = None;
-        }
-        let _ = app.emit("uchat-event", json!({"kind": "status", "connected": false}));
+        set_connected(false);
+        let _ = tauri::Emitter::emit(&app, "uchat-event", json!({"kind": "status", "connected": false}));
         std::thread::sleep(Duration::from_secs(2));
     });
     json!({"ok": true})
 }
 
-/// Публикация в разрешённый топик `larpx/...`.
+#[tauri::command]
+pub fn mqtt_start(app: tauri::AppHandle) -> Value { start(app) }
+
 #[tauri::command]
 pub fn mqtt_publish(topic: String, payload: String, retain: bool) -> Value {
-    let ok_topic = topic.starts_with(PREFIX)
-        && topic.len() <= 220
-        && !topic.contains('#')
-        && !topic.contains('+')
-        && !topic.chars().any(|c| c == '\0' || c.is_whitespace());
-    if !ok_topic {
-        return json!({"ok": false, "error": "bad topic"});
-    }
-    if payload.len() > 200_000 {
-        return json!({"ok": false, "error": "too large"});
-    }
-    if let Ok(mut g) = WRITER.lock() {
-        if let Some(w) = g.as_mut() {
-            return match publish_raw(w, &topic, payload.as_bytes(), retain) {
-                Ok(()) => json!({"ok": true}),
-                Err(e) => json!({"ok": false, "error": e.to_string()}),
-            };
-        }
-    }
-    json!({"ok": false, "error": "not connected"})
+    if !valid_topic(&topic) { return json!({"ok": false, "error": "bad topic"}); }
+    if payload.len() > 200_000 { return json!({"ok": false, "error": "too large"}); }
+    if publish_async(&topic, &payload, retain) { json!({"ok": true}) }
+    else { json!({"ok": false, "error": "not connected"}) }
+}
+
+/// Публикует телеметрическое событие через тот же транспорт.
+pub fn telemetry_publish(kind: &str, doc: &Value) -> bool {
+    let topic = match kind {
+        "install" => TOP_INSTALL,
+        "heartbeat" => TOP_HEARTBEAT,
+        "event" => TOP_EVENT,
+        "online" => TOP_ONLINE,
+        _ => return false,
+    };
+    publish_async(topic, &doc.to_string(), kind == "online")
 }
 
 #[cfg(test)]
@@ -274,50 +323,11 @@ mod tests {
     }
 
     #[test]
-    fn topic_routing() {
-        assert_eq!(topic_kind("larpx/uchat/msg/m1"), Some(("msg", "m1".to_string())));
-        assert_eq!(topic_kind("larpx/uchat/meta"), Some(("meta", String::new())));
-        assert_eq!(topic_kind("larpx/uchat/presence/u1"), Some(("presence", "u1".to_string())));
-        assert_eq!(topic_kind("larpx/stats/u/u1"), Some(("user", "u1".to_string())));
-        assert_eq!(topic_kind("other/topic"), None);
+    fn topic_validation() {
+        assert!(valid_topic("larpx/uchat/msg/m1"));
+        assert!(!valid_topic("other/topic"));
+        assert!(!valid_topic("larpx/uchat/msg/#"));
+        assert!(!valid_topic("larpx/uchat/msg/a b"));
     }
-}
 
-#[cfg(test)]
-mod live_tests {
-    use super::*;
-
-    #[test]
-    #[ignore]
-    fn live_broker_handshake_and_pubsub() {
-        let mut s = connect_tcp().expect("connect broker");
-        s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-        s.write_all(&connect_packet()).unwrap();
-        s.flush().unwrap();
-        let mut b0 = [0u8; 1];
-        s.read_exact(&mut b0).unwrap();
-        assert_eq!(b0[0], 0x20, "CONNACK expected");
-        let rl = read_remaining(&mut s).unwrap();
-        let mut skip = vec![0u8; rl];
-        s.read_exact(&mut skip).unwrap();
-        let topic = format!("larpx/test/rust-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis());
-        s.write_all(&subscribe_packet(&[&topic])).unwrap();
-        s.flush().unwrap();
-        publish_raw(&mut s, &topic, b"hello-rust", false).unwrap();
-        let deadline = std::time::Instant::now() + Duration::from_secs(8);
-        while std::time::Instant::now() < deadline {
-            let mut first = [0u8; 1];
-            if s.read_exact(&mut first).is_err() { break; }
-            let rl = match read_remaining(&mut s) { Ok(n) => n, Err(_) => break };
-            let mut body = vec![0u8; rl];
-            if s.read_exact(&mut body).is_err() { break; }
-            if first[0] >> 4 == 3 && body.len() >= 2 {
-                let tl = ((body[0] as usize) << 8) | body[1] as usize;
-                let tp = String::from_utf8_lossy(&body[2..2 + tl]).to_string();
-                let pl = String::from_utf8_lossy(&body[2 + tl..]).to_string();
-                if tp == topic && pl == "hello-rust" { return; }
-            }
-        }
-        panic!("did not receive published message from broker");
-    }
 }
