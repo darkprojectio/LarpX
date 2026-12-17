@@ -12,7 +12,7 @@
 - Play time tracking (minutes + last played date) and Americas window title bar with current page; Desktop\launcher\LarpXNext.exe updated.
 ## 3.9.0 — 17.12.2026
 
-- **Product telemetry like big projects**: anonymous installs and unique devices, **DAU / WAU / MAU**, peak online per hour, launcher opens, local activity by days, version and platform breakdown, runner usage and product events. Aggregates live in a daily store (`textdb.online`, `larpx_telemetry_v1_<day>`) and in retained MQTT topics under `larpx/stats/*`; the backend (`telemetry.rs`) computes the summary in parallel (up to 10 workers).
+- **Product telemetry**: anonymous installs and unique devices, **DAU / WAU / MAU**, peak online per hour, launcher opens, local activity by days, version and platform breakdown, runner usage and product events. Aggregates live in a daily store (`textdb.online`, `larpx_telemetry_v1_<day>`) and in retained MQTT topics under `larpx/stats/*`; the backend (`telemetry.rs`) computes the summary in parallel (up to 10 workers).
 - **Statistics page is now public** for every user and shows a new product-telemetry dashboard (KPI tiles, daily activity bars, hourly heartbeat chart, versions / platforms / events / runners) on top of the familiar GitHub download and repo counters.
 - **Telemetry opt-out**: Settings → Interface → "Send anonymous statistics (version, OS, runner)". Only a random equipment tag and aggregates are sent — no paths, nicknames or personal data.
 - **Install diagnostics** in Tools: checks `data/` files (ui.json, tweaks.json, lang, presets, saves, logs), active runner, game folder, Windows build and copies a JSON report to the clipboard with one click (`self_diagnostics`, `crash_summary`).
