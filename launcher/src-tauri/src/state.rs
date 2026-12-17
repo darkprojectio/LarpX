@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::sync::{Arc, Mutex};
 
-pub const APP_VERSION: &str = "3.6.6";
+pub const APP_VERSION: &str = "3.7.0";
 pub const REPO: &str = "sunsetcomp/LarpX";
 pub const FLUXER_DEFAULT: &str = "https://fluxer.gg/lwgea7Sl";
 pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
@@ -13,6 +13,7 @@ pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/d
 #[serde(default)]
 pub struct UiConfig {
     pub lang: String,
+    pub lang_migrated: bool,
     pub theme: String,
     pub sound: bool,
     pub video: bool,
@@ -31,7 +32,8 @@ pub struct UiConfig {
 impl Default for UiConfig {
     fn default() -> Self {
         Self {
-            lang: "ru".into(),
+            lang: "en".into(),
+            lang_migrated: false,
             theme: "vice".into(),
             sound: true,
             video: true,
@@ -80,7 +82,11 @@ impl AppState {
             .and_then(|s| serde_json::from_str::<UiConfig>(s.trim_start_matches('\u{feff}')).ok())
             .unwrap_or_default();
         if !["ru", "en", "de", "es"].contains(&cfg.lang.as_str()) {
-            cfg.lang = "ru".into();
+            cfg.lang = "en".into();
+        }
+        if !cfg.lang_migrated {
+            cfg.lang = "en".into();
+            cfg.lang_migrated = true;
         }
         if !["vice", "violet", "ice"].contains(&cfg.theme.as_str()) {
             cfg.theme = "vice".into();
@@ -129,7 +135,7 @@ impl AppState {
     }
 
     pub fn lang(&self) -> String {
-        self.cfg.lock().map(|c| c.lang.clone()).unwrap_or_else(|_| "ru".into())
+        self.cfg.lock().map(|c| c.lang.clone()).unwrap_or_else(|_| "en".into())
     }
 
     pub fn profile_choice(&self) -> String {
