@@ -8,7 +8,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.8.0";
+const VERSION_FALLBACK = "3.9.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -84,6 +84,13 @@ let ownerPc = false;
 let uniqueUsers: Any | null = null;
 let uniqueLoading = false;
 let statsLoading = false;
+let teleSummary: Any | null = null;
+let teleLoading = false;
+let teleEvents: Any[] = [];
+let teleError = "";
+let diagData: Any | null = null;
+let onlineNow = 0;
+let lastAutoTuneHint = "";
 let logText = "";
 let logPath = "";
 let appLogText = "";
@@ -376,6 +383,7 @@ async function startOrStop() {
         toast(t("t.game_started"), "ok");
       }
       playCue("start");
+      telemetryEvent("launch", runtimeKind || "none", String(res.kind || ""));
       if (cfg.overlay_autostart && !overlayVisible) await toggleOverlay(true);
       if (page === "home" || page === "logs") refreshLog();
     } else {
@@ -384,6 +392,7 @@ async function startOrStop() {
       };
       const key = map[res.error] || "";
       toast(key ? t(key) : String(res.error || "error"), "error");
+      telemetryEvent("error", runtimeKind || "none", String(res.error || "launch"));
       playCue("error");
     }
   } catch (e) {
@@ -431,9 +440,7 @@ function renderLogBox(id: string): string {
 
 // ---------- shell ----------
 function refreshOwnerNav() {
-  const isOwner = uchatOwner() || ownerPc;
-  document.querySelectorAll<HTMLElement>('.nav-item[data-page="stats"]').forEach((b) => { b.classList.toggle("owner-only", !isOwner); b.style.display = isOwner ? "flex" : "none"; });
-  if (page === "stats" && !isOwner) page = "home";
+  document.querySelectorAll<HTMLElement>('.nav-item[data-page="stats"]').forEach((b) => { b.classList.remove("owner-only"); b.style.display = "flex"; });
 }
 function buildShell() {
   const app = $("#app") as HTMLElement;
@@ -451,7 +458,7 @@ function buildShell() {
   ];
   const navSections: [string, string][] = [["", ""], ["play", L("Игра", "Play", "Spielen", "Jugar")], ["library", L("Библиотека", "Library", "Bibliothek", "Biblioteca")], ["community", L("Сообщество", "Community", "Community", "Comunidad")]];
   const navHtml = navSections.map(([sec, label]) => {
-    const items = nav.filter((n) => n[3] === sec).map(([pid, ic, k]) => `<button class="nav-item ${pid === page ? "active" : ""} ${pid === "stats" ? "owner-only" : ""}" data-page="${pid}"><span class="nav-ic">${ic}</span><span>${esc(t(k))}</span></button>`).join("");
+    const items = nav.filter((n) => n[3] === sec).map(([pid, ic, k]) => `<button class="nav-item ${pid === page ? "active" : ""}" data-page="${pid}"><span class="nav-ic">${ic}</span><span>${esc(t(k))}</span></button>`).join("");
     if (!items) return "";
     return `${label ? `<div class="nav-sec">${esc(label)}</div>` : ""}${items}`;
   }).join("");
@@ -629,7 +636,6 @@ async function checkUpdates(showToast = false) {
 const LOADED: Record<string, boolean> = {};
 
 async function navigate(p: string) {
-  if (p === "stats" && !(uchatOwner() || ownerPc)) { playCue("warn"); return; }
   page = p;
   document.querySelectorAll<HTMLElement>(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
   await preload(p);
@@ -645,12 +651,19 @@ async function preload(p: string) {
     } else if (p === "settings") {
       await loadProfileFromBackend();
     } else if (p === "tools") {
-      await Promise.all([loadShaders(), loadVault(), loadDisk(), loadOverlays(), loadVramProcs()]);
+      await Promise.all([loadShaders(), loadVault(), loadDisk(), loadOverlays(), loadVramProcs(), loadDiag()]);
     } else if (p === "tweaks") {
       if (tweaks.length === 0) await loadTweaks();
       await loadSetups();
     } else if (p === "stats") {
-      if (!statsData) await loadStats();
+      const jobs: Promise<any>[] = [];
+      if (!statsData || !statsData.ok) jobs.push(loadStats());
+      if (!teleSummary || !teleSummary.ok) jobs.push(loadTelemetry());
+      if (jobs.length) {
+        teleLoading = !teleSummary || !teleSummary.ok;
+        statsLoading = !statsData || !statsData.ok;
+        Promise.allSettled(jobs).then(() => { if (page === "stats") paint(false); });
+      }
     } else if (p === "logs") {
       await refreshLog();
       try { appLogText = (await invite("app_log")).text || ""; } catch { /* ignore */ }
@@ -717,7 +730,8 @@ async function loadStats() {
   statsData = sRes && sRes.status === "fulfilled" ? sRes.value : { ok: false, code: 0, error: String(sRes && sRes.reason) };
   const reg = uRes && uRes.status === "fulfilled" ? uRes.value : null;
   const regCount = reg && reg.ok ? Number(reg.count || 0) : 0;
-  const liveCount = Math.max(uchatUsers.size, regCount);
+  const teleCount = teleSummary && teleSummary.ok ? Number(teleSummary.total_unique || 0) : 0;
+  const liveCount = Math.max(uchatUsers.size, regCount, teleCount);
   uniqueUsers = liveCount > 0 ? { ok: true, count: liveCount } : (reg || { ok: false, error: String(uRes && uRes.reason) });
   statsLoading = false;
   uniqueLoading = false;
@@ -766,7 +780,6 @@ function bindPage() {
 
 async function remount() {
   buildShell();
-  startUchatRealtime().catch(() => {});
   await navigate(page);
 }
 
@@ -799,7 +812,7 @@ function dedupRunners(list: Any[]): Any[] {
 function portAvatar(r: Any): string {
   const hay = (String(r && r.path || "") + " " + String(r && r.name || "")).toLowerCase();
   if (hay.includes("pivo")) return "/media/ports/pivo.svg";
-  if (hay.includes("vodka")) return "/media/ports/vodka.svg";
+  if (hay.includes("vodka")) return "/media/ports/vodka.png";
   if (hay.includes("cnf")) return "/media/ports/cnf.svg";
   if (hay.includes("larp")) return "/media/ports/larpcity.svg";
   return "/media/ports/generic.svg";
@@ -1204,7 +1217,11 @@ function renderSettings(): string {
             <button class="qbtn" data-q="balance"><b>${esc(t("quick.bal"))}</b><span>40 fps · 3000 MB · DLSS quality · −1</span></button>
             <button class="qbtn" data-q="quality"><b>${esc(t("quick.qual"))}</b><span>60 fps · 5000 MB · DLSS quality · full</span></button>
           </div>
-          <div class="hint">${esc(t("profile.note"))}</div>
+          <div class="row-btns" style="margin-top:12px">
+            <button class="btn primary glow" id="btnAutoTune" title="${esc(L("Подберёт пресет по видеокарте и оперативной памяти", "Picks a preset from your GPU and RAM", "Wählt ein Preset anhand von GPU und RAM", "Elige un preset según tu GPU y RAM"))}">⚡ ${esc(L("Автопилот настроек", "Auto-tune settings", "Auto-Tuning", "Ajuste automático"))}</button>
+          </div>
+          <div class="hint" id="autoTuneHint" style="margin-top:8px">${esc(lastAutoTuneHint || "")}</div>
+          <div class="hint" style="margin-top:6px">${esc(t("profile.note"))}</div>
         </div>`;
   const lookCard = `<div class="card behavior-card">
           <div class="card-head"><h3>${esc(t("set.behavior"))}</h3></div>
@@ -1226,6 +1243,7 @@ function renderSettings(): string {
           <label class="checkline"><input type="checkbox" id="chkOvAuto" ${cfg.overlay_autostart ? "checked" : ""}/> <span>${esc(t("set.overlay_auto"))}</span></label>
           <label class="checkline"><input type="checkbox" id="chkPriority" ${cfg.launch_priority ? "checked" : ""}/> <span>${esc(t("set.priority"))}</span></label>
           <label class="checkline"><input type="checkbox" id="chkNotify" ${cfg.notify !== false ? "checked" : ""}/> <span>${esc(t("hint.notify"))}</span></label>
+          <label class="checkline"><input type="checkbox" id="chkTelemetry" ${cfg.telemetry !== false ? "checked" : ""}/> <span>${esc(L("Отправлять анонимную статистику (версия, ОС, раннер)", "Send anonymous statistics (version, OS, runner)", "Anonyme Statistik senden (Version, OS, Runner)", "Enviar estadísticas anónimas (versión, SO, runner)"))}</span></label>
           <div class="row-btns" style="justify-content:flex-start;margin-top:12px">
             <button class="btn ${overlayVisible ? "primary" : "ghost"}" id="btnOverlaySettings" data-overlay-btn>${esc(t(overlayVisible ? "ov.hide" : "ov.show"))}</button>
           </div>
@@ -1333,6 +1351,7 @@ function bindSettings() {
   bindChk("#chkOvAuto", "overlay_autostart");
   bindChk("#chkPriority", "launch_priority");
   bindChk("#chkNotify", "notify");
+  bindChk("#chkTelemetry", "telemetry", (v) => { if (v) { teleBooted = false; telemetryBoot(); telemetryHeartbeat(); } else { telemetryStop(); } });
   const bindPal = (id: string, key: "accent" | "accent2" | "bg") => {
     const el = $(id) as HTMLInputElement | null;
     el?.addEventListener("input", async () => {
@@ -1368,6 +1387,34 @@ function bindSettings() {
     paint(false);
   });
   $("#btnOverlaySettings")?.addEventListener("click", async () => { await toggleOverlay(); });
+  $("#btnAutoTune")?.addEventListener("click", async () => {
+    try {
+      const info = await invite("system_info");
+      const g = info.gpu || {};
+      const vram = g.ok ? Number(g.vram_gb || 0) : 0;
+      const ram = Number(info.ram_total_gb || 0);
+      const sets: Record<string, Any> = {
+        speed: { fps: "60", budget: 2200, upscaler: "dlss", mode: "performance", fg: "2x", gen: "dlss", reflex: "boost", tex: "2 levels down" },
+        balance: { fps: "40", budget: 3000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "1 level down" },
+        quality: { fps: "60", budget: 5000, upscaler: "dlss", mode: "quality", fg: "2x", gen: "dlss", reflex: "boost", tex: "full" },
+      };
+      let key: "speed" | "balance" | "quality" = "balance";
+      if (vram >= 11 && ram >= 30) key = "quality";
+      else if (vram >= 7 && ram >= 14) key = "balance";
+      else if (vram > 0 || ram > 0) key = "speed";
+      else key = "balance";
+      Object.assign(profile, sets[key]);
+      await saveProfileFlow(true);
+      telemetryEvent("autotune", runtimeKind || "none", key);
+      const label = key === "speed" ? t("quick.max") : key === "balance" ? t("quick.bal") : t("quick.qual");
+      const hint = `${L("Видеокарта", "GPU", "Grafikkarte", "GPU")}: ${g.ok ? g.name : "—"} · VRAM ${vram ? vram + " GB" : "—"} · RAM ${ram ? ram + " GB" : "—"} → ${label}`;
+      lastAutoTuneHint = hint;
+      toast(L("Автопилот: применён пресет ", "Auto-tune: preset applied ", "Auto-Tuning: Preset angewendet ", "Ajuste automático: preset aplicado ") + label, "ok");
+      playCue("ok");
+      paint(false);
+      const h = $("#autoTuneHint"); if (h) h.textContent = hint;
+    } catch (e) { toast(String(e), "error"); }
+  });
   document.querySelectorAll<HTMLSelectElement>("select[data-xfield]").forEach((sel) => {
     sel.addEventListener("change", () => {
       if (!profile.extra || typeof profile.extra !== "object") profile.extra = {};
@@ -1474,6 +1521,7 @@ function renderTools(): string {
   const crashLogHtml = crashLog.length ? `<pre class="logbox small-box">${esc(crashLog.join("\r\n"))}</pre>` : "";
   return `<section class="page">
     <div class="page-head"><div><h1 class="page-title">${esc(t("tools.title"))}</h1></div></div>
+    ${renderDiagCard()}
     <div class="grid-2 tools-grid">
       <div class="card">
         <div class="card-head"><h3>${esc(t("sh.title"))}</h3><div class="row-btns">
@@ -1538,6 +1586,7 @@ function renderTools(): string {
 
 function bindTools() {
   const rerender = () => paint(false);
+  bindDiag();
   $("#btnShRescan")?.addEventListener("click", async () => { await loadShaders(); rerender(); });
   const importShaders = async (which: string) => {
     const ds = ($("#chkDstorage") as HTMLInputElement | null)?.checked ?? true;
@@ -1837,6 +1886,72 @@ function bindTweaks() {
   bindSetups();
 }
 
+// ---------- TELEMETRY (продуктовая статистика) ----------
+function teleNum(n: any): string { const v = Number(n || 0); try { return v.toLocaleString(getLang()); } catch { return String(v); } }
+
+function teleBar(rows: { k: string; n: number }[], iKey: string): string {
+  if (!rows || !rows.length) return `<div class="hint">${esc(L("Пока нет данных — появятся по мере запусков.", "No data yet — it appears as users run the launcher.", "Noch keine Daten — sie erscheinen mit den Starts.", "Aún no hay datos — aparecen con los inicios."))}</div>`;
+  const top = rows.slice(0, 8);
+  const max = Math.max(1, ...top.map((r) => r.n));
+  return top.map((r) => `<div class="tele-bar"><span class="tele-k">${esc(String(r.k).split("|")[0])}</span><span class="tele-track"><i style="width:${Math.max(3, Math.round((r.n / max) * 100))}%"></i></span><b>${esc(teleNum(r.n))}</b></div>`).join("");
+}
+
+function renderTelemetryCard(): string {
+  onlineNow = uchatOnlineCount();
+  if (teleLoading && !teleSummary) return `<div class="card tele-card"><div class="hint">${esc(t("st.loading"))}</div></div>`;
+  if (!teleSummary || !teleSummary.ok) {
+    return `<div class="card tele-card"><div class="card-head"><h3>${esc(L("Продуктовая статистика", "Product telemetry", "Produkt-Telemetrie", "Telemetría de producto"))}</h3></div>
+      <div class="warn-block">${esc(teleError || L("Сводка временно недоступна.", "Summary is temporarily unavailable.", "Zusammenfassung vorübergehend nicht verfügbar.", "Resumen no disponible temporalmente."))}</div></div>`;
+  }
+  const T = teleSummary;
+  const kpi = (label: string, val: any, sub = "") => `<div class="tele-kpi"><div class="tele-kpi-v">${esc(teleNum(val))}</div><div class="tele-kpi-k">${esc(label)}</div>${sub ? `<div class="tele-kpi-s">${esc(sub)}</div>` : ""}</div>`;
+  const kpis = [
+    kpi(L("Уникальных устройств", "Unique devices", "Geräte insgesamt", "Dispositivos únicos"), T.total_unique, L("за всё время", "all time", "gesamt", "histórico")),
+    kpi("DAU", T.dau, L("активных сегодня", "active today", "heute aktiv", "activos hoy")),
+    kpi("WAU", T.wau, L("за 7 дней", "last 7 days", "7 Tage", "7 días")),
+    kpi("MAU", T.mau, L("за 30 дней", "last 30 days", "30 Tage", "30 días")),
+    kpi(L("Установок", "Installs", "Installationen", "Instalaciones"), T.total_installs, L("устройств с установкой", "devices installed", "Geräte", "dispositivos")),
+    kpi(L("Запусков лаунчера", "Launcher opens", "Starts des Launchers", "Aperturas"), T.opens, L("за период", "in period", "im Zeitraum", "en el período")),
+    kpi(L("Пик онлайн/час", "Peak online/hour", "Spitzen online/Std.", "Pico en línea/h"), T.peak_hour, L("по heartbeat", "by heartbeat", "per Heartbeat", "por heartbeat")),
+    kpi(L("Онлайн сейчас", "Online now", "Jetzt online", "En línea ahora"), onlineNow, L("присутствие в чате", "chat presence", "Chat-Präsenz", "presencia en chat")),
+  ].join("");
+  const days: Any[] = T.per_day || [];
+  const maxD = Math.max(1, ...days.map((d) => Number(d.users || 0)));
+  const dayBars = days.map((d, i) => {
+    const showLabel = days.length <= 14 || i % 5 === 0 || i === days.length - 1;
+    return `<div class="tele-day" title="${esc(d.date)} · ${esc(teleNum(d.users))} · ${esc(teleNum(d.opens))}">
+      <div class="tele-day-bar" style="height:${Math.max(4, Math.round((Number(d.users || 0) / maxD) * 100))}%"></div>
+      <span>${showLabel ? esc(String(d.date || "").slice(8, 10)) : ""}</span></div>`;
+  }).join("");
+  const series: Any[] = (T.online_series || []).slice(-24);
+  const maxS = Math.max(1, ...series.map((x) => Number(x.n || 0)));
+  const spark = series.length > 0
+    ? `<svg class="tele-spark" viewBox="0 0 240 48" preserveAspectRatio="none">${(() => {
+        const n = series.length;
+        const y1 = 46 - (Number(series[0].n || 0) / maxS) * 42;
+        const pts = n === 1
+          ? `0,${y1} 240,${y1}`
+          : series.map((x, i) => `${(i / (n - 1)) * 240},${46 - (Number(x.n || 0) / maxS) * 42}`).join(" ");
+        return `<polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke" /><polygon points="0,48 ${pts} 240,48" fill="currentColor" opacity="0.12" />`;
+      })()}</svg>`
+    : `<div class="hint">${esc(L("График появится после первого heartbeat.", "The chart appears after the first heartbeat.", "Das Diagramm erscheint nach dem ersten Heartbeat.", "El gráfico aparece tras el primer heartbeat."))}</div>`;
+  return `<div class="card tele-card">
+    <div class="card-head"><h3>${esc(L("Продуктовая статистика", "Product telemetry", "Produkt-Telemetrie", "Telemetría de producto"))}</h3>
+      <span class="tele-chip">${esc(L("анонимно", "anonymous", "anonym", "anónimo"))}</span></div>
+    <div class="tele-kpis">${kpis}</div>
+    <div class="tele-grid">
+      <div class="tele-panel"><div class="tele-title">${esc(L("Активные устройства по дням", "Active devices per day", "Aktive Geräte pro Tag", "Dispositivos activos por día"))}</div><div class="tele-days">${dayBars || `<div class="hint">—</div>`}</div></div>
+      <div class="tele-panel"><div class="tele-title">${esc(L("Heartbeat по часам (последние 24 ч)", "Hourly heartbeats (last 24 h)", "Heartbeats pro Stunde (24 h)", "Heartbeats por hora (24 h)"))}</div>${spark}
+        <div class="tele-broker">${esc("MQTT")}: <b class="${T.broker && T.broker.connected ? "ok" : "bad"}">${T.broker && T.broker.connected ? L("подключён", "connected", "verbunden", "conectado") : L("офлайн", "offline", "offline", "sin conexión")}</b> · ${esc(L("отправлено", "sent", "gesendet", "enviados"))}: ${esc(teleNum(T.broker && T.broker.sent))}</div></div>
+      <div class="tele-panel"><div class="tele-title">${esc(L("Версии", "Versions", "Versionen", "Versiones"))}</div>${teleBar(T.versions || [], "v")}</div>
+      <div class="tele-panel"><div class="tele-title">${esc(L("Платформы", "Platforms", "Plattformen", "Plataformas"))}</div>${teleBar(T.platforms || [], "o")}</div>
+      <div class="tele-panel"><div class="tele-title">${esc(L("События", "Events", "Ereignisse", "Eventos"))}</div>${teleBar((T.events || []).slice(0, 12), "e")}</div>
+      <div class="tele-panel"><div class="tele-title">${esc(L("Раннеры (запуски)", "Runners (launches)", "Runner (Starts)", "Runners (inicios)"))}</div>${teleBar(T.runners || [], "r")}</div>
+    </div>
+    <div class="hint">${esc(L("Собирается только случайный equipment-tag и агрегаты (версия, ОС, раннер, события). Отправку можно выключить в Настройках → Телеметрия.", "Only a random equipment tag and aggregates are collected (version, OS, runner, events). You can disable sending in Settings → Telemetry.", "Erfasst werden nur ein zufälliges Geräte-Tag und Aggregate (Version, OS, Runner, Ereignisse). Abschalten unter Einstellungen → Telemetrie.", "Solo se recogen un tag aleatorio del equipo y agregados (versión, SO, runner, eventos). Se puede desactivar en Ajustes → Telemetría."))}</div>
+  </div>`;
+}
+
 // ---------- STATS ----------
 function renderStats(): string {
   let body = "";
@@ -1854,23 +1969,98 @@ function renderStats(): string {
       <div class="hint">${esc(t("st.repo", { s: statsData.stars, f: statsData.forks, i: statsData.issues }))}</div>
       <div class="stats-list">${rows}</div>`;
   }
-  const uniq = uniqueLoading ? "…" : (uniqueUsers && uniqueUsers.ok ? String(uniqueUsers.count) : "—");
+  const uniq = uniqueLoading ? "…" : (uniqueUsers && uniqueUsers.ok ? String(uniqueUsers.count) : (teleSummary && teleSummary.ok ? teleNum(teleSummary.total_unique) : "—"));
   body = `<div class="stat-total stat-users">${esc(t("st.unique", { n: uniq }))}</div><div class="hint">${esc(t("st.unique_hint"))}</div>` + body;
   return `<section class="page">
     <div class="page-head"><div><h1 class="page-title">${esc(t("st.title"))}</h1><div class="page-sub">${esc(t("st.hint"))}</div></div>
       <div class="head-actions"><button class="btn primary" id="btnStatsRefresh">${esc(t("st.refresh"))}</button></div></div>
+    ${renderTelemetryCard()}
     <div class="card">${body}
       <div class="hint">${esc(t("st.local", { l: cfg.launches || 0, s: cfg.sessions || 0 }))}</div>
     </div>
   </section>`;
 }
 
+async function loadTelemetry(force = false) {
+  if (cfg.telemetry === false) { teleSummary = { ok: false }; teleError = L("Телеметрия выключена в настройках.", "Telemetry is disabled in settings.", "Telemetrie ist deaktiviert.", "La telemetría está desactivada."); return; }
+  teleLoading = true;
+  try {
+    teleSummary = await invite("telemetry_summary", { days: 30, force });
+    teleError = "";
+  } catch (e) {
+    teleError = String(e);
+    if (!teleSummary || !teleSummary.ok) teleSummary = { ok: false };
+  }
+  teleLoading = false;
+}
+
 function bindStats() {
   $("#btnStatsRefresh")?.addEventListener("click", async () => {
     paint(false);
-    await loadStats();
+    await Promise.all([loadStats(), loadTelemetry(true)]);
     paint(false);
   });
+}
+
+// ---------- ТЕЛЕМЕТРИЯ: отправка ----------
+let teleBooted = false;
+let teleHeartbeatTimer: any = null;
+async function telemetrySend(cmd: string, args: Any): Promise<Any> {
+  if (!cfg || cfg.telemetry === false) return {};
+  try { return await invite(cmd, args); } catch { return {}; }
+}
+async function telemetryBoot() {
+  if (teleBooted) return;
+  teleBooted = true;
+  if (cfg.telemetry === false) return;
+  const tag = deviceId();
+  const first = (() => { try { const f = localStorage.getItem("larpx.tele.installed") === "1"; if (!f) localStorage.setItem("larpx.tele.installed", "1"); return !f; } catch { return false; } })();
+  const r = await telemetrySend("telemetry_register", { tag, appVersion: version, os: platformOs(), arch: "x64", first });
+  if (r && r.ok) {
+    try { localStorage.setItem("larpx.tele.installed", "1"); } catch { /* ignore */ }
+    uniqueUsers = { ok: true, count: Number(r.total || 0) };
+  }
+  if (teleHeartbeatTimer) clearInterval(teleHeartbeatTimer);
+  teleHeartbeatTimer = setInterval(() => { if (!document.hidden && cfg.telemetry !== false) telemetryHeartbeat(); }, 10 * 60 * 1000);
+}
+function telemetryHeartbeat() {
+  if (!cfg || cfg.telemetry === false) return;
+  telemetrySend("telemetry_heartbeat", { tag: deviceId(), appVersion: version, os: "", arch: "x64" });
+}
+function telemetryStop() { if (teleHeartbeatTimer) { clearInterval(teleHeartbeatTimer); teleHeartbeatTimer = null; } }
+function telemetryEvent(name: string, runner = "", extra = "") {
+  if (!cfg || cfg.telemetry === false) return;
+  telemetrySend("telemetry_event", { tag: deviceId(), name, runner, extra: extra || null });
+}
+function platformOs(): string { return ""; }
+
+// ---------- ДИАГНОСТИКА УСТАНОВКИ ----------
+function renderDiagCard(): string {
+  const d = diagData;
+  if (!d) return "";
+  if (!d.ok) return `<div class="card diag-card"><div class="card-head"><h3>${esc(L("Диагностика установки", "Install diagnostics", "Installationsdiagnose", "Diagnóstico"))}</h3></div><div class="warn-block">${esc(String(d.error || "?"))}</div></div>`;
+  const checks = (d.checks || []).map((c: Any) => `<span class="diag-chip ${c.ok ? "ok" : "bad"}">${c.ok ? "✓" : "✕"} ${esc(c.name)}</span>`).join("");
+  const copyBtn = `<button class="btn ghost" id="btnDiagCopy">${esc(L("Скопировать отчёт", "Copy report", "Bericht kopieren", "Copiar informe"))}</button>`;
+  return `<div class="card diag-card">
+    <div class="card-head"><h3>${esc(L("Диагностика установки", "Install diagnostics", "Installationsdiagnose", "Diagnóstico de instalación"))}</h3>${copyBtn}</div>
+    <div class="diag-row"><span>${esc(L("Версия", "Version", "Version", "Versión"))}</span><b>v${esc(d.version || version)}</b></div>
+    <div class="diag-row"><span>${esc(L("Система", "System", "System", "Sistema"))}</span><b>${esc(d.os || "")}</b></div>
+    <div class="diag-row"><span>${esc(L("Раннер", "Runner", "Runner", "Runner"))}</span><b>${esc(d.runtime_kind || "none")} · ${esc(d.runtime || "—")}</b></div>
+    <div class="diag-row"><span>${esc(L("Папка игры", "Game folder", "Spielordner", "Carpeta del juego"))}</span><b>${esc(d.game_dir || "—")} ${d.game_ok ? "✓" : "✕"}</b></div>
+    <div class="diag-chips">${checks}</div>
+    <div class="hint">${esc(L("Отчёт содержит только пути и версии — без личных данных.", "The report contains only paths and versions — no personal data.", "Der Bericht enthält nur Pfade und Versionen — keine persönlichen Daten.", "El informe solo contiene rutas y versiones — sin datos personales."))}</div>
+  </div>`;
+}
+function bindDiag() {
+  $("#btnDiagCopy")?.addEventListener("click", async () => {
+    const d = diagData; if (!d) return;
+    const text = JSON.stringify({ version: d.version, os: d.os, arch: d.arch, runtime_kind: d.runtime_kind, runtime: d.runtime, game_dir: d.game_dir, game_ok: d.game_ok, checks: d.checks, data: d.data }, null, 2);
+    try { await navigator.clipboard.writeText(text); toast(L("Отчёт скопирован в буфер обмена.", "Report copied to clipboard.", "Bericht in die Zwischenablage kopiert.", "Informe copiado al portapapeles."), "ok"); }
+    catch (e) { toast(String(e), "error"); }
+  });
+}
+async function loadDiag() {
+  try { diagData = await invite("self_diagnostics"); } catch (e) { diagData = { ok: false, error: String(e) }; }
 }
 
 // ---------- LOGS ----------
@@ -2400,6 +2590,12 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
+  { v: "3.9.0", d: "17.12.2026", items: [
+    L("Продуктовая телеметрия как у крупных проектов: установки, уникальные устройства, DAU/WAU/MAU, онлайн по часам, версии, платформы, раннеры и события — на странице «Статистика»", "Big-project product telemetry: installs, unique devices, DAU/WAU/MAU, hourly online, versions, platforms, runners and events on the Statistics page", "Produkt-Telemetrie wie bei großen Projekten: Installationen, eindeutige Geräte, DAU/WAU/MAU, Online pro Stunde, Versionen, Plattformen, Runner und Ereignisse auf der Statistikseite", "Telemetría de producto como grandes proyectos: instalaciones, dispositivos únicos, DAU/WAU/MAU, en línea por hora, versiones, plataformas, runners y eventos en Estadísticas"),
+    L("Отправку статистики можно выключить в Настройках → Интерфейс; собираются только анонимный тег и агрегаты", "Telemetry can be turned off in Settings → Interface; only an anonymous tag and aggregates are collected", "Telemetrie ist abschaltbar unter Einstellungen → Oberfläche; erfasst werden nur ein anonymes Tag und Aggregate", "La telemetría se puede desactivar en Ajustes → Interfaz; solo se recogen un tag anónimo y agregados"),
+    L("Диагностика установки в «Инструментах»: проверка файлов, пути, версия Windows и копирование отчёта одним кликом", "Install diagnostics in Tools: file checks, paths, Windows version and one-click report copy", "Installationsdiagnose in Werkzeuge: Dateiprüfung, Pfade, Windows-Version und Bericht mit einem Klick kopieren", "Diagnóstico de instalación en Herramientas: comprobación de archivos, rutas, versión de Windows y copia del informe en un clic"),
+    L("Автопилот настроек: подбор пресета по видеокарте и объёму ОЗУ; починен запуск VODKA (не учитывался в статистике запусков), сетевой слой для ИИ и отзывов, стабильность MQTT", "Auto-tune settings: preset picked from GPU and RAM; fixed VODKA launches not counted in stats, unified network layer for AI/feedback, MQTT reconnect stability", "Auto-Tuning: Preset nach GPU und RAM; VODKA-Starts werden gezählt, einheitliche Netzwerkschicht für KI/Feedback, stabile MQTT-Verbindung", "Ajuste automático: preset según GPU y RAM; corregidos los inicios de VODKA en las estadísticas, capa de red unificada para IA/feedback y estabilidad MQTT")
+  ] },
   { v: "3.8.0", d: "17.12.2026", items: [
     L("Новый интерфейс в духе Americas Launcher: сайдбар с секциями Play / Library / Community, главная с лентой раннеров и крупной карточкой активного раннера", "New interface inspired by Americas Launcher: sidebar with Play / Library / Community sections, a home page with a runner rail and a large active-runner hero card", "Neue Oberfläche im Stil von Americas Launcher: Seitenleiste mit Play / Library / Community, Startseite mit Runner-Leiste und großer Hero-Karte des aktiven Runners", "Nueva interfaz inspirada en Americas Launcher: barra lateral con secciones Play / Library / Community, inicio con lista de runners y gran tarjeta del runner activo"),
     L("Настройки переехали в левое меню разделов: Game profile, Quick presets, Interface, Folders, Extra settings", "Settings now use a left section menu: Game profile, Quick presets, Interface, Folders, Extra settings", "Einstellungen mit linkem Bereichsmenü: Game profile, Quick presets, Interface, Folders, Extra settings", "Ajustes con menú de secciones a la izquierda: Game profile, Quick presets, Interface, Folders, Extra settings"),
@@ -2546,8 +2742,8 @@ function uchatOnEvent(ev: Any): void {
     uchatConnected = !!ev.connected;
     if (uchatConnected) {
       uchatUsers.set(deviceId(), Date.now());
-      uniqueUsers = { ok: true, count: uchatUsers.size };
       uchatPub(`larpx/stats/u/${deviceId()}`, "1", true);
+      uniqueUsers = { ok: true, count: Math.max(uchatUsers.size, Number(teleSummary?.total_unique || 0), uniqueUsers && uniqueUsers.ok ? Number(uniqueUsers.count || 0) : 0) };
       const meS = uchatMe(); if (meS) uchatPing(false);
       if (page === "stats" && !statsLoading) paint(false);
     }
@@ -2602,7 +2798,7 @@ function uchatOnEvent(ev: Any): void {
   if (kind === "user") {
     const uid = String(ev.id || "");
     if (ev.payload) uchatUsers.set(uid, Date.now()); else uchatUsers.delete(uid);
-    uniqueUsers = { ok: true, count: uchatUsers.size };
+    uniqueUsers = { ok: true, count: Math.max(uchatUsers.size, Number(teleSummary?.total_unique || 0)) };
     if (page === "stats") paint(false);
     return;
   }
@@ -2629,10 +2825,26 @@ function uchatPing(typing: boolean): void {
 async function startUchatRealtime(): Promise<void> {
   if (uchatMqttBound) return;
   uchatMqttBound = true;
-  try { await listen("uchat-event", (e: Any) => uchatOnEvent(e && e.payload ? e.payload : e)); } catch { /* ignore */ }
+  try { await listen("uchat-event", (e: Any) => {
+    const p = e && e.payload ? e.payload : e;
+    uchatOnEvent(p);
+    // Присутствие: после подключения/реконнекта и периодически.
+    if (p && p.kind === "status" && p.connected) { uchatPing(false); }
+  }); } catch { /* ignore */ }
   try { await invite("mqtt_start"); } catch { /* ignore */ }
   try { await invite("mqtt_publish", { topic: `larpx/stats/u/${deviceId()}`, payload: "1", retain: true }); } catch { /* ignore */ }
-}function uchatOnlineCount(): number { const now = Date.now(); return Object.values(uchatPres).filter((v: any) => v && now - Number(v.ts || 0) < 35000).length; }
+  if (presenceTimer) clearInterval(presenceTimer);
+  presenceTimer = setInterval(() => { if (!document.hidden) uchatPing(false); }, 15000);
+}
+let presenceTimer: any = null;
+function uchatOnlineCount(): number {
+  const now = Date.now();
+  const pres = Object.values(uchatPres || {}).filter((v: any) => v && now - Number(v.ts || 0) < 35000);
+  const seen = new Set(pres.map((v: any) => String(v.uid || v.nick || "")));
+  if (uchatConnected && !seen.has(String(uchatMe()?.uid || ""))) return pres.length + 1;
+  if (uchatConnected && !uchatMe()) return pres.length + 1;
+  return pres.length;
+}
 function uchatTypingNames(me: Any): string[] { const now = Date.now(); return Object.values(uchatTyp).filter((v: any) => v && v.nick && now - Number(v.ts || 0) < 5000 && (!me || v.nick !== me.nick)).map((v: any) => String(v.nick)).slice(0, 3); }
 function uchatFirstTs(uid: string): number { let m = 9e15; for (const x of (uchatData.msgs || [])) if (x.uid === uid && x.ts < m) m = x.ts; return m === 9e15 ? Date.now() : m; }
 function ucBadge(uid: string, role: string, nick = ""): string {
@@ -3156,6 +3368,8 @@ async function boot() {
   window.addEventListener("focus", async () => { if (updateInfo.kind === "done" && !updateInfo.has) { await checkUpdates(false); if (updateInfo.has) showUpdateModal(); } });
   try { const gs = await invite("game_status"); await handleGameStatus(gs); } catch { /* ignore */ }
   startupNotifications();
+  telemetryBoot();
+  startUchatRealtime().catch(() => {});
   setInterval(async () => {
     if (document.hidden) return;
     try { const gs = await invite("game_status"); await handleGameStatus(gs); } catch { /* ignore */ }
