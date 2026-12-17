@@ -1,4 +1,4 @@
-﻿# LarpX Next 3.9.0
+﻿# LarpX Next 4.0.0
 
 ![LarpX Next — main window](screenshot-home.png)
 
@@ -47,6 +47,7 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - **Install diagnostics & auto-tune**: one-click checks of the data files, runner, game folder and Windows build with a copyable report; auto-tune picks Speed / Balance / Quality from GPU VRAM and RAM.
 - **Privacy**: telemetry is anonymous (random equipment tag + aggregates only) and can be switched off in Settings → Interface.
 - **VODKA design mode**: one click in Settings → Interface → Interface design switches the whole launcher to the VODKA launcher look (black canvas, icon rail, flat rows, big white Play button) while keeping the LarpX name and every LarpX feature.
+- **Americas Launcher theme**: Settings → Interface → Interface design → **Americas** — dark sidebar layout with Home (Quick Play hero, Recommended Runners, Play time, Planned Updates), Play → Launch → Larp Based / Darner runner setup page with runner cards, console toggle and command box.
 
 ## Data & Security
 - Data is stored next to the app in `data/`: `ui.json`, `tweaks.json`, `presets/`, `saves/`, `lang/`, `logs/`, `backup/`.
