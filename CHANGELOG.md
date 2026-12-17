@@ -1,5 +1,20 @@
-# Changelog
+﻿# Changelog
 
+## 3.9.0 — 17.12.2026
+
+- **Product telemetry like big projects**: anonymous installs and unique devices, **DAU / WAU / MAU**, peak online per hour, launcher opens, local activity by days, version and platform breakdown, runner usage and product events. Aggregates live in a daily store (`textdb.online`, `larpx_telemetry_v1_<day>`) and in retained MQTT topics under `larpx/stats/*`; the backend (`telemetry.rs`) computes the summary in parallel (up to 10 workers).
+- **Statistics page is now public** for every user and shows a new product-telemetry dashboard (KPI tiles, daily activity bars, hourly heartbeat chart, versions / platforms / events / runners) on top of the familiar GitHub download and repo counters.
+- **Telemetry opt-out**: Settings → Interface → "Send anonymous statistics (version, OS, runner)". Only a random equipment tag and aggregates are sent — no paths, nicknames or personal data.
+- **Install diagnostics** in Tools: checks `data/` files (ui.json, tweaks.json, lang, presets, saves, logs), active runner, game folder, Windows build and copies a JSON report to the clipboard with one click (`self_diagnostics`, `crash_summary`).
+- **Auto-tune settings** in Settings → Quick presets: picks Speed / Balance / Quality from the detected GPU VRAM and RAM and applies it in one click.
+- **Site improvements**: the GitHub Pages site now has a "Launcher users" panel fed from the same anonymous aggregates (stats.json is enriched by `update-stats.mjs`); deployments also trigger on new releases.
+- **Fixes & infrastructure**:
+  - VODKA launches are now counted in the launch/session counters (previously only larpcity and direct launches were counted).
+  - Unified network layer: AI chat, AnyModel and feedback now use `net::client` (forced IPv4), fixing timeouts for providers with broken IPv6.
+  - MQTT client reworked: queued publishing, ping keepalive, reconnects, and consolidated transport for chat, presence and telemetry; fixed self-presence pings (presence is refreshed every 15 s so users are counted online correctly).
+  - `windows_version()` reports Windows 11 correctly (build parsed from the third version segment).
+  - `quick_metrics` command for lightweight CPU/RAM sampling; `bump-version.mjs` now updates Cargo.lock and packages.yml too; CI extended with concurrency, cache, Node syntax checks, clippy; workflows `pages.yml` and `packages.yml` added to the repository.
+  - 14 Rust unit tests (telemetry aggregation, date formatting, tag validation, MQTT topic checks, update URLs, users storage, network helpers).
 ## 3.8.0 — 17.12.2026
 
 - **New interface inspired by Americas Launcher**: sidebar split into **Play / Library / Community** sections; the home page now has a runner rail on the left and a large hero card of the active runner (status, settings pills, launch/TURBO/overlay buttons) with the log and links underneath.
@@ -99,3 +114,4 @@
 - Built-in AI chat with PC diagnostics, in-game overlay, loading splash, notifications.
 - Settings, disks, game and runner discovery, 341 tweaks, presets, dark themes.
 - Auto-updates, news feed, logs and statistics.
+
