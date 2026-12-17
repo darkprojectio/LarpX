@@ -2,3 +2,6 @@
 *.ps1 linguist-detectable=false
 *.png binary
 *.exe binary
+# Rust backend and TypeScript frontend are both counted normally
+*.rs linguist-detectable=true
+*.ts linguist-detectable=true
