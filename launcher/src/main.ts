@@ -8,7 +8,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "3.6.6";
+const VERSION_FALLBACK = "3.7.0";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -23,7 +23,7 @@ function L(ru: string, en: string, de: string, es: string): string {
 }
 
 const FLUXER_URL = "https://fluxer.gg/lwgea7Sl";
-let cfg: Any = { lang: "ru", theme: "vice", sound: true, video: true, notify: true, overlay: false, overlay_autostart: true, launch_priority: false, ai_provider: "auto", runtime: "", launches: 0, sessions: 0, profile: "s", fluxer: FLUXER_URL };
+let cfg: Any = { lang: "en", theme: "vice", sound: true, video: true, notify: true, overlay: false, overlay_autostart: true, launch_priority: false, ai_provider: "auto", runtime: "", launches: 0, sessions: 0, profile: "s", fluxer: FLUXER_URL };
 let version = VERSION_FALLBACK;
 let runners: Any[] = [];
 let runtime = "";
@@ -2131,14 +2131,14 @@ const TECH_RE = /(fps|пк|комп|видеокарт|gpu|cpu|ram|vram|озу|�
 function chatGuard(q: string): string | null {
   const now = Date.now();
   while (chatTimes.length && now - chatTimes[0] > 60000) chatTimes.shift();
-  if (chatTimes.length && now - chatTimes[chatTimes.length - 1] < 2000) return L("Слишком часто! Подожди пару секунд и повтори.", "Too fast! Wait a couple of seconds.", "Zu schnell! Warte kurz.", "¡Demasiado rápido! Espera un par de segundos.");
-  if (chatTimes.length >= 10) return L("Слишком много сообщений за минуту. Перерыв 30 секунд.", "Too many messages per minute. Pause 30 seconds.", "Zu viele Nachrichten pro Minute. 30 Sekunden Pause.", "Demasiados mensajes por minuto. Pausa 30 segundos.");
+  if (chatTimes.length && now - chatTimes[chatTimes.length - 1] < 2000) return L("Слишком часто! Подожди пару секунд и повтори.", "Too fast! Wait a couple of seconds and try again.", "Zu schnell! Warte kurz.", "¡Demasiado rápido! Espera un par de segundos.");
+  if (chatTimes.length >= 10) return L("Слишком много сообщений за минуту. Перерыв 30 секунд.", "Too many messages in a minute. Pause for 30 seconds.", "Zu viele Nachrichten pro Minute. 30 Sekunden Pause.", "Demasiados mensajes por minuto. Pausa 30 segundos.");
   const s = q.toLowerCase().trim();
   if (s.length > 600) return L("Слишком длинное сообщение — до 600 символов.", "Message too long — max 600 characters.", "Nachricht zu lang — max. 600 Zeichen.", "Mensaje demasiado largo — máx. 600 caracteres.");
   const prevUser = [...chatMsgs].reverse().find((m) => m.role === "user");
-  if (prevUser && String(prevUser.text).trim().toLowerCase() === s && now - prevUser.time < 20000) return L("Ты только что отправил это же сообщение. Не флуди 🙂", "You just sent the same message. No flooding 🙂", "Du hast gerade dieselbe Nachricht gesendet. Kein Spam 🙂", "Acabas de enviar el mismo mensaje. Sin spam 🙂");
+  if (prevUser && String(prevUser.text).trim().toLowerCase() === s && now - prevUser.time < 20000) return L("Ты только что отправил это же сообщение. Не флуди 🙂", "You just sent the same message. Please don't spam 🙂", "Du hast gerade dieselbe Nachricht gesendet. Kein Spam 🙂", "Acabas de enviar el mismo mensaje. Sin spam 🙂");
   const mathOnly = /^[\d\s()+*\-\/=.,?]+$/.test(s);
-  if (mathOnly || (OFFTOPIC_RE.test(s) && !TECH_RE.test(s))) return L("Я помогаю только с лаунчером LarpX, GTA VI, компьютером и производительностью. Школьные задачи, политика, рецепты, переводы и прочий оффтоп — не ко мне 🙂", "I only help with the LarpX launcher, GTA VI, PC and performance. Homework, politics, recipes, translations and other off-topic — not for me 🙂", "Ich helfe nur bei LarpX, GTA VI, PC und Performance. Hausaufgaben, Politik, Rezepte, Übersetzungen und anderes Off-Topic — nicht bei mir 🙂", "Solo ayudo con LarpX, GTA VI, PC y rendimiento. Deberes, política, recetas, traducciones y otros temas fuera de lugar — no conmigo 🙂");
+  if (mathOnly || (OFFTOPIC_RE.test(s) && !TECH_RE.test(s))) return L("Я помогаю только с лаунчером LarpX, GTA VI, компьютером и производительностью. Школьные задачи, политика, рецепты, переводы и прочий оффтоп — не ко мне 🙂", "I only help with the LarpX launcher, GTA VI, computers and performance. Homework, politics, recipes, translations and other off-topic stuff are outside my scope 🙂", "Ich helfe nur bei LarpX, GTA VI, PC und Performance. Hausaufgaben, Politik, Rezepte, Übersetzungen und anderes Off-Topic — nicht bei mir 🙂", "Solo ayudo con LarpX, GTA VI, PC y rendimiento. Deberes, política, recetas, traducciones y otros temas fuera de lugar — no conmigo 🙂");
   chatTimes.push(now);
   return null;
 }
@@ -2265,7 +2265,7 @@ function showUpdateModal() {
   box.innerHTML = `<div class="upd-modal">
     <div class="upd-ic">⬆</div>
     <div class="upd-title">${esc(L("Вышла новая версия", "New version available", "Neue Version verfügbar", "Nueva versión disponible"))} ${esc(ver)}</div>
-    <div class="upd-text">${esc(L("Чтобы играть и пользоваться ИИ без ошибок, обнови LarpX Next. Лаунчер скачает и установит обновление сам.", "Update LarpX Next to keep everything working. The launcher will download and install it automatically.", "Aktualisiere LarpX Next, damit alles funktioniert. Der Launcher lädt und installiert das Update selbst.", "Actualiza LarpX Next para que todo funcione. El launcher descargará e instalará la actualización solo."))}</div>
+    <div class="upd-text">${esc(L("Чтобы играть и пользоваться ИИ без ошибок, обнови LarpX Next. Лаунчер скачает и установит обновление сам.", "Update LarpX Next so everything keeps working. The launcher will download and install the update automatically.", "Aktualisiere LarpX Next, damit alles funktioniert. Der Launcher lädt und installiert das Update selbst.", "Actualiza LarpX Next para que todo funcione. El launcher descargará e instalará la actualización solo."))}</div>
     <div class="upd-bar"><i id="updBar"></i></div>
     <div class="upd-status" id="updStatus">${esc(L("Текущая версия: ", "Current version: ", "Aktuelle Version: ", "Versión actual: "))}${esc(version)}</div>
     <div class="modal-actions">
@@ -2311,6 +2311,11 @@ function showUpdateModal() {
 
 // ---------- NEWS ----------
 const NEWS: Any[] = [
+  { v: "3.7.0", d: "17.12.2026", items: [
+    L("Английский язык теперь по умолчанию у всех; при обновлении язык один раз переключается на английский, RU/DE/ES можно выбрать в настройках", "English is now the default language for everyone; after updating it switches to English once, and you can pick RU/DE/ES in Settings anytime", "Englisch ist jetzt die Standardsprache für alle; nach dem Update wird einmalig auf Englisch umgestellt, RU/DE/ES sind jederzeit in den Einstellungen wählbar", "El inglés ahora es el idioma predeterminado para todos; tras actualizar se cambia una vez al inglés y puedes elegir RU/DE/ES en Ajustes"),
+    L("Модерация общего чата: владелец может банить и разбанивать по нику, из сообщения или мини-профиля; новая админ-панель со списком банов и полем «Забанить по нику»", "Community chat moderation: the owner can ban and unban by nickname, from a message or the mini-profile; new admin panel with the ban list and a “Ban by nickname” field", "Community-Chat-Moderation: Der Besitzer kann per Nickname, Nachricht oder Mini-Profil bannen und entbannen; neues Admin-Panel mit Bannliste und Feld „Nach Nickname bannen“", "Moderación del chat general: el propietario puede banear y desbanear por apodo, desde un mensaje o el mini-perfil; nuevo panel de admin con lista de baneos y campo «Banear por apodo»"),
+    L("Улучшен английский перевод интерфейса и чата", "Improved English translation across the interface and chat", "Englische Übersetzung für Oberfläche und Chat verbessert", "Mejorada la traducción al inglés de la interfaz y el chat")
+  ] },
   { v: "3.6.3", d: "16.12.2026", items: [
     L("Исправлен общий чат: онлайн-счётчик и сообщения теперь работают в реальном времени", "Fixed community chat: online counter and messages now work in real time", "Community-Chat behoben: Online-Zähler und Nachrichten funktionieren jetzt in Echtzeit", "Chat general corregido: contador en línea y mensajes funcionan en tiempo real"),
     L("История сообщений чата сохраняется после перезапуска и обновления лаунчера", "Chat history is kept after restart and launcher update", "Chat-Verlauf bleibt nach Neustart und Launcher-Update erhalten", "El historial del chat se conserva tras reiniciar y actualizar el launcher")
@@ -2319,37 +2324,37 @@ const NEWS: Any[] = [
     L("Исправлено автообновление: ссылка на файл больше не теряется, установка стала надёжнее", "Fixed in-app update: the download link is no longer lost and installation is more reliable", "In-App-Update behoben: Download-Link geht nicht mehr verloren, Installation zuverlässiger", "Actualización corregida: el enlace de descarga ya no se pierde y la instalación es más fiable")
   ] },
   { v: "3.6.0", d: "16.12.2026", items: [
-    L("Общий чат: антифлуд — кулдаун 1.5 с, не более 5 сообщений за 10 с и 15 в минуту, защита от повторов и спама одинаковыми символами", "Community chat: anti-flood — 1.5 s cooldown, max 5 messages per 10 s and 15 per minute, protection against repeats and character spam", "Community-Chat: Anti-Flood — 1,5 s Abklingzeit, max. 5 Nachrichten pro 10 s und 15 pro Minute, Schutz vor Wiederholungen", "Chat general: antiflood — espera de 1,5 s, máx. 5 mensajes cada 10 s y 15 por minuto, protección contra repeticiones"),
+    L("Общий чат: антифлуд — кулдаун 1.5 с, не более 5 сообщений за 10 с и 15 в минуту, защита от повторов и спама одинаковыми символами", "Community chat: anti-flood — 1.5 s cooldown, max 5 messages per 10 s and 15 per minute, protection against repeated messages and character spam", "Community-Chat: Anti-Flood — 1,5 s Abklingzeit, max. 5 Nachrichten pro 10 s und 15 pro Minute, Schutz vor Wiederholungen", "Chat general: antiflood — espera de 1,5 s, máx. 5 mensajes cada 10 s y 15 por minuto, protección contra repeticiones"),
     L("Флудеры на приёме автоматически игнорируются на 30 секунд у всех участников", "Flooders are automatically ignored for 30 seconds by all participants", "Flooder werden von allen Teilnehmern automatisch 30 Sekunden lang ignoriert", "Los flooders se ignoran automáticamente durante 30 segundos")
   ] },
   { v: "3.5.0", d: "16.12.2026", items: [
-    L("Общий чат переведён на реальное время (MQTT): сообщения, реакции, ответы, онлайн и «печатает…» приходят мгновенно, без опроса раз в 4 секунды", "Community chat moved to real-time (MQTT): messages, reactions, replies, online and typing arrive instantly, no 4-second polling", "Community-Chat auf Echtzeit (MQTT): Nachrichten, Reaktionen, Antworten, Online und Tippen kommen sofort", "Chat general en tiempo real (MQTT): mensajes, reacciones, respuestas, en línea y escribiendo llegan al instante"),
-    L("История чата хранится на брокере, модерация и закрытие чата работают мгновенно для всех", "Chat history is stored on the broker; moderation and chat closing apply instantly for everyone", "Chat-Verlauf wird auf dem Broker gespeichert; Moderation und Schließen wirken sofort", "El historial se guarda en el broker; moderación y cierre se aplican al instante")
+    L("Общий чат переведён на реальное время (MQTT): сообщения, реакции, ответы, онлайн и «печатает…» приходят мгновенно, без опроса раз в 4 секунды", "Community chat is now real-time (MQTT): messages, reactions, replies, online status and “typing…” arrive instantly without 4-second polling", "Community-Chat auf Echtzeit (MQTT): Nachrichten, Reaktionen, Antworten, Online und Tippen kommen sofort", "Chat general en tiempo real (MQTT): mensajes, reacciones, respuestas, en línea y escribiendo llegan al instante"),
+    L("История чата хранится на брокере, модерация и закрытие чата работают мгновенно для всех", "Chat history is stored on the broker; moderation and closing the chat apply instantly for everyone", "Chat-Verlauf wird auf dem Broker gespeichert; Moderation und Schließen wirken sofort", "El historial se guarda en el broker; moderación y cierre se aplican al instante")
   ] },
   { v: "3.3.0", d: "16.12.2026", items: [
     L("Новая архитектура: сетевой слой net.rs, модули community.rs и update.rs с юнит-тестами", "New architecture: net.rs network layer, community.rs and update.rs modules with unit tests", "Neue Architektur: net.rs-Netzwerkschicht, Module community.rs und update.rs mit Unit-Tests", "Nueva arquitectura: capa net.rs, módulos community.rs y update.rs con pruebas"),
     L("Конфигурация ИИ вынесена в aiConfig.ts; добавлены CI, скрипты сборки/версии/проверки i18n", "AI config moved to aiConfig.ts; added CI, build/version/i18n scripts", "KI-Konfiguration in aiConfig.ts; CI, Build-/Versions-/i18n-Skripte", "Configuración de IA en aiConfig.ts; CI y scripts de compilación/versión/i18n"),
-    L("Документация ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md и шаблоны issue", "Docs ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md and issue templates", "Dokumentation ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md und Issue-Vorlagen", "Documentación ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md y plantillas de issues")
+    L("Документация ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md и шаблоны issue", "Documentation: ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md and issue templates", "Dokumentation ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md und Issue-Vorlagen", "Documentación ARCHITECTURE.md, CONTRIBUTING.md, SECURITY.md y plantillas de issues")
   ] },
   { v: "3.2.2", d: "16.12.2026", items: [
-    L("Новый дизайн общего чата в стиле Telegram: группировка сообщений, пузырьки, даты, плавающая панель действий и выбор реакций", "New Telegram-style community chat: grouped messages, bubbles, dates, floating action bar and reaction picker", "Neues Telegram-Design für den Community-Chat: Nachrichtengruppen, Blasen, Datum, Aktionsleiste und Reaktionsauswahl", "Nuevo diseño del chat general estilo Telegram: mensajes agrupados, burbujas, fechas, barra de acciones y selector de reacciones"),
-    L("Мини-профиль с количеством сообщений, баном и удалением сообщений прямо из профиля", "Mini profile with message count, ban and delete right from profile", "Mini-Profil mit Nachrichtenzahl, Bann und Löschen direkt aus dem Profil", "Mini perfil con número de mensajes, ban y borrar directamente"),
-    L("Сворачиваемая админ-панель, исправлен сброс прокрутки чата при обновлении", "Collapsible admin panel, fixed chat scroll reset on refresh", "Einklappbares Admin-Panel, Chat-Scrollen beim Aktualisieren behoben", "Panel de admin plegable, corregido el desplazamiento al actualizar")
+    L("Новый дизайн общего чата в стиле Telegram: группировка сообщений, пузырьки, даты, плавающая панель действий и выбор реакций", "New Telegram-style design for the community chat: grouped messages, bubbles, dates, a floating action bar and a reaction picker", "Neues Telegram-Design für den Community-Chat: Nachrichtengruppen, Blasen, Datum, Aktionsleiste und Reaktionsauswahl", "Nuevo diseño del chat general estilo Telegram: mensajes agrupados, burbujas, fechas, barra de acciones y selector de reacciones"),
+    L("Мини-профиль с количеством сообщений, баном и удалением сообщений прямо из профиля", "Mini profile with message count, ban and delete buttons right from the profile", "Mini-Profil mit Nachrichtenzahl, Bann und Löschen direkt aus dem Profil", "Mini perfil con número de mensajes, ban y borrar directamente"),
+    L("Сворачиваемая админ-панель, исправлен сброс прокрутки чата при обновлении", "Collapsible admin panel; fixed the chat scroll position resetting on refresh", "Einklappbares Admin-Panel, Chat-Scrollen beim Aktualisieren behoben", "Panel de admin plegable, corregido el desplazamiento al actualizar")
   ] },
   { v: "3.2.2", d: "16.12.2026", items: [
     L("ИИ: добавлена модель Claude Haiku 5.5", "AI: added Claude Haiku 5.5", "KI: Claude Haiku 5.5 hinzugefügt", "IA: añadido Claude Haiku 5.5"),
     L("Антиспам, антифлуд и фильтр оффтопа в ИИ-чате", "Anti-spam, anti-flood and off-topic filter in AI chat", "Anti-Spam, Anti-Flood und Off-Topic-Filter im KI-Chat", "Antispam, antiflood y filtro de temas en el chat IA"),
-    L("Экономия токенов: сжаты данные ПК, профиль и лог игры", "Token saving: PC data, profile and game log are compact", "Token sparen: PC-Daten, Profil und Spiel-Log kompakter", "Ahorro de tokens: datos del PC, perfil y registro compactos"),
-    L("Лимит платных моделей — 12 сообщений в день на пользователя; бесплатные без лимита", "Paid models limit — 12 messages/day per user; free models unlimited", "Limit für kostenpflichtige Modelle — 12 Nachrichten/Tag; kostenlose unbegrenzt", "Límite de modelos de pago — 12 mensajes/día; gratis sin límite"),
-    L("Общий чат: ники, аватары, реакции, ответы, онлайн, набор текста, модерация", "General chat: nicknames, avatars, reactions, replies, online, typing, moderation", "Community-Chat: Nicknames, Avatare, Reaktionen, Antworten, Online, Tippen, Moderation", "Chat comunitario: nicks, avatares, reacciones, respuestas, en línea, escribiendo, moderación"),
+    L("Экономия токенов: сжаты данные ПК, профиль и лог игры", "Token saving: PC data, game profile and game log are compressed", "Token sparen: PC-Daten, Profil und Spiel-Log kompakter", "Ahorro de tokens: datos del PC, perfil y registro compactos"),
+    L("Лимит платных моделей — 12 сообщений в день на пользователя; бесплатные без лимита", "Paid models are limited to 12 messages per day per user; free models have no limit", "Limit für kostenpflichtige Modelle — 12 Nachrichten/Tag; kostenlose unbegrenzt", "Límite de modelos de pago — 12 mensajes/día; gratis sin límite"),
+    L("Общий чат: ники, аватары, реакции, ответы, онлайн, набор текста, модерация", "Community chat: nicknames, avatars, reactions, replies, online presence, typing indicator, moderation", "Community-Chat: Nicknames, Avatare, Reaktionen, Antworten, Online, Tippen, Moderation", "Chat comunitario: nicks, avatares, reacciones, respuestas, en línea, escribiendo, moderación"),
     L("Лента новостей и больше готовых вопросов", "News feed and more quick questions", "News-Feed und mehr Schnellfragen", "Noticias y más preguntas rápidas"),
-    L("Обновление прямо из лаунчера: скачивание и установка новой версии", "In-app update: download and install new version right inside the launcher", "In-App-Update: neue Version direkt im Launcher herunterladen und installieren", "Actualización dentro del launcher: descarga e instalación automática")
+    L("Обновление прямо из лаунчера: скачивание и установка новой версии", "In-app updates: download and install a new version right inside the launcher", "In-App-Update: neue Version direkt im Launcher herunterladen und installieren", "Actualización dentro del launcher: descarga e instalación automática")
   ] },
-  { v: "3.2.2", d: "15.12.2026", items: [L("Бесплатные и дешёвые модели AnyModel, убраны Ollama и GigaChat", "Free and cheap AnyModel models, removed Ollama and GigaChat", "Kostenlose und günstige AnyModel-Modelle, Ollama und GigaChat entfernt", "Modelos gratis y baratos de AnyModel, eliminados Ollama y GigaChat")] },
-  { v: "3.1.0", d: "14.12.2026", items: [L("Полностью переписан на Rust + Tauri 2 + TypeScript, ИИ-чат, оверлей, темы, 341 твик", "Fully rewritten in Rust + Tauri 2 + TypeScript, AI chat, overlay, themes, 341 tweaks", "Komplett neu in Rust + Tauri 2 + TypeScript, KI-Chat, Overlay, Themes, 341 Tweaks", "Reescrito en Rust + Tauri 2 + TypeScript, chat IA, overlay, temas, 341 ajustes")] }
+  { v: "3.2.2", d: "15.12.2026", items: [L("Бесплатные и дешёвые модели AnyModel, убраны Ollama и GigaChat", "Free and low-cost AnyModel models; removed Ollama and GigaChat", "Kostenlose und günstige AnyModel-Modelle, Ollama und GigaChat entfernt", "Modelos gratis y baratos de AnyModel, eliminados Ollama y GigaChat")] },
+  { v: "3.1.0", d: "14.12.2026", items: [L("Полностью переписан на Rust + Tauri 2 + TypeScript, ИИ-чат, оверлей, темы, 341 твик", "Fully rewritten in Rust + Tauri 2 + TypeScript with AI chat, overlay, themes and 341 tweaks", "Komplett neu in Rust + Tauri 2 + TypeScript, KI-Chat, Overlay, Themes, 341 Tweaks", "Reescrito en Rust + Tauri 2 + TypeScript, chat IA, overlay, temas, 341 ajustes")] }
 ];
 function renderNews(): string {
-  return `<section class="page"><div class="page-head"><div><h1 class="page-title">${esc(L("Лента новостей", "News feed", "Neuigkeiten", "Noticias"))}</h1><div class="page-sub">${esc(L("Что добавлено в новых версиях", "What's new in releases", "Was ist neu", "Novedades"))}</div></div></div>
+  return `<section class="page"><div class="page-head"><div><h1 class="page-title">${esc(L("Лента новостей", "News feed", "Neuigkeiten", "Noticias"))}</h1><div class="page-sub">${esc(L("Что добавлено в новых версиях", "What's new in recent releases", "Was ist neu", "Novedades"))}</div></div></div>
   ${NEWS.map((n) => `<div class="card news-card"><div class="news-head"><span class="news-ver">v${esc(n.v)}</span><span class="news-date">${esc(n.d)}</span></div><ul class="news-list">${n.items.map((x: string) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}
   </section>`;
 }
@@ -2367,7 +2372,7 @@ let uchatStarted = false;
 let uchatLastTyp = 0;
 let uchatSending = false;
 let ucReactPicker = "";
-let uchatAdminOpen = false;
+let uchatAdminOpen = true;
 let ucLastCount = 0;
 let ucForceScroll = false;
 let uchatAnnDraft = "";
@@ -2391,7 +2396,7 @@ function ucFloodCheck(raw: string): string | null {
   const inShort = ucSendTimes.filter((t) => now - t <= UC_FLOOD.shortMs);
   if (inShort.length >= UC_FLOOD.shortMax) { const wait = Math.ceil((UC_FLOOD.shortMs - (now - inShort[0])) / 1000); return L("Антифлуд: не более " + UC_FLOOD.shortMax + " сообщений за 10 с. Подожди " + wait + " с.", "Anti-flood: max " + UC_FLOOD.shortMax + " messages per 10 s. Wait " + wait + " s.", "Anti-Flood: max. " + UC_FLOOD.shortMax + " Nachrichten pro 10 s. Warte " + wait + " s.", "Antiflood: máx. " + UC_FLOOD.shortMax + " mensajes cada 10 s. Espera " + wait + " s."); }
   if (ucSendTimes.length >= UC_FLOOD.longMax) { const wait = Math.ceil((UC_FLOOD.longMs - (now - ucSendTimes[0])) / 1000); return L("Антифлуд: лимит " + UC_FLOOD.longMax + " сообщений в минуту. Подожди " + wait + " с.", "Anti-flood: limit " + UC_FLOOD.longMax + " messages per minute. Wait " + wait + " s.", "Anti-Flood: Limit " + UC_FLOOD.longMax + " Nachrichten pro Minute. Warte " + wait + " s.", "Antiflood: límite de " + UC_FLOOD.longMax + " mensajes por minuto. Espera " + wait + " s."); }
-  if (ucLastSentText && text === ucLastSentText && now - ucLastSentAt < UC_FLOOD.dupMs) return L("Антифлуд: не повторяй одно и то же сообщение.", "Anti-flood: do not repeat the same message.", "Anti-Flood: wiederhole nicht dieselbe Nachricht.", "Antiflood: no repitas el mismo mensaje.");
+  if (ucLastSentText && text === ucLastSentText && now - ucLastSentAt < UC_FLOOD.dupMs) return L("Антифлуд: не повторяй одно и то же сообщение.", "Anti-flood: please don't repeat the same message.", "Anti-Flood: wiederhole nicht dieselbe Nachricht.", "Antiflood: no repitas el mismo mensaje.");
   if (/(.)\1{11,}/.test(text)) return L("Антифлуд: слишком много одинаковых символов подряд.", "Anti-flood: too many repeated characters.", "Anti-Flood: zu viele wiederholte Zeichen.", "Antiflood: demasiados caracteres repetidos.");
   if (text.length > 500) return L("Слишком длинное сообщение — до 500 символов.", "Message too long — max 500 characters.", "Nachricht zu lang — max. 500 Zeichen.", "Mensaje demasiado largo — máx. 500 caracteres.");
   return null;
@@ -2402,7 +2407,21 @@ const UC_AVATARS = ["🎮", "🚀", "😎", "🐺", "🦊", "👾", "🔥", "�
 const UC_BADWORDS = /(террор|наци|фашист|смерт|убий|путин|трамп|байден|зеленск|политик|войн|пидор|гей|секс|хуй|бля|еба|сука|нахуй|шлюх|ублюд|тварь|распад|сво|цензур|навальн|хохл|москал)/i;
 function uchatMe(): any { try { const s = localStorage.getItem("larpx.uchat.me"); return s ? JSON.parse(s) : null; } catch { return null; } }
 function uchatSaveMe(me: Any): void { try { localStorage.setItem("larpx.uchat.me", JSON.stringify(me)); } catch { /* ignore */ } }
-function uchatOwner(): boolean { const m = uchatMe(); return !!(m && m.owner && m.nick && isOwnerNick(m.nick)); }
+function uchatOwner(): boolean { const m = uchatMe(); return !!(m && (m.owner === true || ownerPc)); }
+function ucBanPush(d: Any, uid: string, nick: string): void {
+  if (!Array.isArray(d.banned)) d.banned = [];
+  const u = String(uid || ""), lc = String(nick || "").toLowerCase();
+  if (!d.banned.some((b: any) => (u && b.uid === u) || (lc && String(b.nick || "").toLowerCase() === lc))) d.banned.push({ uid: u, nick: String(nick || ""), ts: Date.now() });
+}
+function ucBanDrop(d: Any, uid: string, nick: string): void {
+  const u = String(uid || ""), lc = String(nick || "").toLowerCase();
+  d.banned = (d.banned || []).filter((b: any) => !((u && b.uid === u) || (lc && String(b.nick || "").toLowerCase() === lc)));
+}
+function ucBannedBy(uid: string, nick: string): any | null {
+  const u = String(uid || ""), lc = String(nick || "").toLowerCase();
+  return (uchatData.banned || []).find((b: any) => (u && b.uid === u) || (lc && String(b.nick || "").toLowerCase() === lc)) || null;
+}
+function ucIsBanned(uid: string, nick: string): boolean { return !!ucBannedBy(uid, nick); }
 function ucId(): string { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
 function ucParse(txt: string, fb: Any): Any { try { const j = JSON.parse(txt || ""); return j && typeof j === "object" ? j : fb; } catch { return fb; } }
 function uchatNorm(): void {
@@ -2456,6 +2475,7 @@ function uchatOnEvent(ev: Any): void {
     try {
       const m = JSON.parse(ev.payload);
       if (!m || !m.id) return;
+      if (m.role !== "owner" && ucIsBanned(m.uid, m.nick)) return;
       if (!ev.retained && m.uid && m.uid !== (uchatMe()?.uid || "")) {
         const now = Date.now();
         if (ucFloodMuted[m.uid] && ucFloodMuted[m.uid] > now) return;
@@ -2525,7 +2545,7 @@ function uchatFirstTs(uid: string): number { let m = 9e15; for (const x of (ucha
 function ucBadge(uid: string, role: string, nick = ""): string {
   if (role === "owner" || isOwnerNick(nick)) return `<span class="uc-verified" title="${esc(L("Этот аккаунт верифицирован", "This account is verified", "Dieses Konto ist verifiziert", "Esta cuenta está verificada"))}">✓</span><span class="uc-dev" title="${esc(L("Разработчик LarpX Next", "LarpX Next developer", "LarpX-Next-Entwickler", "Desarrollador de LarpX Next"))}">&lt;/&gt;</span>`;
   const fresh = Date.now() - uchatFirstTs(uid) < 86400000;
-  return fresh ? `<span class="uc-badge new" title="${esc(L("Новый пользователь — меньше суток в чате", "New user — less than a day in chat", "Neuer Nutzer — weniger als ein Tag im Chat", "Nuevo usuario — menos de un día en el chat"))}">✦ ${esc(L("Новый пользователь", "New user", "Neuer Nutzer", "Nuevo usuario"))}</span>` : `<span class="uc-badge" title="${esc(L("Участник чата", "Chat member", "Chat-Mitglied", "Miembro del chat"))}">${esc(L("Участник", "Member", "Mitglied", "Miembro"))}</span>`;
+  return fresh ? `<span class="uc-badge new" title="${esc(L("Новый пользователь — меньше суток в чате", "New user — joined less than a day ago", "Neuer Nutzer — weniger als ein Tag im Chat", "Nuevo usuario — menos de un día en el chat"))}">✦ ${esc(L("Новый пользователь", "New user", "Neuer Nutzer", "Nuevo usuario"))}</span>` : `<span class="uc-badge" title="${esc(L("Участник чата", "Chat member", "Chat-Mitglied", "Miembro del chat"))}">${esc(L("Участник", "Member", "Mitglied", "Miembro"))}</span>`;
 }
 function ucLinkify(text: string): string {
   return esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<span class="uc-link" data-uc-url="$1">$1</span>').replace(/\n/g, "<br>");
@@ -2618,7 +2638,7 @@ function uchatHubHtml(): string {
   const qText = L(q[0], q[1], q[2], q[3]);
   const answered = p.answered === today;
   const bonusGot = p.lastBonusDay === today;
-  const streakTxt = p.streak > 0 ? `🔥 ${p.streak} ${L("дн. подряд", "day streak", "Tage Serie", "días seguidos")}` : L("серия ещё не начата", "no streak yet", "noch keine Serie", "aún sin racha");
+  const streakTxt = p.streak > 0 ? `🔥 ${p.streak}${L(" дн. подряд", "-day streak", " Tage in Folge", " días seguidos")}` : L("серия ещё не начата", "no streak yet", "noch keine Serie", "aún sin racha");
   const quests = [
     { key: "msg", icon: "💬", title: L("Напиши сообщение в чат", "Send a message to the chat", "Schreibe eine Nachricht", "Envía un mensaje al chat"), cur: Math.min(p.msg, 1), goal: 1, reward: 30 },
     { key: "reply", icon: "↩", title: L("Ответь кому-нибудь", "Reply to someone", "Antworte jemandem", "Responde a alguien"), cur: Math.min(p.reply, 1), goal: 1, reward: 25 },
@@ -2633,7 +2653,7 @@ function uchatHubHtml(): string {
     return `<span class="uc-ach-chip ${on ? "on" : ""}" title="${esc(on ? L("Получено", "Unlocked", "Freigeschaltet", "Desbloqueado") : L("Ещё не получено", "Locked", "Noch gesperrt", "Bloqueado"))}">${on ? "🏅 " : "🔒 "}${esc(L(a[1], a[2], a[3], a[4]))}</span>`;
   }).join("");
   const top = ucTopChat(p);
-  const topHtml = top.length ? `<div class="uc-lb">🏆 <b>${esc(L("Топ чата", "Chat top", "Chat-Top", "Top del chat"))}:</b> ${top.map((u, i) => `<span class="${u.me ? "me" : ""}">${i + 1}. ${esc(u.nick)} <i>${u.xp} XP</i></span>`).join(" · ")}</div>` : "";
+  const topHtml = top.length ? `<div class="uc-lb">🏆 <b>${esc(L("Топ чата", "Chat leaderboard", "Chat-Top", "Top del chat"))}:</b> ${top.map((u, i) => `<span class="${u.me ? "me" : ""}">${i + 1}. ${esc(u.nick)} <i>${u.xp} XP</i></span>`).join(" · ")}</div>` : "";
   const nextHint = lvl >= 1 ? L(`До Lv.${lvl + 1}: ${Math.max(0, 100 - inLvl)} XP`, `To Lv.${lvl + 1}: ${Math.max(0, 100 - inLvl)} XP`, `Bis Lv.${lvl + 1}: ${Math.max(0, 100 - inLvl)} XP`, `Hasta Nv.${lvl + 1}: ${Math.max(0, 100 - inLvl)} XP`) : "";
   return `<div class="uc-hub">
     <div class="uc-hub-left">
@@ -2740,8 +2760,8 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
     return `<button class="uc-react ${on ? "on" : ""}" data-uc-react="${esc(m.id)}" data-emoji="${esc(e)}">${esc(e)} <b>${arr.length}</b></button>`;
   }).join("");
   const picker = ucReactPicker === m.id ? `<div class="uc-picker">${UC_EMOJI.map((e) => `<button class="uc-pick-e" data-uc-react="${esc(m.id)}" data-emoji="${e}">${e}</button>`).join("")}</div>` : "";
-  const banned = (uchatData.banned || []).some((b: any) => b.uid === m.uid || String(b.nick).toLowerCase() === String(m.nick).toLowerCase());
-  const admin = ownView ? `<button class="uc-act" data-uc-del="${esc(m.id)}" title="Удалить">🗑</button>${banned ? `<button class="uc-act" data-uc-unban="${esc(m.uid)}" data-nick="${esc(m.nick)}" title="Разбанить">✅</button>` : `<button class="uc-act" data-uc-ban="${esc(m.uid)}" data-nick="${esc(m.nick)}" title="Забанить">🚫</button>`}` : "";
+  const banned = ucIsBanned(m.uid, m.nick);
+  const admin = ownView ? `<button class="uc-act" data-uc-del="${esc(m.id)}" title="${esc(L("Удалить", "Delete", "Löschen", "Eliminar"))}">🗑</button>${m.role === "owner" ? "" : (banned ? `<button class="uc-act" data-uc-unban="${esc(m.uid)}" data-nick="${esc(m.nick)}" title="${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}">✅</button>` : `<button class="uc-act" data-uc-ban="${esc(m.uid)}" data-nick="${esc(m.nick)}" title="${esc(L("Забанить", "Ban", "Bannen", "Banear"))}">🚫</button>`)}` : "";
   return `<div class="uc-row ${mine ? "mine" : "other"} ${first ? "first" : "cont"} ${isOwnerMsg ? "owner" : ""}">
     ${mine ? "" : (first ? `<div class="uc-av" data-uc-profile="${esc(m.uid)}">${esc(m.av || "👤")}</div>` : `<div class="uc-av-sp"></div>`)}
     <div class="uc-bubble-wrap">
@@ -2753,8 +2773,8 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
         ${reacts ? `<div class="uc-reacts">${reacts}</div>` : ""}
       </div>
       <div class="uc-hover">
-        <button class="uc-act" data-uc-pick="${esc(m.id)}" title="Реакция">😊</button>
-        <button class="uc-act" data-uc-reply="${esc(m.id)}" title="Ответить">↩</button>
+        <button class="uc-act" data-uc-pick="${esc(m.id)}" title="${esc(L("Реакция", "React", "Reaktion", "Reaccionar"))}">😊</button>
+        <button class="uc-act" data-uc-reply="${esc(m.id)}" title="${esc(L("Ответить", "Reply", "Antworten", "Responder"))}">↩</button>
         ${admin}
       </div>
       ${picker}
@@ -2763,7 +2783,7 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
 }function uchatRenderMsgs(): void {
   const box = $("#ucMsgs"); if (!box) return;
   const me = uchatMe();
-  const msgs: UC[] = (uchatData.msgs || []).slice(-150);
+  const msgs: UC[] = (uchatData.msgs || []).filter((m: UC) => m.role === "owner" || !ucIsBanned(m.uid, m.nick)).slice(-150);
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
   const prevTop = box.scrollTop;
   let html = "";
@@ -2793,15 +2813,15 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
     typ.innerHTML = names.length ? `<span class="uc-dots"><i></i><i></i><i></i></span> ${esc(names.length === 1 ? `${names[0]} ${L("печатает…", "is typing…", "tippt…", "está escribiendo…")}` : `${names.length} ${L("человек печатают…", "people are typing…", "Personen tippen…", "personas escribiendo…")}`)}` : "";
   }
   const ban = $("#ucBanner");
-  if (ban) ban.innerHTML = (uchatData.ann ? `<div class="uc-ann">📢 ${esc(uchatData.ann)}</div>` : "") + (uchatData.closed ? `<div class="uc-closed">${esc(L("Чат временно закрыт администратором. Писать могут только администраторы.", "Chat is temporarily closed by admin. Only admins can write.", "Chat ist vorübergehend geschlossen. Nur Admins können schreiben.", "Chat cerrado temporalmente. Solo los admins pueden escribir."))}</div>` : "");
+  if (ban) ban.innerHTML = (uchatData.ann ? `<div class="uc-ann">📢 ${esc(uchatData.ann)}</div>` : "") + (uchatData.closed ? `<div class="uc-closed">${esc(L("Чат временно закрыт администратором. Писать могут только администраторы.", "The chat is temporarily closed by an admin. Only admins can send messages.", "Chat ist vorübergehend geschlossen. Nur Admins können schreiben.", "Chat cerrado temporalmente. Solo los admins pueden escribir."))}</div>` : "");
   const meNow = uchatMe();
   const inp = $("#ucInput") as HTMLTextAreaElement | null;
   const sb = $("#ucSend") as HTMLButtonElement | null;
-  const bannedMe = meNow && (uchatData.banned || []).some((b: any) => b.uid === meNow.uid || String(b.nick).toLowerCase() === String(meNow.nick).toLowerCase());
+  const bannedMe = !!(meNow && ucIsBanned(meNow.uid, meNow.nick));
   const canWrite = !!meNow && !bannedMe && (!uchatData.closed || uchatOwner());
   if (inp) {
     inp.disabled = !canWrite;
-    inp.placeholder = bannedMe ? L("Вы забанены и не можете писать.", "You are banned and cannot write.", "Du bist gebannt und kannst nicht schreiben.", "Estás baneado y no puedes escribir.") : uchatData.closed && !uchatOwner() ? L("Чат закрыт", "Chat is closed", "Chat ist geschlossen", "Chat cerrado") : L("Написать сообщение…", "Write a message…", "Nachricht schreiben…", "Escribir mensaje…");
+    inp.placeholder = bannedMe ? L("Вы забанены и не можете писать.", "You are banned and cannot send messages.", "Du bist gebannt und kannst nicht schreiben.", "Estás baneado y no puedes escribir.") : uchatData.closed && !uchatOwner() ? L("Чат закрыт", "Chat is closed", "Chat ist geschlossen", "Chat cerrado") : L("Написать сообщение…", "Write a message…", "Nachricht schreiben…", "Escribir mensaje…");
   }
   if (sb) sb.disabled = !canWrite;
   const rb = $("#ucReplyBar");
@@ -2819,24 +2839,42 @@ function ucMsgHtml(m: UC, me: Any, first = true): string {
   const status = m.role === "owner" ? L("Разработчик", "Developer", "Entwickler", "Desarrollador") : fresh ? L("Новый пользователь", "New user", "Neuer Nutzer", "Nuevo usuario") : L("Участник", "Member", "Mitglied", "Miembro");
   const cnt = msgs.filter((x) => x.uid === m.uid).length;
   const isOwnerView = uchatOwner();
-  const banned = (uchatData.banned || []).some((b: any) => b.uid === m.uid);
-  el.innerHTML = `<div class="card uc-prof"><div class="uc-prof-av">${esc(m.av || "👤")}</div><div class="uc-prof-nick">${esc(m.nick)} ${ucBadge(m.uid, m.role, m.nick)}</div><div class="uc-prof-sub">${esc(status)} · ${cnt} ${esc(L("сообщений", "messages", "Nachrichten", "mensajes"))}</div><div class="uc-prof-sub">ID ${esc(String(m.uid).slice(0, 8))}</div><div class="row-btns"><button class="btn small primary" id="ucProfReply">${esc(L("Ответить", "Reply", "Antworten", "Responder"))}</button><button class="btn small ghost" id="ucProfClose">✕</button></div>${isOwnerView ? `<div class="row-btns">${banned ? `<button class="btn small ghost" id="ucProfUnban">${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}</button>` : `<button class="btn small ghost" id="ucProfBan">${esc(L("Забанить", "Ban", "Bannen", "Banear"))}</button>`}<button class="btn small ghost" id="ucProfDel">${esc(L("Удалить сообщения", "Delete messages", "Nachrichten löschen", "Borrar mensajes"))}</button></div>` : ""}</div>`;
+  const banned = ucIsBanned(m.uid, m.nick);
+  const delBtn = `<button class="btn small ghost" id="ucProfDel">${esc(L("Удалить сообщения", "Delete messages", "Nachrichten löschen", "Borrar mensajes"))}</button>`;
+  const banBtns = isOwnerView ? `<div class="row-btns">${m.role === "owner" ? "" : (banned ? `<button class="btn small ghost" id="ucProfUnban">${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}</button>` : `<button class="btn small ghost" id="ucProfBan">${esc(L("Забанить", "Ban", "Bannen", "Banear"))}</button>`)}${delBtn}</div>` : "";
+  el.innerHTML = `<div class="card uc-prof"><div class="uc-prof-av">${esc(m.av || "👤")}</div><div class="uc-prof-nick">${esc(m.nick)} ${ucBadge(m.uid, m.role, m.nick)}</div><div class="uc-prof-sub">${esc(status)} · ${cnt} ${esc(L("сообщений", "messages", "Nachrichten", "mensajes"))}</div><div class="uc-prof-sub">ID ${esc(String(m.uid).slice(0, 8))}</div><div class="row-btns"><button class="btn small primary" id="ucProfReply">${esc(L("Ответить", "Reply", "Antworten", "Responder"))}</button><button class="btn small ghost" id="ucProfClose">✕</button></div>${banBtns}</div>`;
   $("#ucProfReply")?.addEventListener("click", () => { uchatReply = m; uchatProfileUid = ""; uchatRenderMsgs(); });
   $("#ucProfClose")?.addEventListener("click", () => { uchatProfileUid = ""; uchatRenderProfile(); });
-  $("#ucProfBan")?.addEventListener("click", async () => { await uchatMutate((d) => { if (!Array.isArray(d.banned)) d.banned = []; if (!d.banned.some((b: any) => b.uid === m.uid)) d.banned.push({ uid: m.uid, nick: m.nick, ts: Date.now() }); }); });
-  $("#ucProfUnban")?.addEventListener("click", async () => { await uchatMutate((d) => { d.banned = (d.banned || []).filter((b: any) => b.uid !== m.uid); }); });
+  $("#ucProfBan")?.addEventListener("click", async () => { await uchatMutate((d) => ucBanPush(d, m.uid, m.nick)); toast(L("Пользователь забанен: ", "User banned: ", "Nutzer gebannt: ", "Usuario baneado: ") + m.nick, "ok"); });
+  $("#ucProfUnban")?.addEventListener("click", async () => { await uchatMutate((d) => ucBanDrop(d, m.uid, m.nick)); toast(L("Пользователь разбанен: ", "User unbanned: ", "Nutzer entbannt: ", "Usuario desbaneado: ") + m.nick, "ok"); });
   $("#ucProfDel")?.addEventListener("click", async () => { const targets = (uchatData.msgs || []).filter((x: UC) => x.uid === m.uid); for (const tt of targets) ucDeleteMsg(tt); uchatProfileUid = ""; uchatRenderMsgs(); });
-}function uchatRenderAdmin(): void {
+}
+function uchatRenderAdmin(): void {
   const el = $("#ucAdmin"); if (!el) return;
   if (!uchatOwner()) { el.innerHTML = ""; return; }
   const bans: any[] = uchatData.banned || [];
-  el.innerHTML = `<div class="card uc-admin"><button class="uc-admin-toggle" id="ucAdminToggle"><span>🛡 ${esc(L("Админ-панель", "Admin panel", "Admin-Panel", "Panel de admin"))}</span><span>${uchatAdminOpen ? "▾" : "▸"}</span></button>${uchatAdminOpen ? `<div class="uc-admin-body"><div class="row-btns"><button class="btn small" id="ucToggleClose">${uchatData.closed ? esc(L("Открыть чат", "Open chat", "Chat öffnen", "Abrir chat")) : esc(L("Закрыть чат", "Close chat", "Chat schließen", "Cerrar chat"))}</button><input class="input" id="ucAnnInput" placeholder="${esc(L("Текст объявления…", "Announcement text…", "Ankündigungstext…", "Texto del anuncio…"))}" value="${esc(uchatAnnDraft || uchatData.ann || "")}"/><button class="btn small primary" id="ucAnnBtn">📢 ${esc(L("Объявить", "Announce", "Ankündigen", "Anunciar"))}</button></div>${bans.length ? `<div class="uc-bans">${bans.map((b: any) => `<span class="uc-ban-chip">${esc(b.nick)} <button class="uc-x" data-uc-unban="${esc(b.uid)}" data-nick="${esc(b.nick)}">✕</button></span>`).join("")}</div>` : ""}</div>` : ""}</div>`;
+  const banLabel = (b: any) => b.nick || String(b.uid || "").slice(0, 8) || "?";
+  el.innerHTML = `<div class="card uc-admin"><button class="uc-admin-toggle" id="ucAdminToggle"><span>🛡 ${esc(L("Админ-панель", "Admin panel", "Admin-Panel", "Panel de admin"))}${bans.length ? ` · ${bans.length}` : ""}</span><span>${uchatAdminOpen ? "▾" : "▸"}</span></button>${uchatAdminOpen ? `<div class="uc-admin-body"><div class="uc-admin-hint">${esc(L("Забанить: наведи курсор на сообщение и нажми 🚫 или открой профиль по клику на ник. Разбанить можно здесь или в профиле.", "To ban someone, hover over their message and click 🚫, or open their profile by clicking the nickname. You can unban here or in the profile.", "Bannen: Maus über die Nachricht und 🚫 anklicken oder das Profil per Klick auf den Nick öffnen. Entbannen hier oder im Profil.", "Para banear: pasa el cursor sobre el mensaje y pulsa 🚫 o abre el perfil haciendo clic en el apodo. Desbanear aquí o en el perfil."))}</div><div class="row-btns"><input class="input" id="ucBanNick" maxlength="20" placeholder="${esc(L("Забанить по нику…", "Ban by nickname…", "Nach Nickname bannen…", "Banear por apodo…"))}"/><button class="btn small ghost" id="ucBanBtn">🚫 ${esc(L("Забанить", "Ban", "Bannen", "Banear"))}</button></div><div class="row-btns"><button class="btn small" id="ucToggleClose">${uchatData.closed ? esc(L("Открыть чат", "Open chat", "Chat öffnen", "Abrir chat")) : esc(L("Закрыть чат", "Close chat", "Chat schließen", "Cerrar chat"))}</button><input class="input" id="ucAnnInput" placeholder="${esc(L("Текст объявления…", "Announcement text…", "Ankündigungstext…", "Texto del anuncio…"))}" value="${esc(uchatAnnDraft || uchatData.ann || "")}"/><button class="btn small primary" id="ucAnnBtn">📢 ${esc(L("Объявить", "Announce", "Ankündigen", "Anunciar"))}</button></div>${bans.length ? `<div class="uc-bans">${bans.map((b: any) => `<span class="uc-ban-chip">${esc(banLabel(b))} <button class="uc-x" data-uc-unban="${esc(b.uid || "")}" data-nick="${esc(b.nick || "")}" title="${esc(L("Разбанить", "Unban", "Entbannen", "Desbanear"))}">✕</button></span>`).join("")}</div>` : ""}</div>` : ""}</div>`;
   $("#ucAdminToggle")?.addEventListener("click", () => { uchatAdminOpen = !uchatAdminOpen; if (uchatAdminOpen) uchatAnnDraft = uchatData.ann || ""; uchatRenderAdmin(); });
   $("#ucAnnInput")?.addEventListener("input", (e: Event) => { uchatAnnDraft = (e.target as HTMLInputElement).value; });
   $("#ucToggleClose")?.addEventListener("click", async () => { await uchatMutate((d) => { d.closed = !d.closed; }); });
   $("#ucAnnBtn")?.addEventListener("click", async () => { const v = (($("#ucAnnInput") as HTMLInputElement | null)?.value || "").trim().slice(0, 200); uchatAnnDraft = v; await uchatMutate((d) => { d.ann = v; }); });
-  el.querySelectorAll<HTMLElement>("[data-uc-unban]").forEach((b) => b.addEventListener("click", async () => { const uid = b.dataset.ucUnban || "", nick = b.dataset.nick || ""; await uchatMutate((d) => { d.banned = (d.banned || []).filter((x: any) => x.uid !== uid && String(x.nick).toLowerCase() !== String(nick).toLowerCase()); }); }));
-}function ucMsgTopic(m: UC): string { return uchatMsgTopics.get(m.id) || `larpx/uchat/msg/${String(m.ts).padStart(13, "0")}-${m.id}`; }
+  $("#ucBanBtn")?.addEventListener("click", async () => {
+    const inp = $("#ucBanNick") as HTMLInputElement | null;
+    const nick = (inp?.value || "").trim();
+    if (!nick) { toast(L("Укажи ник для бана", "Enter a nickname to ban", "Nickname zum Bannen eingeben", "Indica un apodo para banear"), "warn"); return; }
+    if (isOwnerNick(nick)) { toast(L("Нельзя забанить владельца", "You cannot ban the owner", "Der Besitzer kann nicht gebannt werden", "No se puede banear al propietario"), "warn"); return; }
+    await uchatMutate((d) => ucBanPush(d, "", nick));
+    if (inp) inp.value = "";
+    toast(L("Пользователь забанен: ", "User banned: ", "Nutzer gebannt: ", "Usuario baneado: ") + nick, "ok");
+  });
+  el.querySelectorAll<HTMLElement>("[data-uc-unban]").forEach((b) => b.addEventListener("click", async () => {
+    const uid = b.dataset.ucUnban || "", nick = b.dataset.nick || "";
+    await uchatMutate((d) => ucBanDrop(d, uid, nick));
+    toast(L("Пользователь разбанен: ", "User unbanned: ", "Nutzer entbannt: ", "Usuario desbaneado: ") + (nick || uid), "ok");
+  }));
+}
+function ucMsgTopic(m: UC): string { return uchatMsgTopics.get(m.id) || `larpx/uchat/msg/${String(m.ts).padStart(13, "0")}-${m.id}`; }
 function ucPubMsg(m: UC): void { const tp = ucMsgTopic(m); uchatMsgTopics.set(m.id, tp); uchatPub(tp, JSON.stringify(m), true); uchatSaveCache(); }
 function ucDeleteMsg(m: UC): void { uchatPub(ucMsgTopic(m), "", true); uchatData.msgs = (uchatData.msgs || []).filter((x: UC) => x.id !== m.id); uchatMsgTopics.delete(m.id); uchatSaveCache(); }
 async function uchatMutate(fn: (d: Any) => void): Promise<void> {
@@ -2849,7 +2887,7 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
   return `<div class="card uc-setup" id="ucSetup">
     <div class="uc-av-preview" id="ucAvPreview">${UC_AVATARS[0]}</div>
     <div class="uc-setup-title">${esc(L("Добро пожаловать в общий чат", "Welcome to the general chat", "Willkommen im allgemeinen Chat", "Bienvenido al chat general"))}</div>
-    <div class="uc-setup-sub">${esc(L("Выбери аватар и ник — они останутся с тобой навсегда. Общайся, ставь реакции и отвечай на сообщения.", "Pick an avatar and nickname — they stay with you forever. Chat, react and reply to messages.", "Wähle Avatar und Nickname — sie bleiben für immer. Chatte, reagiere und antworte.", "Elige avatar y nick — se quedan contigo para siempre. Chatea, reacciona y responde."))}</div>
+    <div class="uc-setup-sub">${esc(L("Выбери аватар и ник — они останутся с тобой навсегда. Общайся, ставь реакции и отвечай на сообщения.", "Pick an avatar and nickname — they'll stay with you forever. Chat, react and reply to messages.", "Wähle Avatar und Nickname — sie bleiben für immer. Chatte, reagiere und antworte.", "Elige avatar y nick — se quedan contigo para siempre. Chatea, reacciona y responde."))}</div>
     <div class="uc-setup-sub" style="color:#fca5a5">${esc(L("Запрещены оскорбления, политика, реклама и никнеймы с руганью.", "Insults, politics, ads and offensive nicknames are forbidden.", "Beleidigungen, Politik, Werbung und beleidigende Nicknames sind verboten.", "Insultos, política, anuncios y nicks ofensivos están prohibidos."))}</div>
     <div class="uc-av-row" id="ucAvRow">${UC_AVATARS.map((e, i) => `<button class="uc-av-pick ${i === 0 ? "on" : ""}" data-av="${e}">${e}</button>`).join("")}</div>
     <input class="uc-field" id="ucNick" maxlength="20" placeholder="${esc(L("Ник (2–20 символов)", "Nickname (2–20 chars)", "Nickname (2–20 Zeichen)", "Nick (2–20 caracteres)"))}"/>
@@ -2894,10 +2932,10 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
       const code = (($("#ucCode") as HTMLInputElement | null)?.value || "").trim();
       const errEl = $("#ucSetupErr");
       const fail = (s: string) => { if (errEl) errEl.textContent = s; playCue("warn"); };
-      if (nick.length < 2 || nick.length > 20) return fail(L("Ник: от 2 до 20 символов", "Nickname: 2–20 chars", "Nickname: 2–20 Zeichen", "Nick: 2–20 caracteres"));
-      if (!/^[A-Za-zА-Яа-яЁё0-9_ .-]+$/.test(nick)) return fail(L("Ник: только буквы, цифры, _ . -", "Nickname: letters, digits, _ . - only", "Nickname: nur Buchstaben, Ziffern, _ . -", "Nick: solo letras, números, _ . -"));
-      if (UC_BADWORDS.test(nick)) return fail(L("Такой ник запрещён: правила чата.", "This nickname is not allowed.", "Dieser Nickname ist nicht erlaubt.", "Este nick no está permitido."));
-      let owner = false;
+      if (nick.length < 2 || nick.length > 20) return fail(L("Ник: от 2 до 20 символов", "Nickname must be 2–20 characters long", "Nickname: 2–20 Zeichen", "Nick: 2–20 caracteres"));
+      if (!/^[A-Za-zА-Яа-яЁё0-9_ .-]+$/.test(nick)) return fail(L("Ник: только буквы, цифры, _ . -", "Nickname may contain only letters, digits, spaces and _ . -", "Nickname: nur Buchstaben, Ziffern, _ . -", "Nick: solo letras, números, _ . -"));
+      if (UC_BADWORDS.test(nick)) return fail(L("Такой ник запрещён: правила чата.", "This nickname is not allowed — see the chat rules.", "Dieser Nickname ist nicht erlaubt.", "Este nick no está permitido."));
+      let owner = ownerPc;
       if (code) { try { const oc = await invite("owner_code"); if (String(oc) === code) owner = true; else return fail(L("Неверный код владельца", "Wrong owner code", "Falscher Besitzercode", "Código de dueño incorrecto")); } catch { /* ignore */ } }
       if (isOwnerNick(nick) && !owner) return fail(L("Этот ник занят.", "This nickname is taken.", "Dieser Nickname ist vergeben.", "Este nick está ocupado."));
       const nm = { uid: "u" + ucId(), nick, av: pickAv, owner };
@@ -2914,9 +2952,9 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
     if (text.length > 500) return;
     uchatSending = true;
     try {
-      const banned = (uchatData.banned || []).some((b: any) => b.uid === me3.uid || String(b.nick).toLowerCase() === String(me3.nick).toLowerCase());
-      if (banned) { toast(L("Вы забанены в чате.", "You are banned in chat.", "Du bist im Chat gebannt.", "Estás baneado en el chat."), "warn"); return; }
-      if (uchatData.closed && !uchatOwner()) { toast(L("Чат закрыт администратором.", "Chat is closed by admin.", "Chat ist geschlossen.", "Chat cerrado por el admin."), "warn"); return; }
+      const banned = ucIsBanned(me3.uid, me3.nick);
+      if (banned) { toast(L("Вы забанены в чате.", "You are banned from the chat.", "Du bist im Chat gebannt.", "Estás baneado en el chat."), "warn"); return; }
+      if (uchatData.closed && !uchatOwner()) { toast(L("Чат закрыт администратором.", "The chat is closed by an admin.", "Chat ist geschlossen.", "Chat cerrado por el admin."), "warn"); return; }
       const flood = ucFloodCheck(text);
       if (flood) { toast(flood, "warn"); playCue("warn"); return; }
       const hadReply = !!uchatReply;
@@ -2961,9 +2999,9 @@ async function uchatMutate(fn: (d: Any) => void): Promise<void> {
       const del = el.closest("[data-uc-del]") as HTMLElement | null;
       if (del && uchatOwner()) { const mm = (uchatData.msgs || []).find((x: UC) => x.id === del.dataset.ucDel); if (mm) { ucDeleteMsg(mm); uchatRenderMsgs(); } return; }
       const ban = el.closest("[data-uc-ban]") as HTMLElement | null;
-      if (ban && uchatOwner()) { const uid = ban.dataset.ucBan || "", nick = ban.dataset.nick || ""; await uchatMutate((d) => { if (!Array.isArray(d.banned)) d.banned = []; if (!d.banned.some((b: any) => b.uid === uid)) d.banned.push({ uid, nick, ts: Date.now() }); }); return; }
+      if (ban && uchatOwner()) { const uid = ban.dataset.ucBan || "", nick = ban.dataset.nick || ""; await uchatMutate((d) => ucBanPush(d, uid, nick)); toast(L("Пользователь забанен: ", "User banned: ", "Nutzer gebannt: ", "Usuario baneado: ") + nick, "ok"); return; }
       const unb = el.closest("[data-uc-unban]") as HTMLElement | null;
-      if (unb && uchatOwner()) { const uid = unb.dataset.ucUnban || "", nick = unb.dataset.nick || ""; await uchatMutate((d) => { d.banned = (d.banned || []).filter((b: any) => b.uid !== uid && String(b.nick).toLowerCase() !== String(nick).toLowerCase()); }); return; }
+      if (unb && uchatOwner()) { const uid = unb.dataset.ucUnban || "", nick = unb.dataset.nick || ""; await uchatMutate((d) => ucBanDrop(d, uid, nick)); toast(L("Пользователь разбанен: ", "User unbanned: ", "Nutzer entbannt: ", "Usuario desbaneado: ") + (nick || uid), "ok"); return; }
     });
   }
   const rbBox = $("#ucReplyBar");
@@ -2993,7 +3031,7 @@ async function boot() {
     const sv = $("#splashVer");
     if (sv) sv.textContent = "v" + version;
     cfg = { ...cfg, ...(data.cfg || {}) };
-    setLang(cfg.lang || "ru");
+    setLang(cfg.lang || "en");
     runners = data.runners || [];
     runtime = data.runtime || "";
     runtimeKind = data.runtime_kind || "none";
