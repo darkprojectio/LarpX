@@ -10,7 +10,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.1.0";
+const VERSION_FALLBACK = "4.1.1";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -2510,13 +2510,15 @@ function bindExtraTools() {
     if (!extraData) await loadExtra();
     const comps: Any[] = (extraData && extraData.components) || [];
     const results: Any[] = [];
+    let failed = 0;
     for (const c of comps) {
       if (!c.available) { results.push({ component: c.id, skipped: true, reason: "not available" }); continue; }
       try { results.push(await invite("extra_run", { component: c.id })); }
-      catch (e) { results.push({ component: c.id, ok: false, error: String(e) }); }
+      catch (e) { failed++; results.push({ component: c.id, ok: false, error: String(e) }); }
     }
     extraOutput = JSON.stringify(results, null, 2);
-    playCue("ok");
+    playCue(failed ? "warn" : "ok");
+    if (failed) toast(L(`${failed} модул(ей) завершились с ошибкой`, `${failed} module(s) failed`, `${failed} Modul(e) mit Fehler`, `${failed} módulo(s) con error`), "warn");
     rerender();
   });
   document.querySelectorAll<HTMLElement>("[data-extra]").forEach((b) => {
@@ -2528,7 +2530,7 @@ function bindExtraTools() {
         const res = await invite("extra_run_plugin", { name: b.dataset.extraPlugin || "" });
         extraOutput = JSON.stringify(res, null, 2);
         playCue("ok");
-      } catch (e) { extraOutput = String(e); playCue("error"); }
+      } catch (e) { extraOutput = String(e); playCue("error"); toast(String(e), "error"); }
       rerender();
     });
   });
