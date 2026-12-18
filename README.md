@@ -31,7 +31,11 @@
 - **CSS** — Vice / Ember / Violet / Ice / Palette Studio themes and component styles.
 - **HTML** — `index.html`, `overlay.html` (WebView2).
 - **Node.js** — build scripts, translation checks and site statistics generation.
-- **Hybrid helpers (4.1.0)** — **C++** (MSVC Win32 probe), **C#** (.NET Framework probe), **Go** (runtime/SHA-256 probe), **Python** (doctor script) and **Lua 5.4** (mlua plugin host, vendored), managed from **Tools → Hybrid modules**.
+- **C++** — native Win32 probe (`tools/cpp`, MSVC).
+- **C#** — .NET Framework probe (`tools/csharp`, csc).
+- **Go** — runtime, SHA-256 and directory probe (`tools/go`).
+- **Python** — runtime, drive and checksum diagnostics (`tools/python/larpx_doctor.py`).
+- **Lua 5.4** — plugin host (`tools/lua`, mlua vendored).
 
 Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. Requirements: Node.js 20+, Rust, MSVC Build Tools.
 
@@ -49,7 +53,7 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - **Privacy**: telemetry is anonymous (random equipment tag + aggregates only) and can be switched off in Settings → Interface.
 - **VODKA design mode**: one click in Settings → Interface → Interface design switches the whole launcher to the VODKA launcher look (black canvas, icon rail, flat rows, big white Play button) while keeping the LarpX name and every LarpX feature.
 - **Americas Launcher theme**: Settings → Interface → Interface design → **Americas** — dark sidebar layout with Home (Quick Play hero, Recommended Runners, Play time, Planned Updates), Play → Launch → Larp Based / Darner runner setup page with runner cards, console toggle and command box.
-- **Hybrid modules**: Tools → **Hybrid modules** — check and run C++, C#, Go and Python helpers plus Lua plugins (`data/plugins/*.lua`) from one panel, with JSON output for every module.
+- **Extra modules**: Tools → **Extra modules** — check and run C++, C#, Go and Python modules plus Lua plugins (`data/plugins/*.lua`) from one panel, with JSON output for every module.
 
 ## Data & Security
 - Data is stored next to the app in `data/`: `ui.json`, `tweaks.json`, `presets/`, `saves/`, `lang/`, `logs/`, `backup/`.
