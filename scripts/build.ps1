@@ -1,5 +1,5 @@
-# Сборка LarpX Next одной командой (Windows PowerShell 5.1+).
-# Запуск из корня проекта:  powershell -ExecutionPolicy Bypass -File scripts\build.ps1
+# One-command build for LarpX Next (Windows PowerShell 5.1+).
+# Run from the project root:  powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $launcher = Join-Path $root "launcher"
@@ -19,4 +19,4 @@ Get-Process LarpXNext -ErrorAction SilentlyContinue | Stop-Process -Force
 $built = Join-Path $launcher "src-tauri\target\release\larpx-next.exe"
 $dest = Join-Path $root "LarpXNext.exe"
 Copy-Item $built $dest -Force
-Write-Host "Готово: $dest ($((Get-Item $dest).Length) байт)"
+Write-Host "Done: $dest ($((Get-Item $dest).Length) bytes)"
