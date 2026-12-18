@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::sync::{Arc, Mutex};
 
-pub const APP_VERSION: &str = "4.0.0";
+pub const APP_VERSION: &str = "4.0.1";
 pub const REPO: &str = "sunsetcomp/LarpX";
 pub const FLUXER_DEFAULT: &str = "https://fluxer.gg/lwgea7Sl";
 pub const DLSS5_URL: &str = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
@@ -62,6 +62,7 @@ pub struct AppState {
     pub data: Arc<PathBuf>,
     pub cfg: Arc<Mutex<UiConfig>>,
     pub child: Arc<Mutex<Option<Child>>>,
+    #[allow(dead_code)]
     pub log: Arc<Mutex<Vec<String>>>,
 }
 
