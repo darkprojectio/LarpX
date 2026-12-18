@@ -23,6 +23,17 @@
 
 </div>
 
+## 🇷🇺 LarpX Next — кратко
+
+**LarpX Next** — бесплатный лаунчер для **GTA VI Recomp** на Windows (Rust + Tauri 2 + TypeScript): запуск игры и раннеров, ИИ-помощник, общий онлайн-чат, оверлей, твики и автообновление.
+
+- [⬇ Скачать последнюю версию](https://github.com/sunsetcomp/LarpX/releases/latest)
+- [🌐 Сайт со статистикой и релизами](https://sunsetcomp.github.io/LarpX/)
+- [💜 Fluxer-сообщество — новости и поддержка](https://fluxer.gg/lwgea7Sl)
+- [🧩 Как устроен проект](ARCHITECTURE.md)
+
+**Поделиться проектом:** [Telegram](https://t.me/share/url?url=https%3A%2F%2Fsunsetcomp.github.io%2FLarpX%2F&text=LarpX%20Next%20%E2%80%94%20%D0%B1%D0%B5%D1%81%D0%BF%D0%BB%D0%B0%D1%82%D0%BD%D1%8B%D0%B9%20%D0%BB%D0%B0%D1%83%D0%BD%D1%87%D0%B5%D1%80%20GTA%20VI%20Recomp%20%D1%81%20%D0%98%D0%98-%D0%BF%D0%BE%D0%BC%D0%BE%D1%89%D0%BD%D0%B8%D0%BA%D0%BE%D0%BC%20%D0%B8%20%D0%BE%D0%BD%D0%BB%D0%B0%D0%B9%D0%BD-%D1%87%D0%B0%D1%82%D0%BE%D0%BC) · [ВКонтакте](https://vk.com/share.php?url=https%3A%2F%2Fsunsetcomp.github.io%2FLarpX%2F&title=LarpX%20Next%20%E2%80%94%20%D0%BB%D0%B0%D1%83%D0%BD%D1%87%D0%B5%D1%80%20GTA%20VI%20Recomp%20%D0%B4%D0%BB%D1%8F%20Windows) · [Пригласить во Fluxer](https://fluxer.gg/lwgea7Sl)
+
 **LarpX Next** is a modern launcher for GTA VI Recomp (an unofficial PC recompilation project) built with **Rust + Tauri 2 + TypeScript (Vite) + WebView2**. One lightweight exe: game and runner launching, performance tuning, an AI assistant, a general online chat and auto-updates.
 
 ## Languages & Tech Stack
