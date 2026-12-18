@@ -32,8 +32,8 @@ jobs:
           cat > pkg/package.json <<'EOF'
           {
             "name": "@sunsetcomp/larpx-next",
-            "version": "3.7.0",
-            "description": "LarpX Next - PC game launcher and performance toolkit",
+            "version": "4.0.1",
+            "description": "PC game launcher and performance toolkit",
             "main": "index.js",
             "license": "MIT",
             "repository": { "type": "git", "url": "git+https://github.com/sunsetcomp/LarpX.git" },
@@ -41,7 +41,7 @@ jobs:
           }
           EOF
           cat > pkg/index.js <<'EOF'
-          module.exports = { name: "larpx-next", version: "3.7.0" };
+          module.exports = { name: "larpx-next", version: "4.0.1" };
           EOF
           cd pkg
           npm publish --access public
