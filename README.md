@@ -85,3 +85,5 @@ Build: `npm run tauri build` in `launcher/`. Ready-to-use exe: `LarpXNext.exe`. 
 - Repository monitoring website: https://sunsetcomp.github.io/LarpX/
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Portfolio & polyglot showcase: https://sunsetcomp.github.io/showcase/
+- 13 language mini-projects: https://github.com/sunsetcomp?tab=repositories&q=lang-
