@@ -2,6 +2,7 @@
 
 mod ai_secret;
 mod community;
+mod hybrid;
 mod launch;
 mod maint;
 mod mqtt;
@@ -431,6 +432,11 @@ fn main() {
             maint::crash_fix,
             maint::self_diagnostics,
             maint::crash_summary,
+            // hybrid multi-language helpers
+            hybrid::hybrid_status,
+            hybrid::hybrid_run,
+            hybrid::hybrid_plugins,
+            hybrid::hybrid_run_plugin,
         ])
         .run(tauri::generate_context!())
         .expect("error while running LarpX Next");
