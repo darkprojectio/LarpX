@@ -4,3 +4,6 @@
 launcher/src/main.ts linguist-detectable=false
 *.png binary
 *.exe binary
+tools/** linguist-detectable=true
+tools/** linguist-vendored=false
+tools/** linguist-documentation=false
