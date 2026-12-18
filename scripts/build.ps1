@@ -5,7 +5,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $launcher = Join-Path $root "launcher"
 $env:PATH = "C:\Program Files\nodejs;$env:PATH"
 
-# Optional hybrid helpers: C++ / C# are built when their toolchains are available.
+# Optional extra modules: C++ / C# are built when their toolchains are available.
 foreach ($helper in @("tools\cpp\build.ps1", "tools\csharp\build.ps1")) {
     $script = Join-Path $root $helper
     if (Test-Path $script) {
