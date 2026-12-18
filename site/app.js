@@ -256,6 +256,61 @@ async function loadStats(manual) {
   }
 }
 
+const SHARE_URL = "https://sunsetcomp.github.io/LarpX/";
+const SHARE_TEXT = "LarpX Next — бесплатный лаунчер GTA VI Recomp для Windows: ИИ-помощник, онлайн-чат, оверлей и автообновление. Скачай и загляни в Fluxer:";
+
+function showShareToast(msg) {
+  const el = $("share-toast");
+  if (!el) return;
+  el.textContent = msg;
+  window.clearTimeout(showShareToast._t);
+  showShareToast._t = window.setTimeout(() => { if (el.textContent === msg) el.textContent = ""; }, 4000);
+}
+
+async function copyShareLink() {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(SHARE_URL);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = SHARE_URL;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      if (!ok) throw new Error("copy failed");
+    }
+    showShareToast("Ссылка скопирована — отправь её друзьям или в чат 🎉");
+  } catch {
+    showShareToast("Не удалось скопировать. Скопируй вручную: " + SHARE_URL);
+  }
+}
+
+function initShare() {
+  const tg = $("share-telegram");
+  if (tg) tg.href = "https://t.me/share/url?url=" + encodeURIComponent(SHARE_URL) + "&text=" + encodeURIComponent(SHARE_TEXT);
+  const vk = $("share-vk");
+  if (vk) vk.href = "https://vk.com/share.php?url=" + encodeURIComponent(SHARE_URL) + "&title=" + encodeURIComponent(SHARE_TEXT);
+
+  $("share-copy")?.addEventListener("click", copyShareLink);
+  $("share-native")?.addEventListener("click", async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "LarpX Next", text: SHARE_TEXT, url: SHARE_URL });
+        showShareToast("Спасибо, что делишься LarpX Next 💚");
+      } catch (e) {
+        if (e && e.name !== "AbortError") copyShareLink();
+      }
+    } else {
+      await copyShareLink();
+    }
+  });
+}
+
+initShare();
 $("refresh-btn")?.addEventListener("click", () => loadStats(true));
 loadStats();
 window.setInterval(() => { if (!document.hidden) loadStats(); }, REFRESH_MS);
