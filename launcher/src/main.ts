@@ -10,7 +10,7 @@ import { PAID_MODELS, DAILY_PAID_LIMIT, MODEL_LABELS, AUTO_ANY_MODELS, resolveAi
 
 type Any = Record<string, any>;
 
-const VERSION_FALLBACK = "4.0.0";
+const VERSION_FALLBACK = "4.0.1";
 const URL_DLSS5 = "https://www.nvidia.com/en-us/geforce/technologies/dlss";
 const URL_VODKA = "https://officialnetleek.netlify.app";
 const URL_BUILDWATCH = "https://buildwatch.online/";
@@ -397,6 +397,9 @@ async function handleGameStatus(gs: Any) {
       playCue("warn");
     }
     if (page === "home" || page === "logs") refreshLog();
+  } else if (!gs.running) {
+    // Launcher was closed while a session was active: close the stale timer so play time is not inflated.
+    try { if (localStorage.getItem("larpx.playStart")) trackPlayEnd(); } catch { /* ignore */ }
   }
 }
 
@@ -1168,6 +1171,7 @@ function amRunnerList(family: string = "larp"): AmRunner[] {
         { id: "ph:sandbar", path: "", name: "VIctory - SandBar", sub: "", gpu: "any", installed: false, family: "darner", desc: AM_PLACEHOLDER_DESC, kind: "" },
       ]
     : [
+        ...(hasReal(/larpcity/i) ? [] : [{ id: "ph:larpcity", path: "", name: "Larpcity (Community)", sub: "", gpu: "any", installed: false, family: "larp", desc: AM_PLACEHOLDER_DESC, kind: "" } as AmRunner]),
         ...(hasReal(/vodka/i) ? [] : [{ id: "ph:vodka", path: "", name: "Vodka", sub: "", gpu: "nvidia", installed: false, family: "larp", desc: AM_PLACEHOLDER_DESC, kind: "" } as AmRunner]),
         ...(hasReal(/larp-amd/i) ? [] : [{ id: "ph:larp-amd", path: "", name: "Larp-AMD", sub: "", gpu: "amd", installed: false, family: "larp", desc: AM_PLACEHOLDER_DESC, kind: "" } as AmRunner]),
         ...(hasReal(/gimzzy/i) ? [] : [{ id: "ph:gimzzy", path: "", name: "Gimzzy", sub: "", gpu: "nvidia", installed: false, family: "larp", desc: AM_PLACEHOLDER_DESC, kind: "" } as AmRunner]),
@@ -1266,6 +1270,7 @@ function renderPlayAmericas(): string {
   if (!sel) sel = entries.find((r) => r.installed && sameRunnerPath(r.path, runtime));
   if (!sel) sel = entries.find((r) => r.installed);
   if (!sel) sel = entries[0];
+  if (!sel) sel = { id: "ph:none", path: "", name: "Runner", sub: "", gpu: "any", installed: false, family: amFamily, desc: AM_PLACEHOLDER_DESC, kind: "" };
   const gpuLabel = sel.gpu === "nvidia" ? "NVIDIA Only" : sel.gpu === "amd" ? "AMD Only" : "All GPUs";
   const subText = amFamily === "darner" ? L("AMD Based", "AMD Based", "AMD-basiert", "Basado en AMD") : L("Larp Based", "Larp Based", "Larp-basiert", "Basado en Larp");
   const cardsHtml = entries.map((r) => `<button type="button" class="am-runner-card ${sel && sel.id === r.id ? "active" : ""}" data-am-runner="${esc(r.id)}">
