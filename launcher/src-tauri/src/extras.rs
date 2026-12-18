@@ -26,7 +26,8 @@ fn bin_path(state: &AppState, name: &str) -> PathBuf {
 fn python_command() -> Option<(&'static str, &'static [&'static str])> {
     for (program, args) in [("python", &["--version"][..]), ("py", &["--version"][..])] {
         if let Ok(out) = util::run(program, args) {
-            if out.status.success() || !out.stdout.is_empty() || !out.stderr.is_empty() {
+            // Windows Store alias for Python may exist but exit with an error and a hint in stderr.
+            if out.status.success() {
                 return Some((program, &[]));
             }
         }
@@ -204,7 +205,12 @@ pub fn extra_run(state: tauri::State<'_, AppState>, component: String) -> Result
         "python" => run_python(&state),
         "lua" => {
             let plugins = list_plugins(&state);
-            let first = plugins.first().and_then(|p| p.get("name")).and_then(|n| n.as_str()).unwrap_or("hello").to_string();
+            let first = plugins
+                .first()
+                .and_then(|p| p.get("name"))
+                .and_then(|n| n.as_str())
+                .ok_or_else(|| "No Lua plugins found. Add .lua files to data/plugins".to_string())?
+                .to_string();
             extra_run_plugin(state, first)
         }
         other => Err(format!("unknown extra component: {other}")),
