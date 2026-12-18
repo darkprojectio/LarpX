@@ -4,7 +4,6 @@
 launcher/src/main.ts linguist-detectable=false
 *.png binary
 *.exe binary
-tools/** linguist-detectable=true
 tools/** linguist-vendored=false
 tools/** linguist-documentation=false
 *.cpp linguist-detectable=true
@@ -18,4 +17,4 @@ tools/** linguist-documentation=false
 *.lua linguist-detectable=true
 *.lua linguist-vendored=false
 *.ps1 linguist-detectable=false
-go.mod linguist-detectable=false
+tools/go/go.mod linguist-detectable=false
