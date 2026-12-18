@@ -18,7 +18,7 @@ const targets = [
   ["launcher/src/main.ts", /(const VERSION_FALLBACK = ")[^"]+(")/],
   // необязательные: обновляются, если поле есть
   ["launcher/src-tauri/Cargo.lock", /(name = "larpx-next"\nversion = ")[^"]+(")/],
-  [".github/workflows/packages.yml", /("version": ")[^"]+("),\n(\s*"description": "LarpX Next)/],
+  [".github/workflows/packages.yml", /("name": "@sunsetcomp\/larpx-next",\n\s*"version": ")[^"]+(")/],
   [".github/workflows/packages.yml", /(version: ")[^"]+(" \})/],
 ];
 const optional = new Set(["launcher/src-tauri/Cargo.lock", ".github/workflows/packages.yml"]);
