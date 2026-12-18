@@ -2,7 +2,7 @@
 
 <img src="https://raw.githubusercontent.com/sunsetcomp/LarpX/main/release-banner.png" alt="LarpX Next" width="100%" />
 
-<h2 align="center">LarpX Next 4.1.0 — hybrid multi-language toolkit</h2>
+<h2 align="center">LarpX Next 4.1.0</h2>
 
 [![⬇️ DOWNLOAD Windows x64](https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20DOWNLOAD-Windows%20x64-f97316?style=for-the-badge&logo=windows&logoColor=white&labelColor=7c3aed)](https://github.com/sunsetcomp/LarpX/releases/download/v4.1.0/LarpXNext-4.1.0-win64.zip)
 [![📦 SOURCE CODE](https://img.shields.io/badge/%F0%9F%93%A6%20SOURCE-CODE-3b82f6?style=for-the-badge&logo=github&logoColor=white&labelColor=1e3a8a)](https://github.com/sunsetcomp/LarpX/releases/download/v4.1.0/LarpXNext-Source-4.1.0.zip)
@@ -23,21 +23,19 @@
 
 ---
 
-### 4.1.0 — hybrid multi-language toolkit
+### 4.1.0
 
-LarpX Next is now a true hybrid: the existing **Rust + Tauri 2 + TypeScript** core is joined by real multi-language helpers wired into one **Tools → Hybrid modules** panel.
-
-**New helpers**
-- **C++ (MSVC / Win32)** — `larpx-probe-cpp.exe`: native Windows build, CPU count, RAM, page size and uptime.
-- **C# (.NET Framework)** — `larpx-probe-cs.exe`: managed runtime, working set, OS and CPU probe.
-- **Go** — `larpx-probe-go.exe`: Go runtime probe and optional SHA-256 file integrity mode.
-- **Python** — `larpx_doctor.py`: Python runtime and system-drive diagnostics.
+**New modules**
+- **C++ (MSVC / Win32)** — `larpx-probe-cpp.exe`: native Windows build, CPU count, RAM, page size, drives, process count and uptime.
+- **C# (.NET Framework)** — `larpx-probe-cs.exe`: managed runtime, working set, private memory, threads, OS/CPU and drives.
+- **Go** — `larpx-probe-go.exe`: Go runtime, drives, file metadata, directory scan and SHA-256 file integrity.
+- **Python** — `larpx_doctor.py`: Python runtime, drives, environment and `--check <file>` / `--pretty` diagnostics.
 - **Lua 5.4 (mlua, vendored)** — plugin host for `data/plugins/*.lua`; plugins return tables converted to JSON.
 
 **In the launcher**
-- **Tools → Hybrid modules** checks every component, shows availability, runs one helper or all of them, and runs Lua plugins; output is shown as formatted JSON.
-- New Rust commands: `hybrid_status`, `hybrid_run`, `hybrid_plugins`, `hybrid_run_plugin`.
-- Release archive includes the `tools/` folder (binaries + sources and the example Lua plugin) plus `data/plugins/`.
+- **Tools → Extra modules** checks every module, shows availability, runs one module or all of them, and runs Lua plugins; output is shown as formatted JSON.
+- New Rust commands: `extra_status`, `extra_run`, `extra_plugins`, `extra_run_plugin`.
+- The release archive includes the `tools/` folder (binaries, sources and example Lua plugin) plus `data/plugins/`.
 
 ### Downloads
 
