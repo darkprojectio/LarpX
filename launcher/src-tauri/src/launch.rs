@@ -1063,6 +1063,7 @@ pub fn set_runtime_cmd(state: tauri::State<'_, AppState>, path: String) -> Value
     json!({ "ok": true, "kind": kind, "profile": read_profile_value(&state, &path) })
 }
 
+#[allow(dead_code)]
 pub fn profile_for_ui(state: &AppState) -> Value {
     read_profile_value(state, &state.runtime())
 }
