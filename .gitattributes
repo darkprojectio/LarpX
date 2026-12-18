@@ -17,3 +17,5 @@ tools/** linguist-documentation=false
 *.py linguist-vendored=false
 *.lua linguist-detectable=true
 *.lua linguist-vendored=false
+*.ps1 linguist-detectable=false
+go.mod linguist-detectable=false
