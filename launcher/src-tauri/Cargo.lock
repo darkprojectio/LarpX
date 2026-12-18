@@ -1799,7 +1799,7 @@ dependencies = [
 
 [[package]]
 name = "larpx-next"
-version = "4.1.0"
+version = "4.1.1"
 dependencies = [
  "mlua",
  "reqwest 0.12.28",
