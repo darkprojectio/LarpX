@@ -1,5 +1,14 @@
 ﻿# Changelog
 
+## 4.1.1 — 18.12.2026
+
+- **Extra modules fixes**:
+  - Python detection no longer mistakes the Windows Store stub for a working runtime: `python --version` / `py --version` must exit successfully.
+  - Running the Lua module without any plugins now returns a clear message (`No Lua plugins found. Add .lua files to data/plugins`) instead of a confusing “plugin not found: hello”.
+  - Lua plugin errors are now shown as a toast, and “Run all” reports how many modules failed instead of always playing the success cue.
+- **Website redesign**: new responsive homepage with a hero preview, feature cards, screenshot gallery with lightbox, live telemetry charts (days, hours, versions, platforms, runners, events), repository activity and contributors, searchable/filterable release table with expandable asset lists, FAQ, theme toggle (dark/light), share buttons and direct download links.
+- Version **4.1.1**; TypeScript typecheck, i18n check and Rust tests pass.
+
 ## 4.1.0 — 18.12.2026
 
 - **New languages and tools**: alongside Rust and TypeScript, LarpX Next now ships optional modules in **C++**, **C#**, **Go**, **Python** and **Lua 5.4**.
