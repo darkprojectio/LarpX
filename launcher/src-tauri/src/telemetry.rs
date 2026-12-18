@@ -291,7 +291,6 @@ pub async fn telemetry_summary(days: u32, force: Option<bool>) -> Result<Value, 
         }
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let c = net::client(15, Some("LarpXNext"));
         let base = now();
         let mut per_day: Vec<Value> = Vec::new();
         let mut all_users: std::collections::HashSet<String> = std::collections::HashSet::new();
