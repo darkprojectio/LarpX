@@ -107,6 +107,7 @@ fn subscribe_packet(topics: &[&str]) -> Vec<u8> {
 }
 
 /// Публикация QoS 0. Если retain=false — обычное сообщение, иначе retained-запись.
+#[allow(dead_code)]
 pub fn publish_raw(stream: &mut TcpStream, topic: &str, payload: &[u8], retain: bool) -> std::io::Result<()> {
     let mut body = Vec::with_capacity(topic.len() + payload.len() + 2);
     push_field(&mut body, topic.as_bytes());
