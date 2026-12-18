@@ -1,5 +1,12 @@
 ﻿# Changelog
 
+## 4.0.1 — 18.12.2026
+
+- **Play time fix**: if the launcher or game was closed unexpectedly, the stale session is now closed on the next start — play time is no longer inflated by offline hours.
+- **Americas theme fixes**: added the missing **Larpcity (Community)** runner card on the Launch page so all six runner cards are always shown; runner selection is also safe if the list is empty.
+- **Backend cleanup**: removed an unused HTTP client from the telemetry summary and cleaned up Rust dead-code warnings (`profile_for_ui`, `publish_raw`, `AppState::log`).
+- Version **4.0.1**; TypeScript typecheck, i18n check and Rust tests pass.
+
 ## 4.0.0 — 17.12.2026
 
 - **VODKA-style design switch**: Settings → Interface → Interface design → **VODKA**. The whole launcher switches to the VODKA launcher look (pure black, big bold titles, narrow icon rail with Fluxer / GitHub / version tiles, flat settings rows with white segmented controls, big white split Play button) while keeping the **LarpX** name and all LarpX features.
