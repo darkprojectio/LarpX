@@ -30,7 +30,6 @@
 - **Americas theme:** the **Larpcity (Community)** runner card is now always shown on the Launch page together with Vodka, Original CNF, Larp-AMD, Gimzzy and MiniXS; runner selection is safe even when the list is empty.
 - **Backend cleanup:** removed an unused HTTP client from the telemetry summary and cleaned up Rust dead-code warnings (`profile_for_ui`, `publish_raw`, `AppState::log`).
 
-**Everything from 4.0.0 is kept:** Americas Launcher theme, VODKA skin, the default LarpX UI, AI chat, product telemetry dashboard, public statistics page, real-time community chat, overlay, presets, tweaks, installer diagnostics, auto-updates and the GTA 6 trailer background.
 
 ### Downloads
 
