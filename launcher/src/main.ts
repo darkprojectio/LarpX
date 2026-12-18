@@ -101,8 +101,8 @@ let teleLoading = false;
 let teleEvents: Any[] = [];
 let teleError = "";
 let diagData: Any | null = null;
-let hybridData: Any | null = null;
-let hybridOutput = "";
+let extraData: Any | null = null;
+let extraOutput = "";
 let onlineNow = 0;
 let lastAutoTuneHint = "";
 let logText = "";
@@ -946,7 +946,7 @@ async function preload(p: string) {
     } else if (p === "settings") {
       await loadProfileFromBackend();
     } else if (p === "tools") {
-      await Promise.all([loadShaders(), loadVault(), loadDisk(), loadOverlays(), loadVramProcs(), loadDiag(), loadHybrid()]);
+      await Promise.all([loadShaders(), loadVault(), loadDisk(), loadOverlays(), loadVramProcs(), loadDiag(), loadExtra()]);
     } else if (p === "tweaks") {
       if (tweaks.length === 0) await loadTweaks();
       await loadSetups();
@@ -1004,20 +1004,20 @@ async function loadOverlays() {
 async function loadVramProcs() {
   try { procItems = (await invite("vram_candidates")).items || []; } catch { procItems = []; }
 }
-async function loadHybrid() {
-  try { hybridData = await invite("hybrid_status"); } catch { hybridData = null; }
+async function loadExtra() {
+  try { extraData = await invite("extra_status"); } catch { extraData = null; }
 }
-function hybridHtml(): string {
-  if (!hybridData) return `<div class="hint">${esc(L("Нажми «Проверить», чтобы найти гибридные модули.", "Click Check to detect hybrid modules.", "Klicke Prüfen, um Hybrid-Module zu finden.", "Pulsa Comprobar para detectar módulos híbridos."))}</div>`;
-  const comps: Any[] = Array.isArray(hybridData.components) ? hybridData.components : [];
+function extraHtml(): string {
+  if (!extraData) return `<div class="hint">${esc(L("Нажми «Проверить», чтобы найти дополнительные модули.", "Click Check to detect extra modules.", "Klicke Prüfen, um Extra-Module zu finden.", "Pulsa Comprobar para detectar módulos extra."))}</div>`;
+  const comps: Any[] = Array.isArray(extraData.components) ? extraData.components : [];
   const rows = comps.map((c: Any) => `<div class="row ${c.available ? "ok" : "bad"}">
     <span class="row-mark">${c.available ? "●" : "○"}</span>
     <span class="row-name">${esc(c.name || c.id)} <small style="opacity:.65">${esc(c.language || "")}</small></span>
     <span class="row-val">${esc(c.purpose || "")}</span>
-    <button class="btn small" data-hybrid="${esc(c.id)}" ${c.available ? "" : "disabled"}>${esc(L("Запустить", "Run", "Starten", "Ejecutar"))}</button>
+    <button class="btn small" data-extra="${esc(c.id)}" ${c.available ? "" : "disabled"}>${esc(L("Запустить", "Run", "Starten", "Ejecutar"))}</button>
   </div>`).join("");
-  const plugins: Any[] = Array.isArray(hybridData.plugins) ? hybridData.plugins : [];
-  const pluginRows = plugins.map((p: Any) => `<div class="row"><span class="row-mark">◆</span><span class="row-name">${esc(p.name)}.lua</span><span class="row-val">${fmtBytes(Number(p.size) || 0)}</span><button class="btn small" data-hybrid-plugin="${esc(p.name)}">${esc(L("Запустить", "Run", "Starten", "Ejecutar"))}</button></div>`).join("");
+  const plugins: Any[] = Array.isArray(extraData.plugins) ? extraData.plugins : [];
+  const pluginRows = plugins.map((p: Any) => `<div class="row"><span class="row-mark">◆</span><span class="row-name">${esc(p.name)}.lua</span><span class="row-val">${fmtBytes(Number(p.size) || 0)}</span><button class="btn small" data-extra-plugin="${esc(p.name)}">${esc(L("Запустить", "Run", "Starten", "Ejecutar"))}</button></div>`).join("");
   return `${rows}${pluginRows}`;
 }
 function deviceId(): string {
@@ -2335,14 +2335,14 @@ function renderTools(): string {
           <button class="btn small" id="btnDataFolder">${esc(t("data_folder"))}</button>
         </div>
       </div>
-      <div class="card" id="hybridCard">
-        <div class="card-head"><h3>${esc(L("Гибридные модули", "Hybrid modules", "Hybrid-Module", "Módulos híbridos"))}</h3><div class="row-btns">
-          <button class="btn small" id="btnHybridCheck">${esc(L("Проверить", "Check", "Prüfen", "Comprobar"))}</button>
-          <button class="btn small primary" id="btnHybridRunAll">${esc(L("Запустить все", "Run all", "Alle starten", "Ejecutar todo"))}</button>
+      <div class="card" id="extraCard">
+        <div class="card-head"><h3>${esc(L("Дополнительные модули", "Extra modules", "Extra-Module", "Módulos extra"))}</h3><div class="row-btns">
+          <button class="btn small" id="btnExtraCheck">${esc(L("Проверить", "Check", "Prüfen", "Comprobar"))}</button>
+          <button class="btn small primary" id="btnExtraRunAll">${esc(L("Запустить все", "Run all", "Alle starten", "Ejecutar todo"))}</button>
         </div></div>
-        <div class="hint">${esc(L("Rust + C++ + C# + Go + Python + Lua: единый гибридный набор инструментов LarpX Next.", "Rust + C++ + C# + Go + Python + Lua: one hybrid toolkit inside LarpX Next.", "Rust + C++ + C# + Go + Python + Lua: ein hybrides Toolkit in LarpX Next.", "Rust + C++ + C# + Go + Python + Lua: un kit híbrido dentro de LarpX Next."))}</div>
-        <div id="hybridList">${hybridHtml()}</div>
-        ${hybridOutput ? `<pre class="logbox small-box" id="hybridOut">${esc(hybridOutput)}</pre>` : ""}
+        <div class="hint">${esc(L("Модули LarpX Next: Rust, C++, C#, Go, Python и Lua.", "LarpX Next modules: Rust, C++, C#, Go, Python and Lua.", "LarpX Next Module: Rust, C++, C#, Go, Python und Lua.", "Módulos de LarpX Next: Rust, C++, C#, Go, Python y Lua."))}</div>
+        <div id="extraList">${extraHtml()}</div>
+        ${extraOutput ? `<pre class="logbox small-box" id="extraOut">${esc(extraOutput)}</pre>` : ""}
       </div>
     </div>
   </section>`;
@@ -2490,45 +2490,45 @@ function bindTools() {
     } catch (e) { toast(String(e), "error"); }
   });
   $("#btnDataFolder")?.addEventListener("click", async () => { try { await invite("open_data_folder"); } catch { /* ignore */ } });
-  bindHybridTools();
+  bindExtraTools();
 }
 
-function bindHybridTools() {
+function bindExtraTools() {
   const rerender = () => paint(false);
-  const runHybrid = async (component: string) => {
-    hybridOutput = (L("Запуск", "Running", "Starte", "Ejecutando")) + ": " + component + "…";
+  const runExtra = async (component: string) => {
+    extraOutput = (L("Запуск", "Running", "Starte", "Ejecutando")) + ": " + component + "…";
     rerender();
     try {
-      const res = await invite("hybrid_run", { component });
-      hybridOutput = JSON.stringify(res, null, 2);
+      const res = await invite("extra_run", { component });
+      extraOutput = JSON.stringify(res, null, 2);
       playCue(res && res.ok ? "ok" : "warn");
-    } catch (e) { hybridOutput = String(e); playCue("error"); toast(String(e), "error"); }
+    } catch (e) { extraOutput = String(e); playCue("error"); toast(String(e), "error"); }
     rerender();
   };
-  $("#btnHybridCheck")?.addEventListener("click", async () => { await loadHybrid(); rerender(); });
-  $("#btnHybridRunAll")?.addEventListener("click", async () => {
-    if (!hybridData) await loadHybrid();
-    const comps: Any[] = (hybridData && hybridData.components) || [];
+  $("#btnExtraCheck")?.addEventListener("click", async () => { await loadExtra(); rerender(); });
+  $("#btnExtraRunAll")?.addEventListener("click", async () => {
+    if (!extraData) await loadExtra();
+    const comps: Any[] = (extraData && extraData.components) || [];
     const results: Any[] = [];
     for (const c of comps) {
       if (!c.available) { results.push({ component: c.id, skipped: true, reason: "not available" }); continue; }
-      try { results.push(await invite("hybrid_run", { component: c.id })); }
+      try { results.push(await invite("extra_run", { component: c.id })); }
       catch (e) { results.push({ component: c.id, ok: false, error: String(e) }); }
     }
-    hybridOutput = JSON.stringify(results, null, 2);
+    extraOutput = JSON.stringify(results, null, 2);
     playCue("ok");
     rerender();
   });
-  document.querySelectorAll<HTMLElement>("[data-hybrid]").forEach((b) => {
-    b.addEventListener("click", () => runHybrid(b.dataset.hybrid || ""));
+  document.querySelectorAll<HTMLElement>("[data-extra]").forEach((b) => {
+    b.addEventListener("click", () => runExtra(b.dataset.extra || ""));
   });
-  document.querySelectorAll<HTMLElement>("[data-hybrid-plugin]").forEach((b) => {
+  document.querySelectorAll<HTMLElement>("[data-extra-plugin]").forEach((b) => {
     b.addEventListener("click", async () => {
       try {
-        const res = await invite("hybrid_run_plugin", { name: b.dataset.hybridPlugin || "" });
-        hybridOutput = JSON.stringify(res, null, 2);
+        const res = await invite("extra_run_plugin", { name: b.dataset.extraPlugin || "" });
+        extraOutput = JSON.stringify(res, null, 2);
         playCue("ok");
-      } catch (e) { hybridOutput = String(e); playCue("error"); }
+      } catch (e) { extraOutput = String(e); playCue("error"); }
       rerender();
     });
   });
