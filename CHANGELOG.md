@@ -2,14 +2,14 @@
 
 ## 4.1.0 — 18.12.2026
 
-- **Hybrid multi-language toolkit**: LarpX Next is now Rust + TypeScript plus optional helpers in **C++**, **C#**, **Go**, **Python** and **Lua 5.4**.
-  - **C++ (MSVC, Win32)** — `tools/bin/larpx-probe-cpp.exe`: native Windows version, CPU count, RAM, page size and uptime probe.
-  - **C# (.NET Framework)** — `tools/bin/larpx-probe-cs.exe`: managed runtime, process working set and OS/CPU probe.
-  - **Go** — `tools/bin/larpx-probe-go.exe`: Go runtime probe and optional SHA-256 file integrity mode.
-  - **Python** — `tools/python/larpx_doctor.py`: Python runtime and system-drive diagnostics (uses installed Python / `py`).
+- **New languages and tools**: alongside Rust and TypeScript, LarpX Next now ships optional modules in **C++**, **C#**, **Go**, **Python** and **Lua 5.4**.
+  - **C++ (MSVC, Win32)** — `tools/bin/larpx-probe-cpp.exe`: native Windows version, CPU count, RAM, page size, drives, process count and uptime probe.
+  - **C# (.NET Framework)** — `tools/bin/larpx-probe-cs.exe`: managed runtime, process working set, threads, OS/CPU and drives probe.
+  - **Go** — `tools/bin/larpx-probe-go.exe`: Go runtime, drives, file metadata, directory scan and SHA-256 integrity mode.
+  - **Python** — `tools/python/larpx_doctor.py`: Python runtime, drives, environment and `--check <file>`/`--pretty` diagnostics.
   - **Lua 5.4 (mlua, vendored)** — Lua plugin host in Rust; plugins live in `data/plugins/*.lua` and can return JSON-friendly tables.
-- **Tools → Hybrid modules**: new panel lists every component, shows availability, runs a single helper or all of them, and runs Lua plugins; JSON output is shown in the card.
-- New Rust commands: `hybrid_status`, `hybrid_run`, `hybrid_plugins`, `hybrid_run_plugin`; Rust test suite extended with Lua table/array conversion (17 tests).
+- **Tools → Extra modules**: new panel lists every module, shows availability, runs a single module or all of them, and runs Lua plugins; JSON output is shown in the card.
+- New Rust commands: `extra_status`, `extra_run`, `extra_plugins`, `extra_run_plugin`; Rust test suite extended with Lua table/array conversion (17 tests).
 - `scripts/release.ps1` now bundles `tools/` and `data/plugins/` into the Windows archive; `bump-version.mjs` updates both version fields in `packages.yml`.
 
 ## 4.0.1 — 18.12.2026
